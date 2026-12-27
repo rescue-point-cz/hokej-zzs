@@ -5,10 +5,23 @@ const web='https://hokej-test.habza.cz'
 const read=f=>fs.readFileSync(f,'utf8').replaceAll('https://balicek-02-uvodni-stranka.hokej-zzs-web.pages.dev',web)
 const write=(f,s)=>fs.writeFileSync(out+f,s)
 const manifest=JSON.parse(read('manifest.webmanifest'))
-write('manifest.webmanifest',JSON.stringify({...manifest,name:'HOKEJ ZZS · TEST',short_name:'Hokej TEST',id:'/'}))
+function homeIcon(key,name,start,filename){
+ const icons=[192,512].map(size=>({src:'/'+key+'-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))
+ for(const size of [180,192,512]){
+  const file=key+'-'+size+'.png'
+  fs.copyFileSync('icons12/'+file,out+file)
+ }
+ write(filename,JSON.stringify({...manifest,name,short_name:name,id:start,start_url:start,scope:start,icons}))
+ return '<meta name="application-name" content="'+name+'"><meta name="apple-mobile-web-app-title" content="'+name+'">'+
+  '<link rel="manifest" href="/'+filename+'"><link rel="icon" type="image/png" sizes="192x192" href="'+icons[0].src+'">'+
+  '<link rel="apple-touch-icon" sizes="180x180" href="/'+key+'-180.png">'
+}
+const appHead=homeIcon('app','Hokej APP','/','manifest.webmanifest')
+const velinHead=homeIcon('velin','Hokej VELÍN','/velin-2027','velin.webmanifest')
 const entry='<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:10px 0 15px;font-weight:bold"><a style="color:#8ce4ff;padding:12px 0" href="'+web+'/">← Web turnaje</a><a href="/velin-2027" style="border-radius:8px;color:white;background:#cc0738;padding:13px 15px;text-decoration:none">Velín pořadatele · TEST ›</a></div>'
 const html=read('index.html').replace('<title>HOKEJ ZZS – Oficiální aplikace turnaje','<meta name="robots" content="noindex,nofollow"><title>HOKEJ ZZS · TEST')
- .replace('apple-mobile-web-app-title" content="HOKEJ ZZS','apple-mobile-web-app-title" content="Hokej TEST')
+ .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g,'')
+ .replace(/<meta name="apple-mobile-web-app-title"[^>]*>/,appHead)
  .replace('s=renderHomeYears()', 's='+JSON.stringify(entry)+'+renderHomeYears()')
  .replaceAll('./velin-2027.html','/velin-2027').replaceAll('https://zzs-hokej.webnode.cz/',web+'/')
  .replace('Otevřít současný web','Otevřít testovací web')
@@ -17,7 +30,7 @@ if(!html.includes('Velín pořadatele · TEST ›'))throw Error('Chybí vstup do
 write('index.html',html)
 const velin=read('velin-2027.html')
  .replace('</nav>', '<a class="app-test" href="/">Aplikace TEST</a></nav>')
- .replace('<title>', '<link rel="icon" type="image/png" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>')
+ .replace('<title>',velinHead+'<meta name="apple-mobile-web-app-capable" content="yes"><title>')
  .replace('<footer class="row">','<footer class="row"><a href="/" style="color:#8ce4ff">← Aplikace TEST</a>').replace('href="#prehled"><img','href="/" aria-label="Zpět do aplikace"><img')
 if(!velin.includes('class="app-test"'))throw Error('Chybí návrat z Velínu')
 write('velin-2027.html',velin)
@@ -49,7 +62,7 @@ const version=require('node:crypto').createHash('sha256')
 for(const f of fs.readdirSync(out).sort())if(!['sw.js','_headers'].includes(f))version.update(fs.readFileSync(out+f))
 write('sw.js',read('sw.js').replace('hokej-zzs-v3-20261011','hokej-test-'+version.digest('hex').slice(0,12))
  .replace("startsWith('hokej-zzs-')","startsWith('hokej-test-')")
- .replace("'./index.html',","'./', './velin-2027', './velin-b3a.js', './velin-print.css?v=2',")
+ .replace("'./index.html',","'./', './velin.webmanifest', './app-180.png', './app-192.png', './app-512.png', './velin-180.png', './velin-192.png', './velin-512.png', './velin-2027', './velin-b3a.js', './velin-print.css?v=2',")
  .replace("url.origin !== self.location.origin","url.origin !== self.location.origin || !['/','/velin-2027','/velin-b3a.js','/velin-print.css','/manifest.webmanifest',...ASSETS.map(a=>new URL(a,self.location.href).pathname)].includes(url.pathname)")
  .replace("cache.put('./index.html', response.clone())","cache.put(url.pathname, response.clone())")
  .replace("cache.match('./index.html')","cache.match(url.pathname)"))
