@@ -1,0 +1,393 @@
+;(()=>{
+const el=id=>document.getElementById(id)
+const root=el('shared'),panel=el('syncPanel'),note=el('syncNote'),list=el('syncList'),toggle=el('syncToggle')
+const search=el('syncSearch'),scope=el('syncScope'),init=el('syncInit')
+const labels={open:'Čeká',accepted:'Převzato',submitted:'Ke kontrole',verified:'Ověřeno',returned:'Vráceno',skipped:'Vynecháno'}
+const actions={accepted:'Převzít',submitted:'Odevzdat',verified:'Ověřit',returned:'Vrátit'}
+let data,busy=false,editing=false,notice='',sequence=0
+function message(text,warn=false){note.textContent=text;note.classList.toggle('warn',warn)}
+function node(parent,tag,text=''){
+ const e=document.createElement(tag);e.textContent=text;parent.append(e);return e
+}
+function button(parent,text,fn){
+ const b=node(parent,'button',text);b.type='button';b.onclick=fn;return b
+}
+const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport'}
+const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
+let expiresTimer,issued=null,authBusy=false
+function hideAccounts(){
+ rowsCache=[]
+ el('accountSummary').textContent=el('findAccount').value=el('stateFilter').value=el('pasteLink').value=el('secretTitle').textContent=''
+ el('addUser').open=false
+ el('review').checked=false
+ el('authName').value=''
+ clearTimeout(expiresTimer)
+ login.hidden=signed.hidden=manage.hidden=el('secretBox').hidden=true
+ el('issued').value=el('authCode').value=el('identity').textContent=el('newName').value=''
+ el('accountList').replaceChildren();team.replaceChildren()
+}
+function identify(){
+ signed.hidden=false
+ login.hidden=true
+ accounts.hidden=!data.roles.includes('admin')
+ if(accounts.hidden)manage.hidden=true;else drawAccounts()
+ el('identity').textContent=data.account+' · '+data.roles.map(r=>roles[r]).join(', ')+' · do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ')
+ clearTimeout(expiresTimer)
+ if(typeof window!=='undefined')expiresTimer=setTimeout(()=>{
+  sequence++;busy=false;issued=null;clear();login.hidden=false;message('Přihlášení vypršelo.',true)
+ },Math.max(0,data.expires*1000-Date.now()))
+}
+function reveal(){
+ if(!issued||document.hidden||root.hidden)return
+ el('secretBox').hidden=false
+ el('secretTitle').textContent=(issued.key?'Přihlašovací klíč pro ':'Pozvánka pro ')+issued.name
+ el('secretHelp').textContent=issued.key?'Ulož klíč do správce hesel. Po zavření se už nezobrazí. Potom se přihlas.':'Platí jednou po dobu 24 hodin. Pošli odkaz soukromě jen ověřenému příjemci.'
+ el('issued').value=issued.key||address+issued.name+'.'+issued.invite
+ el('shareLink').hidden=!!issued.key||typeof navigator==='undefined'||!navigator.share
+ el('copyKey').textContent=issued.key?'Kopírovat klíč':'Kopírovat odkaz'
+ if(issued.key)login.hidden=true
+}
+el('shareLink').onclick=async()=>{
+ if(!issued?.invite)return
+ try{await navigator.share({title:'Hokej ZZS 2027',text:'Osobní pozvánka do Velínu pro '+issued.name+'. Otevři ji do 24 hodin na svém zařízení. Odkaz nepřeposílej.',url:el('issued').value})}
+ catch(e){if(e.name!=='AbortError')message('Použij Kopírovat odkaz.',true)}
+}
+el('copyKey').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('issued').value);el('copyKey').textContent='Zkopírováno'}
+ catch{el('issued').focus();el('issued').select();message('Zkopíruj označený kód ručně.')}
+}
+el('savedKey').onclick=()=>{
+ const back=issued?.invite
+ if(issued?.key){setupLogin();el('authName').value=issued.name}
+ issued=null;el('issued').value='';el('secretBox').hidden=true
+ if(back)return el('refreshAccounts').onclick()
+}
+let rowsCache=[],invitation=null
+const address='https://hokej-app-test.habza.cz/velin-2027#pozvanka='
+const stateNames={review:'Ke schválení',blocked:'Blokován',locked:'Dočasně uzamčen',active:'Aktivní',pending:'Čeká na aktivaci',expired:'Pozvánka vypršela',inactive:'Bez přístupu'}
+const stateOf=a=>!a.active?'blocked':a.locked_until?'locked':a.state
+function drawAccounts(){
+ if(!data||manage.hidden)return
+ const list=el('accountList');list.replaceChildren()
+ const query=el('findAccount').value.toLowerCase().trim(),filter=el('stateFilter').value
+ const count=s=>new Set(rowsCache.filter(a=>!s||stateOf(a)===s).map(a=>a.account)).size
+ el('accountSummary').textContent=count()+' účtů · '+count('review')+' ke schválení · '+count('active')+' aktivních · '+count('pending')+' čeká na aktivaci · '+count('expired')+' prošlých pozvánek'
+ for(const a of rowsCache){
+  const state=stateOf(a),club=data.teams.find(t=>t.team===a.team)
+  if(filter&&filter!==state||![a.account,roles[a.role],club?.label,a.team].join(' ').toLowerCase().includes(query))continue
+  const row=node(list,'article');row.className='person';row.dataset.state=state
+  node(row,'span',stateNames[state])
+  node(row,'h4',a.account)
+  node(row,'div',[roles[a.role],club?.label||a.team].filter(Boolean).join(' · '))
+  if(state==='pending'||state==='locked')node(row,'small',(state==='locked'?'Odemkne se ':'Platí do ')+new Date(1000*(a.locked_until||a.until_at)).toLocaleString('cs-CZ'))
+  if(a.role==='leader'&&club?.status!=='confirmed')node(row,'small','Tým zatím nemá potvrzenou účast.')
+  else if(a.role==='leader'&&data.tournament.phase!=='open')node(row,'small','Týmové úkoly se zpřístupní po otevření ročníku.')
+  const tasks=data.items.filter(d=>a.role==='leader'?d.team===a.team&&(!d.responsible||d.responsible===a.account):d.responsible===a.account&&!d.team)
+  if(tasks.length){
+   const details=node(row,'details')
+   node(details,'summary',(a.team?'Týmové':'Přidělené')+' úkoly · '+tasks.filter(d=>d.state==='verified').length+' z '+tasks.length+' ověřeno')
+   const ul=node(details,'ul')
+   for(const d of tasks)node(ul,'li',[d.label,labels[d.state]].join(' · '))
+  }else node(row,'small','Zatím bez přidělených úkolů')
+  if(a.role==='admin'||a.account===data.account)continue
+  const ops=node(row,'div');ops.className='ops'
+  if(state==='review'){
+   const check=a.revision.slice(0,6).toUpperCase()
+   node(row,'small','Ověř s příjemcem označení '+check+' přes známý kontakt.')
+   button(ops,'Potvrdit účet',()=>{
+    if(confirm('Příjemce '+a.account+' potvrdil '+check+' přes ověřený kontakt? Přidělit přístup pro roli '+roles[a.role]+'?'))return auth('approve',{account:a.account,revision:a.revision})
+   })
+  }
+  if(state==='locked')button(ops,'Odemknout',()=>auth('unlock',{account:a.account}))
+  for(const action of a.active?['reset','disable']:['reset']){
+   const label=action==='reset'?(a.active?'Nová pozvánka':'Obnovit a pozvat'):'Zablokovat'
+   button(ops,label,()=>{
+    if(confirm(label+' pro '+a.account+'? Dosavadní heslo, pozvánka a všechna přihlášení přestanou platit.'+(action==='disable'?' Nedokončené úkoly se uvolní.':'')))return auth(action,{account:a.account})
+   })
+  }
+ }
+ if(!list.children.length)node(list,'p','Tomuto výběru neodpovídá žádný účet.')
+}
+el('findAccount').oninput=el('stateFilter').onchange=drawAccounts
+el('refreshAccounts').onclick=async()=>{await sync();if(data)await auth('accounts')}
+function showAccounts(rows){
+ rowsCache=rows
+ manage.hidden=false
+ team.replaceChildren()
+ team.add(new Option('Vyber potvrzený tým',''))
+ for(const t of data.teams.filter(t=>t.status==='confirmed'))team.add(new Option(t.label,t.team))
+ role.onchange()
+ drawAccounts()
+}
+function setupLogin(){
+ login.hidden=false
+ el('authName').readOnly=!!invitation
+ if(invitation)el('authName').value=invitation.account
+ el('authCode').autocomplete=invitation?'new-password':'current-password'
+ el('authCode').minLength=invitation?15:1
+ el('authCode').type='password'
+ el('peek').textContent='Zobrazit heslo'
+ el('welcome').textContent=invitation?'Vítej ve Velínu 2027':'Přihlášení do Velínu'
+ el('entryHint').textContent=invitation?'Stačí si zvolit heslo s alespoň 15 znaky. Zkus několik slov s mezerami a nech si heslo uložit v prohlížeči.':'Při prvním přihlášení otevři odkaz od pořadatele.'
+ el('enter').textContent=invitation?'Aktivovat a vstoupit':'Přihlásit'
+ el('passwordLabel').textContent=invitation?'Zvol si heslo':'Heslo'
+ el('cancelJoin').hidden=!invitation
+ el('entryHelp').hidden=!!invitation
+}
+async function preview(){
+ const link=invitation
+ login.hidden=true
+ message('Ověřuji pozvánku…')
+ try{
+  const card=await call({action:'preview',...link},'/api/velin/auth')
+  if(link!==invitation||document.hidden||root.hidden||data)return
+  setupLogin()
+  message([roles[card.role],card.team,card.review?'Po nastavení hesla účet potvrdí pořadatel.':''].filter(Boolean).join(' · '))
+  if(card.review)el('enter').textContent='Nastavit heslo'
+ }catch(e){
+  if(link!==invitation||document.hidden||root.hidden||data)return
+  if(e===410){
+   invitation=null;setupLogin();el('authName').value=link.account
+   message('Odkaz už neplatí. Pokud sis heslo nastavil, přihlas se. Jinak požádej pořadatele o novou pozvánku.',true)
+  }else message('Pozvánku se nepodařilo ověřit. Zkus za chvíli Obnovit.',true)
+ }
+}
+function parseLink(value){
+ const match=value.startsWith(address)&&/^([a-z][a-z0-9_-]{2,31})\.([0-9a-f]{64})$/.exec(value.slice(address.length))
+ if(!match)return false
+ invitation={account:match[1],invite:match[2]}
+ return true
+}
+el('peek').onclick=()=>{
+ const input=el('authCode')
+ input.type=input.type==='password'?'text':'password'
+ el('peek').textContent=input.type==='password'?'Zobrazit heslo':'Skrýt heslo'
+}
+el('cancelJoin').onclick=()=>{invitation=null;el('authCode').value='';setupLogin();message('Přihlas se svým heslem.')}
+el('openLink').onclick=()=>{
+ const value=el('pasteLink').value.trim();el('pasteLink').value=''
+ if(!parseLink(value))return message('Vlož celý osobní odkaz včetně části za znakem #.',true)
+ el('authCode').value='';return preview()
+}
+async function proof(account,password){
+ const {salt}=await call({action:'salt'},'/api/velin/auth')
+ const utf=new TextEncoder()
+ const secret=await crypto.subtle.importKey('raw',utf.encode(password.normalize('NFC')),'PBKDF2',false,['deriveBits'])
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:utf.encode('velin-2027:'+salt+':'+account)},secret,256)
+ return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('')
+}
+async function auth(action,fields={}){
+ if(authBusy||busy){message('Probíhá aktualizace. Zkus akci znovu.',true);return}
+ const exit=action==='logout'||action==='logoutAll'
+ if(issued&&!exit){message('Nejdřív si ulož klíč nebo předej pozvánku.',true);return}
+ const seq=++sequence
+ authBusy=true
+ if(exit){issued=null;clear()}
+ message('Ověřuji…')
+ try{
+  if(typeof fields.password==='string'){
+   const code=await proof(fields.account,fields.password)
+   if(seq!==sequence||document.hidden)return
+   delete fields.password
+   fields.code=code
+  }
+  const result=await call({action,...fields},'/api/velin/auth')
+  if(seq!==sequence)return
+  if(result.signedIn||result.waiting)invitation=null
+  if(result.waiting){
+   setupLogin()
+   message('Účet čeká na potvrzení. Pořadateli sděl označení '+result.check.toUpperCase()+'. Po schválení se přihlas zvoleným heslem.')
+   return
+  }
+  if(document.hidden&&!result.key&&!result.invite)return
+  if(result.key||result.invite){
+   issued={...result,name:fields.account};reveal()
+   manage.hidden=true;el('newName').value='';el('review').checked=false
+   message(result.key?'Klíč je připravený.':'Pozvánka je připravená k předání.');return
+  }
+  if(result.accounts){showAccounts(result.accounts);message('Účty načteny.');return}
+  if(exit){if(invitation)await preview();else{setupLogin();message('Odhlášeno.')}return}
+  if(result.disabled||result.unlocked||result.approved){
+   authBusy=false
+   await el('refreshAccounts').onclick()
+   return
+  }
+  manage.hidden=true;notice=result.disabled?'Účet byl zablokován.':''
+  authBusy=false;await sync()
+ }catch(e){
+  if(seq!==sequence)return
+  if(e===401||exit){clear();setupLogin();if(action==='login')el('authName').value=fields.account}
+  if(e===410){
+   invitation=null;setupLogin()
+   message('Odkaz už neplatí. Pokud sis heslo nastavil, přihlas se. Jinak požádej pořadatele o novou pozvánku.',true);return
+  }
+  if(e===409&&action==='join'){message('Na tomto zařízení je někdo přihlášený. Odhlas ho a znovu otevři pozvánku.',true);return}
+  message(exit?'Odhlášení se nepodařilo potvrdit. Obnov připojení a zkus to znovu.':
+   ({400:'Zkontroluj jméno, roli a tým.',401:'Přístup se nepodařilo ověřit. Zkontroluj jméno a heslo. Po osmi chybných pokusech počkej pět minut.',403:'Chybí oprávnění.',409:'Účet už existuje nebo ho nelze změnit.',429:'Příliš mnoho pokusů. Počkej minutu.'})[e]||'Akci se nepodařilo potvrdit. Při ztrátě kódu si vyžádej novou pozvánku.',true)
+ }finally{authBusy=false}
+}
+function enter(action){
+ const code=el('authCode').value.trim()
+ el('authCode').value=''
+ return auth(action,{account:el('authName').value.trim(),code})
+}
+el('keyLogin').onclick=()=>enter('login')
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const account=el('authName').value.trim().toLowerCase(),password=el('authCode').value
+ if(invitation&&password.trim().length<15)return message('Použij alespoň 15 znaků. Pomůže věta z více slov.',true)
+ if(!/^[a-z][a-z0-9_-]{2,31}$/.test(account))return message('Zkontroluj jméno účtu z pozvánky.',true)
+ el('enter').disabled=true
+ try{await auth(invitation?'join':'login',{...invitation,account,password})}
+ finally{el('enter').disabled=false;el('authCode').value=''}
+}
+el('activate').onclick=()=>{if(login.reportValidity())return enter('activate')}
+for(const id of ['logout','logoutAll'])el(id).onclick=()=>auth(id)
+accounts.onclick=()=>manage.hidden?auth('accounts'):manage.hidden=true
+const role=el('newRole')
+for(const [id,title] of Object.entries(roles))if(id!=='admin')role.add(new Option(title,id))
+role.onchange=()=>{team.hidden=role.value!=='leader';team.required=!team.hidden}
+team.onchange=()=>{
+ if(!team.value||el('newName').value)return
+ const slug=team.value.toLowerCase().normalize('NFD').replace(/[^a-z0-9_-]/g,'').slice(0,24)
+ if(slug)el('newName').value='vedouci-'+slug
+}
+el('inviteForm').onsubmit=e=>{
+ e.preventDefault()
+ return auth('invite',{account:el('newName').value.trim(),role:role.value,review:!!el('review').checked,team:role.value==='leader'?team.value:null})
+}
+function clear(){
+ hideAccounts()
+ data=null;editing=false;panel.hidden=true;list.replaceChildren()
+ el('syncEvent').textContent=el('syncCount').textContent=search.value=scope.value=''
+}
+function edit(row,d){
+ if(editing||busy)return
+ editing=true
+ const form=node(row,'form');form.className='ops'
+ const who=node(form,'select');who.setAttribute('aria-label','Odpovědná osoba')
+ who.add(new Option('Bez přiřazení',''))
+ for(const id of new Set(data.people.filter(p=>d.audience==='crew'||['organizer','admin'].includes(p.role)).map(p=>p.id)))who.add(new Option(id,id))
+ if(d.responsible&&![...who.options].some(o=>o.value===d.responsible))who.add(new Option('Neaktivní účet',d.responsible))
+ who.value=d.responsible||''
+ const group=node(form,'input');group.placeholder='Pracovní skupina';group.setAttribute('aria-label',group.placeholder)
+ group.maxLength=80;group.value=d.workgroup||''
+ node(form,'button','Uložit').type='submit'
+ button(form,'Zrušit',()=>{editing=false;render();sync()})
+ form.onsubmit=e=>{
+  e.preventDefault();editing=false
+  sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:group.value.trim()||null})
+ }
+ who.focus()
+}
+function render(){
+ if(!data||editing)return
+ identify()
+ const {items,manager,tournament:t,teams}=data
+ const writable=['open','draft'].includes(t.phase)
+ panel.hidden=false;init.hidden=!manager||!writable
+ el('syncEvent').textContent=[t.year,t.arena,t.city,manager?teams.filter(x=>x.status==='confirmed').length+' potvrzených týmů':'',writable?'':'Pouze pro čtení'].filter(Boolean).join(' · ')
+ const q=search.value.trim().toLocaleLowerCase('cs')
+ const rows=items.filter(d=>(!scope.value||[d.audience,d.state].includes(scope.value))&&
+ [d.label,d.teamLabel,d.area,d.workgroup,d.responsible].join(' ').toLocaleLowerCase('cs').includes(q))
+ el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Ověřeno '+items.filter(d=>d.state==='verified').length
+ list.replaceChildren()
+ if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
+ for(const d of rows){
+  const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
+  const info=node(row,'div')
+  node(info,'strong',d.label)
+  node(info,'small',[d.teamLabel||d.area,d.workgroup,d.responsible,d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
+  if(!writable||d.team!==null&&(t.phase!=='open'||d.teamStatus!=='confirmed'))continue
+  const ops=node(row,'div');ops.className='ops'
+  if(manager&&!d.team&&['open','accepted','returned'].includes(d.state))button(ops,'Přiřadit',()=>edit(row,d))
+  const next=d.state==='submitted'&&manager?['verified','returned']:manager&&d.team?[]:
+    ['open','returned'].includes(d.state)?['accepted']:d.state==='accepted'?['submitted']:[]
+  for(const action of next)button(ops,actions[action],()=>sync({id:d.id,version:d.version,action}))
+ }
+}
+async function call(body,path='/api/velin/2027'){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
+ try{
+  const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+  if(!res.ok)throw res.status
+  return await res.json()
+ }finally{clearTimeout(timer)}
+}
+async function sync(body){
+ if(root.hidden||busy||editing||document.hidden||authBusy)return
+ const seq=++sequence
+ busy=true
+ if(body){notice='';message('Ukládám…')}
+ try{
+  if(body){
+   try{
+    const result=await call(body)
+    if(seq!==sequence)return
+    notice=result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
+   }catch(e){
+    if(seq!==sequence)return
+    if(e!==409)throw e
+    notice='Změna se neuložila. Verze nebo oprávnění se změnily. Zkontroluj aktuální stav.'
+   }
+  }
+  const fresh=await call()
+  if(seq!==sequence)return
+  if(JSON.stringify(data)!==JSON.stringify(fresh)){data=fresh;render();if(issued?.invite&&data.roles.includes("admin"))reveal()}
+  if(invitation?.account===fresh.account)invitation=null
+  if(invitation){message('Jsi přihlášen jako '+fresh.account+'. Pro použití pozvánky se nejprve odhlas.',true);return}
+  message([notice,'Aktualizováno '+new Date().toLocaleTimeString('cs-CZ')].filter(Boolean).join(' · '),notice.startsWith('Změna'))
+ }catch(e){
+  if(seq!==sequence)return
+  if([401,403,404].includes(e)){
+   clear();notice=''
+   if(e!==401)issued=null
+   if(e===401){if(invitation){await preview();return}setupLogin();if(issued?.key)reveal();else issued=null}
+   if(e===403){signed.hidden=false;accounts.hidden=true}
+   message(({401:invitation?'Pozvánka pro '+invitation.account:'Přihlas se ke společným úkolům.',403:'K ročníku nemáš přístup.',404:'Sdílení zatím není zapnuté.'})[e],true)
+  }else{
+   if(body)notice='Výsledek uložení není potvrzený. Před opakováním ověř stav.'
+   message(notice+' Spojení se nezdařilo. Zobrazená data mohou být starší.',true)
+   list.querySelectorAll('button').forEach(b=>b.disabled=true);init.disabled=true
+   data=null
+  }
+ }finally{if(seq===sequence){busy=false;if(data)init.disabled=false}}
+}
+function show(on){
+ if(busy||editing||authBusy)return
+ issued=null
+ root.hidden=!on;el('prehled').hidden=on
+ document.querySelectorAll('header nav a[href^="#"]').forEach(a=>a.hidden=on)
+ document.querySelector('header .test').textContent=on?'TEST · Společné úkoly':'TEST · Ukázková data'
+ toggle.textContent=on?'← Místní ukázka':'Společné úkoly'
+ notice='';clear()
+ if(on){message('Ověřuji přístup…');return sync()}
+}
+toggle.onclick=()=>{invitation=null;return show(root.hidden)}
+function fromLink(){
+ if(typeof location==='undefined'||!location.hash.startsWith('#pozvanka='))return
+ const value=location.hash
+ history.replaceState(null,'',location.pathname)
+ invitation=null
+ if(!parseLink('https://hokej-app-test.habza.cz/velin-2027'+value)){
+  show(true)?.then(()=>message('Odkaz je neúplný. Otevři celou pozvánku od pořadatele.',true))
+  return
+ }
+ return show(true)
+}
+addEventListener('hashchange',fromLink)
+const initial=fromLink()
+el('syncRefresh').onclick=()=>{notice='';sync()}
+init.onclick=()=>sync({action:'initialize'})
+search.oninput=scope.onchange=render
+addEventListener('online',()=>sync())
+addEventListener('offline',()=>message('Bez připojení. Změny nelze uložit.',true))
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(!authBusy)sequence++;busy=false;clear();notice='';message('Ověřuji přístup…')}
+ else if(!authBusy)sync()
+})
+addEventListener('pageshow',()=>sync())
+setInterval(()=>{if(!document.hidden&&!panel.hidden&&!editing&&!authBusy)sync()},30000)
+return initial
+})()

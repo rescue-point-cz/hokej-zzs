@@ -1,0 +1,39 @@
+#shared{padding-block:20px 60px}#shared [hidden]{display:none!important}
+#shared .syncBar,#shared .syncItem,#shared .ops{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#shared .syncItem{background:#102a43;border:1px solid #335478;border-left:4px solid #70d7ff;margin:8px 0;padding:14px;border-radius:10px;justify-content:space-between}
+#shared .syncItem[data-state=verified]{border-left-color:#80e7bd}
+#shared .syncItem[data-state=submitted]{border-left-color:#ffdb78}
+#shared .syncItem>div:first-child{flex:1 1 270px;overflow-wrap:anywhere}
+#shared small{display:block;color:#b9d1e8;margin-top:5px;font:15px/1.45 Arial}
+#shared button,#shared input,#shared select{min-height:44px;max-width:100%;font-size:16px}
+#shared input,#shared select{background:#061a31;color:white;border:1px solid #557798;padding:10px;border-radius:7px}
+#syncSearch{flex:1 1 270px}#syncNote{color:#8ce4ff}#syncNote.warn{color:#ffdc81}
+#shared button:disabled{opacity:.55}#shared form{flex-basis:100%}
+#shared form input{flex:1 1 190px}
+@media print{#shared,#syncToggle{display:none!important}}
+#prehled[hidden],#shared[hidden],header nav a[hidden]{display:none!important}
+#shared label{display:grid;gap:6px;min-width:0;flex:1 1 190px}
+#shared label input,#shared #issued{width:100%;min-width:0;box-sizing:border-box}
+#shared #issued{margin-top:10px;font:16px monospace}
+#shared #authForm,#shared #inviteForm{align-items:flex-end}
+#shared #signed,#shared #manage,#shared #authForm{padding:16px;background:#102a43;border-radius:12px;margin:12px 0}
+#shared #identity{margin-right:auto;overflow-wrap:anywhere}
+#shared #secretBox{border-left-color:#ffdb78}
+#shared #accountList{max-height:46vh;overflow:auto}
+#shared #authForm{max-width:480px;margin:20px auto;padding:clamp(16px,4vw,32px);border:1px solid #335478}
+#shared #authForm label,#shared details,#shared .ops{margin-block:12px}
+#shared summary{cursor:pointer;color:#a6e2ff;padding-block:10px;font-weight:bold}
+#shared #enter,#shared #findAccount{flex:1 1 180px}
+#shared #accountList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;max-height:65vh;padding:12px 0}
+#shared .person{background:#071d35;padding:16px;border:1px solid #315270;border-radius:12px;overflow-wrap:anywhere}
+#shared .person h4{font-size:19px;margin:4px 0;color:#fff}
+#shared .person span{display:inline-block;font-size:14px;padding:4px 10px;background:#443820;color:#ffe098;border-radius:18px}
+#shared .person[data-state="active"] span{background:#133d39;color:#94f5ce}
+#shared .person[data-state="blocked"] span{background:#522437;color:#ffc1cf}
+#shared .person .ops button{flex:1 1 auto}
+#shared .person li{margin-bottom:8px}
+#shared .person ul{padding-left:18px}
+#shared #accountSummary{color:#a6e2ff;font-weight:600}
+#shared #newTeam{max-width:100%}
+#shared input[readonly]{color:#a6e2ff}
+#shared .reviewChoice{display:flex;align-items:center}#shared .reviewChoice input{width:24px;min-height:24px;flex:none;accent-color:#e10842}#shared .person[data-state="review"]{border-color:#f8cc70}

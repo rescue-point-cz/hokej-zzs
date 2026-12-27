@@ -1,0 +1,49 @@
+import {initialize,list,advance,assign} from '../../../db/duties.mjs'
+const origin='https://hokej-app-test.habza.cz'
+const year=2027
+const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
+ 'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'Cookie','X-Robots-Tag':'noindex'
+}})
+import {session,payload} from '../../../db/session.mjs'
+export {digest} from '../../../db/session.mjs'
+export async function onRequest({request:r,env}){
+ if(r.url!==origin+'/api/velin/2027'||env.VELIN_SYNC!=='enabled')return reply(404)
+ if(!['GET','POST'].includes(r.method))return reply(405)
+ if((r.method==='POST'||r.headers.has('Origin'))&&r.headers.get('Origin')!==origin)return reply(403)
+ const db=env.HOKEJ_TEST
+ try{
+  const b=r.method==='POST'?await payload(r):null
+  const actor=await session(db,r)
+  if(!actor)return reply(401)
+  const roles=(await db.prepare('SELECT role FROM velin_roles WHERE account=? AND year=?').bind(actor.id,year).all()).results
+  if(!roles.length)return reply(403)
+  const manager=roles.some(x=>['admin','organizer'].includes(x.role))
+  const args=[db,actor.subject,year]
+  if(r.method==='POST'){
+   if(!b||typeof b.action!=='string')return reply(400)
+   const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='initialize'&&exact()){
+    if(!manager)return reply(403)
+    return reply(200,{added:await initialize(...args)})
+   }
+   if(typeof b.id!=='string'||!b.id||b.id.length>128||!Number.isSafeInteger(b.version)||b.version<1)return reply(400)
+   let changed
+   if(b.action==='assign'&&exact('id','version','account','group')){
+    if(!manager)return reply(403)
+    if(b.account!==null&&(typeof b.account!=='string'||!b.account||b.account.length>128))return reply(400)
+    if(b.group!==null&&(typeof b.group!=='string'||!b.group.trim()||b.group.length>80))return reply(400)
+    changed=await assign(...args,b.id,b.version,b.account,b.group)
+   }else if(['accepted','submitted','returned','verified'].includes(b.action)&&exact('id','version')){
+    if(!manager&&['returned','verified'].includes(b.action))return reply(403)
+    changed=await advance(...args,b.id,b.version,b.action)
+   }else return reply(400)
+   return changed===1?reply(200,{saved:true}):reply(409)
+  }
+  const tournament=await db.prepare('SELECT year,edition,city,arena,starts,ends,phase FROM tournaments JOIN venues ON venue=id WHERE year=?').bind(year).first()
+  if(!tournament)return reply(404)
+  const people=manager?(await db.prepare(`SELECT DISTINCT u.id,a.role FROM users u JOIN velin_roles a ON a.account=u.id
+    WHERE a.year=? AND u.active=1 AND a.role<>'leader' ORDER BY u.id`).bind(year).all()).results:[]
+  const teams=manager?(await db.prepare(`SELECT team,label,status FROM registrations WHERE year=? ORDER BY label`).bind(year).all()).results:[]
+  return reply(200,{account:actor.id,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
+ }catch{return reply(503)}
+}

@@ -1,0 +1,54 @@
+<section id="shared" class="wrap" aria-label="Sdílené povinnosti">
+ <div class="row heading"><h2>Společné úkoly</h2><button id="syncRefresh">Obnovit</button></div>
+ <p id="syncNote" role="status">Ověřuji přístup…</p>
+ <form id="authForm" hidden method="post">
+  <h3 id="welcome">Přihlášení do Velínu</h3>
+  <p id="entryHint"></p>
+  <label>Jméno účtu<input id="authName" name="username" autocapitalize="none" spellcheck="false" autocomplete="username" required maxlength="32"></label>
+  <label><span id="passwordLabel">Heslo</span><input id="authCode" type="password" maxlength="128" name="password" autocomplete="current-password" required></label>
+  <div class="ops"><button type="button" id="peek">Zobrazit heslo</button><button class="red" id="enter" type="submit">Přihlásit</button></div>
+  <button type="button" id="cancelJoin" hidden>Přejít na běžné přihlášení</button>
+  <details id="entryHelp"><summary>Nemůžu se přihlásit</summary>
+   <p>Poprvé tu jsi? Otevři osobní odkaz od pořadatele. Při zapomenutém hesle požádej pořadatele o novou pozvánku. Pokud jsi heslo několikrát zadal chybně, počkej pět minut.</p>
+   <label>Osobní odkaz z pozvánky<input type="password" id="pasteLink" autocomplete="off"></label>
+   <button id="openLink" type="button">Použít odkaz v tomto zařízení</button>
+   <details><summary>První správce a původní klíč</summary>
+    <p>Do polí nahoře zadej jméno a kód správce nebo uložený klíč.</p>
+    <button type="button" id="activate">Aktivovat kódem</button>
+    <button type="button" id="keyLogin">Přihlásit klíčem</button>
+   </details>
+  </details>
+ </form>
+ <div id="secretBox" hidden class="syncItem">
+  <div><strong id="secretTitle"></strong><small id="secretHelp"></small>
+  <input id="issued" aria-label="Vydaný kód" readonly autocomplete="off" type="password"></div>
+  <div class="ops"><button id="shareLink">Sdílet pozvánku</button><button id="copyKey">Kopírovat</button><button id="savedKey">Hotovo</button></div>
+ </div>
+ <div id="signed" hidden class="syncBar">
+  <strong id="identity"></strong><button hidden id="accounts">Správa účtů</button>
+  <button id="logout">Odhlásit</button><button id="logoutAll">Odhlásit všude</button>
+ </div>
+ <div id="manage" hidden>
+  <h3>Správa účtů pro rok 2027</h3>
+  <div id="accountSummary"></div>
+  <details id="addUser"><summary>＋ Pozvat člověka</summary>
+  <form id="inviteForm"  class="syncBar" method="post">
+   <label>Nový účet<input id="newName" required autocapitalize="none" autocomplete="off" pattern="[a-z][a-z0-9_\-]{2,31}" maxlength="32" placeholder="např. vedouci-zlin"></label>
+   <select id="newRole" aria-label="Role"></select><select id="newTeam" aria-label="Potvrzený tým" hidden></select>
+   <label class="reviewChoice"><input type="checkbox" id="review"> Vyžádat potvrzení správcem</label>
+   <button type="submit" class="red">Vystavit pozvánku</button>
+  </form>
+  <small>Pokud příjemce ještě neznáš, zapni potvrzení. Přístup mu udělíš až po ověření. Jméno začíná malým písmenem. Použij 3 až 32 znaků bez diakritiky, malá písmena, číslice, pomlčku nebo podtržítko.</small>
+  </details>
+  <div class="syncBar"><input id="findAccount" type="search" placeholder="Hledej podle účtu, týmu nebo role" aria-label="Hledat účet">
+  <select id="stateFilter" aria-label="Stav účtu"><option value="">Všechny stavy</option><option value="review">Ke schválení</option><option value="active">Aktivní</option><option value="pending">Pozváni</option><option value="expired">Prošlé pozvánky</option><option value="blocked">Blokovaní</option><option value="locked">Dočasně uzamčení</option><option value="inactive">Bez přístupu</option></select>
+  <button id="refreshAccounts">Obnovit účty</button></div>
+  <div id="accountList"></div>
+ </div>
+ <div id="syncPanel" hidden>
+ <p id="syncEvent"></p>
+ <div class="syncBar"><input id="syncSearch" type="search" aria-label="Hledat povinnost" placeholder="Hledat úkol, skupinu nebo tým">
+ <select id="syncScope" aria-label="Zobrazit úkoly"><option value="">Všechny</option><option value="organizer">Pořadatel</option><option value="crew">Organizační tým</option><option value="leader">Vedoucí týmů</option><option value="submitted">Ke kontrole</option></select>
+ <button id="syncInit" hidden>Doplnit chybějící úkoly</button></div>
+ <p id="syncCount"></p><div id="syncList"></div></div>
+</section>

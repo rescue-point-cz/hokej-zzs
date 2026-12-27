@@ -1,0 +1,41 @@
+<!doctype html><html lang="cs"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velín 2027 · První správce</title>
+<style>body{background:#07192d;color:white;font:17px/1.5 system-ui;max-width:760px;margin:6vh auto;padding:16px}input,button,textarea{padding:10px;font-size:16px;border:0;border-radius:6px}button{background:#95e6ff;color:#081828}textarea{width:95%;height:8em}input[readonly]{width:95%}</style>
+<h1>Velín 2027 · První správce</h1>
+<p>Jen pro vlastníka testovací databáze. Otevři uložený soubor lokálně. Po zavedení session-13d.sql vygeneruj jednu sadu a proveď příkazy postupně v konzoli hokej-zzs-test. Pokud už správce existuje, použij při ztrátě přístupu jen režim obnovy.</p>
+<label>Jméno účtu <input id="name" maxlength="32" autocomplete="off" placeholder="např. spravce"></label>
+<p><label><input id="recover" type="checkbox"> Nouzová obnova existujícího správce. Zruší dosavadní klíč i všechna jeho přihlášení.</label></p>
+<button id="go">Vytvořit sadu</button>
+<section hidden id="output"><p id="steps"></p><p>Ulož si tento jednorázový kód soukromě. Do SQL konzole patří pouze SQL níže. Kód platí 24 hodin od zápisu pozvánky.</p>
+<input id="code" readonly aria-label="Soukromá pozvánka">
+<p>Po každém příkazu zkontroluj, že se vrátil právě jeden řádek se jménem účtu. Jinak nepokračuj.</p>
+<textarea readonly id="first"></textarea><textarea readonly id="second"></textarea><textarea readonly id="third"></textarea>
+<p>Ve Velínu otevři Společné úkoly → Nemůžu se přihlásit → První správce a původní klíč. Vyplň jméno a kód v horních polích a stiskni Aktivovat kódem. Ulož si vydaný klíč a použij Přihlásit klíčem.</p></section>
+<script>
+const field=id=>document.getElementById(id)
+const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
+field('go').onclick=async()=>{
+ if(location.protocol!=='file:'||!crypto.subtle)return alert('Otevři soubor lokálně v aktuálním prohlížeči.')
+ const name=field('name').value.trim()
+ if(!/^[a-z][a-z0-9_-]{2,31}$/.test(name))return alert('Zadej 3 až 32 znaků. Začni malým písmenem, používej malá písmena bez diakritiky, číslice, pomlčku nebo podtržítko.')
+ field('go').disabled=field('name').disabled=true
+ const code=hex(crypto.getRandomValues(new Uint8Array(32)))
+ const sub='local:'+hex(crypto.getRandomValues(new Uint8Array(16)))
+ const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('activate:'+code))))
+ const guard="NOT EXISTS(SELECT 1 FROM role_assignments WHERE year=2027 AND role='admin')"
+ const target=" FROM users WHERE id='"+name+"' AND subject='"+sub+"' AND active=1 AND "+guard
+ field('code').value=code
+ field('first').value="INSERT INTO users(id,subject) SELECT '"+name+"','"+sub+"' WHERE "+guard+" ON CONFLICT DO NOTHING RETURNING id;"
+ field('second').value="INSERT INTO velin_keys(account,invite,until_at) SELECT id,'"+digest+"',unixepoch()+86400"+target+" ON CONFLICT DO NOTHING RETURNING account;"
+ field('third').value="INSERT INTO role_assignments(account,year,role) SELECT id,2027,'admin'"+target+" AND EXISTS(SELECT 1 FROM velin_keys WHERE account='"+name+"' AND invite='"+digest+"' AND until_at>unixepoch()) RETURNING account;"
+ if(field('recover').checked){
+  field('first').value="UPDATE velin_keys SET login=NULL,invite='"+digest+"',until_at=unixepoch()+86400 WHERE account='"+name+"' AND EXISTS(SELECT 1 FROM users u JOIN role_assignments a ON a.account=u.id WHERE u.id=velin_keys.account AND u.active=1 AND u.subject LIKE 'local:%' AND a.year=2027 AND a.role='admin') RETURNING account;"
+  for(const id of ['second','third']){field(id).value='';field(id).hidden=true}
+  field('steps').textContent='Obnova vyžaduje jediný příkaz. Proveď ho jen při ztrátě přístupu správce.'
+ }
+ field('recover').disabled=true
+ field('output').hidden=false
+}
+</script></html>
