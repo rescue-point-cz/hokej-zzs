@@ -67,3 +67,4 @@ write('sw.js',read('sw.js').replace('hokej-zzs-v3-20261011','hokej-test-'+versio
  .replace("cache.put('./index.html', response.clone())","cache.put(url.pathname, response.clone())")
  .replace("cache.match('./index.html')","cache.match(url.pathname)"))
 write('_headers','/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n')
+write('_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}))
