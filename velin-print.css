@@ -62,3 +62,4 @@ h3{font:italic 700 25px var(--sport);text-transform:uppercase;margin:0 0 12px}h3
 @page{size:A4 portrait;margin:0}
 @media print{html,body{background:white!important;color-scheme:light!important;margin:0;padding:0;width:210mm}body>header,body>main,dialog{display:none!important}#paper[hidden]{position:static;visibility:visible}}
 .brief .pitem{padding-block:1.15mm}.brief .pdate{line-height:1.1}.pdate b{white-space:nowrap}.pgoal b,.ptip b{margin-right:1mm}.pstage span{white-space:nowrap}.pstage b{font-size:10.5pt}
+.brief .pdate b{display:block;line-height:4.1mm}.brief .pdate div{line-height:3.2mm}.brief .pitem{padding-block:.95mm}.brief .pstage{line-height:4.8mm}.brief .ptask strong{line-height:4.9mm}.brief .ptask span{line-height:3.8mm}
