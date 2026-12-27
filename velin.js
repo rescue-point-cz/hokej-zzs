@@ -31,15 +31,275 @@ const guide=[
 [1,'Provést závěrečnou kontrolu turnaje','Hlavní pořadatel','Projdi halu, šatny, techniku, přístupové cesty, služby, ubytování a seznam nevyřešených bodů.','Každý zbývající problém má člověka, čas řešení a náhradní postup.'],
 [0,'Převzít halu a ověřit služby','Hlavní pořadatel','Před otevřením ověř led, časomíru, zdravotnické zajištění, průchodnost tras a přítomnost rozhodčích.','Odpovědné osoby potvrdily připravenost před vstupem na led.'],
 [0,'Prezentovat týmy a zahájit turnaj','Vedoucí stolku','Převezmi změny soupisek, svolej vedoucí, ověř dresy prvních týmů, čas úvodního buly a připravenost stolku.','Oba týmy, rozhodčí a zapisovatel jsou připraveni k prvnímu utkání.']]
+const original=guide.map(row=>row.slice())
+guide[3]=[270,'Domluvit způsob ubytování a stravování','Ubytování','Zjisti kapacity, možnosti diet a storno podmínky. Urči, co rezervují týmy a co pořadatel.','Je jasné, kdo objednává pobyt a jídla a do kdy.','Týmy si mohou zajistit ubytování individuálně. Pošli jim možnosti včas.']
+guide[12]=[75,'Domluvit individuální ocenění','Organizace','Vyber kategorie a urč způsob výběru vítězů. Zajisti ceny podle počtu kategorií.','Jsou známá kritéria, kdo rozhodne a kdy budou ceny připravené.']
+guide[15][4]='Hala a rozhodčí odsouhlasili rozpis.'
+guide[18][3]='Ověř příjezdy, parkování a dohodnuté služby. U společných rezervací potvrď počty, diety a termín posledních změn.'
+guide[18][4]='Týmy i poskytovatelé vědí, jak řešit změny.'
+guide[19]=[18,'Ověřit přenos výsledků','Správce výsledků','Zapiš zkušební zápas a porovnej zápis s výsledkovou tabulkou. Připrav papírovou zálohu.',original[19][4],'Pokud používáte AHL.cz, vyzkoušejte přenos na cvičném zápisu.']
+guide.push(...[
+ [
+  300,
+  "Nastavit účetnictví turnaje",
+  "Ekonom",
+  "Dohodni, kdo schvaluje výdaje, vystavuje faktury a přebírá doklady. Urči termín vyúčtování.",
+  "Tým zná postup a místo pro předávání dokladů."
+ ],
+ [
+  270,
+  "Dohodnout spolupráci s partnery",
+  "Hlavní pořadatel",
+  "Pokud počítáš se sponzory, nabídni konkrétní možnosti podpory a potvrď rozsah propagace.",
+  "U každého partnera je dohodnuto plnění, logo i termín."
+ ],
+ [
+  240,
+  "Domluvit úpravy ledu",
+  "Provoz haly",
+  "Ověř četnost, délku a cenu úprav ledu a směny obsluhy rolby.",
+  "Rozpis počítá s časem na úpravu ledu.",
+  "V minulém ročníku byla rolba po každém zápase v ceně pronájmu. Ověř to u své haly."
+ ],
+ [
+  145,
+  "Poslat týmům možnosti ubytování",
+  "Ubytování",
+  "Pošli postup rezervace, kapacity, kontaktní místo a termín změn.",
+  "Vedoucí vědí, kdo rezervuje a hradí pobyt."
+ ],
+ [
+  140,
+  "Rozeslat propozice",
+  "Sportovní úsek",
+  "Pošli schválenou verzi včetně termínu soupisek a způsobu hlášení změn.",
+  "Všechny týmy mají stejnou verzi.",
+  "Na web dej jeden aktuální dokument. Odkaz pošli e-mailem nebo přes WhatsApp."
+ ],
+ [
+  120,
+  "Zajistit fotografa",
+  "Média",
+  "Domluv časy týmových fotek, utkání a vyhlášení, způsob předání i podmínky zveřejnění.",
+  "Je potvrzen rozsah a termín předání fotografií."
+ ],
+ [
+  115,
+  "Domluvit videozáznam",
+  "Média",
+  "Pokud plánuješ natáčení, ověř místo pro kameru, přístup, napájení a pravidla zveřejnění.",
+  "Je jasné, kdo co natočí a komu záznam předá."
+ ],
+ [
+  110,
+  "Naplánovat společný večer",
+  "Organizace",
+  "Podle zájmu ověř kapacitu, stravu, cenu, dopravu a čas návratu před dalším hracím dnem.",
+  "Účastníci znají místo, čas a způsob přihlášení.",
+  "Zvaž prostory přímo na stadionu."
+ ],
+ [
+  100,
+  "Domluvit mediální výstupy",
+  "Média",
+  "Rozděl přípravu pozvánky, průběžných zpráv a výsledků. Zajisti schválení fotek a textů.",
+  "Každý výstup má autora, termín a místo zveřejnění.",
+  "Lze využít web ZZS, Facebook nebo Instagram."
+ ],
+ [
+  90,
+  "Zajistit medaile",
+  "Organizace",
+  "Spočítej hráče a členy realizačních týmů podle pravidel ocenění. Ověř počet sad, rezervu, návrh, cenu a dodání.",
+  "Máš schválený náhled a potvrzené množství i dodání s rezervou.",
+  "V minulém ročníku se řešily medaile přes HOORAY.cz. Dodavatele si vybírá pořadatel."
+ ],
+ [
+  90,
+  "Zajistit poháry",
+  "Organizace",
+  "Urči kategorie, počty a texty štítků. Před výrobou ověř název a ročník.",
+  "Dodavatel potvrdil štítky a datum dodání.",
+  "Pro inspiraci můžeš porovnat nabídku vyberpohar.eu s místní výrobou."
+ ],
+ [
+  80,
+  "Pozvat vedení pořádající ZZS",
+  "Hlavní pořadatel",
+  "Pošli termín, místo, program a nabídku účasti na zahájení či vyhlášení.",
+  "Je zaznamenána odpověď nebo termín připomenutí."
+ ],
+ [
+  80,
+  "Pozvat zástupce kraje",
+  "Hlavní pořadatel",
+  "Podle místních zvyklostí oslov zástupce kraje a domluv jejich případnou roli.",
+  "Je znám rozsah účasti nebo termín dalšího kontaktu."
+ ],
+ [
+  80,
+  "Pozvat vedení města",
+  "Hlavní pořadatel",
+  "Domluv přivítání hostů, jejich příjezd a případné předávání cen.",
+  "Víš, kdo hosty převezme a kdy dorazí."
+ ],
+ [
+  60,
+  "Navrhnout diplomy",
+  "Organizace",
+  "Připrav grafiku, loga a pole pro jména, pořadí a podpisy. Udělej zkušební tisk.",
+  "Návrh je schválený a čitelný."
+ ],
+ [
+  45,
+  "Zajistit puky pro rozehrání a hru",
+  "Sportovní úsek",
+  "Zjisti zásoby haly, rozděl puky podle počtu současně hrajících týmů a zajisti rezervu.",
+  "Znáš počet puků i způsob jejich výdeje a sběru.",
+  "Při jednom ročníku se pořizovalo 120 puků na rozehrání. Počet přizpůsob místním podmínkám."
+ ],
+ [
+  32,
+  "Poslat týmům rozlosování a časy",
+  "Sekretariát",
+  "Pošli skupiny, rozpis a čas prvního nástupu. Vyžádej potvrzení a označ verzi.",
+  "Všichni vedoucí potvrdili správnou verzi."
+ ],
+ [
+  28,
+  "Připravit zahajovací ceremoniál",
+  "Moderátor",
+  "Sepiš pořadí nástupu, uvítání, proslovy a úvodní buly. Ověř délku s halou.",
+  "Moderátor a hosté znají scénář i časový limit."
+ ],
+ [
+  28,
+  "Připravit závěrečný ceremoniál",
+  "Moderátor",
+  "Domluv nástup týmů, pořadí ocenění, poděkování a společné focení.",
+  "Scénář navazuje na poslední zápas a počítá s ověřením výsledků."
+ ],
+ [
+  21,
+  "Rozdělit předávání cen",
+  "Organizace",
+  "Ke každé kategorii přiřaď předávajícího a zástupce. Domluv, kdo dodá ověřená jména.",
+  "Je připravený seznam cen v pořadí předávání."
+ ],
+ [
+  20,
+  "Připravit označení pořadatelů",
+  "Organizace",
+  "Spočítej směny a velikosti, zajisti rozlišovací prvky a místo výdeje.",
+  "Týmy poznají službu v hale.",
+  "Využít lze visačky nebo vesty s nápisem STAFF."
+ ],
+ [
+  14,
+  "Vytisknout diplomy",
+  "Organizace",
+  "Připrav sady pro týmy a jednotlivce, náhradní listy a způsob doplnění výsledků.",
+  "Tisk i doplnění jmen jsou vyzkoušené."
+ ],
+ [
+  10,
+  "Převzít a zkontrolovat ceny",
+  "Organizace",
+  "Porovnej zásilky s objednávkami, přepočítej sady a prohlédni štítky.",
+  "Všechny plánované ceny jsou v pořádku a připravené k převozu."
+ ],
+ [
+  7,
+  "Připravit zápisy o utkání",
+  "Vedoucí stolku",
+  "Zkontroluj čísla zápasů, dvojice, časy a místo pro podpisy. Nachystej záložní formuláře.",
+  "Každé utkání má odpovídající zápis."
+ ],
+ [
+  6,
+  "Připravit označení šaten",
+  "Provoz haly",
+  "Přiřaď týmům šatny, ověř klíče a připrav cedule na dveře.",
+  "Každý tým najde svou šatnu podle mapy i značení."
+ ],
+ [
+  4,
+  "Do šaten připravit rozpis utkání",
+  "Sekretariát",
+  "Vyznač zápasy daného týmu a datum verze.",
+  "Každá šatna má aktuální rozpis."
+ ],
+ [
+  4,
+  "Do šaten připravit tabulky skupin",
+  "Správce výsledků",
+  "Připrav tabulky a urči způsob jejich aktualizace.",
+  "Je jasné, kde týmy najdou aktuální pořadí."
+ ],
+ [
+  4,
+  "Do šaten připravit tabulku střelců",
+  "Správce výsledků",
+  "Pokud sleduješ střelce, ověř zdroj statistik a připrav přehled.",
+  "Týmy vědí, kde statistiky najdou a kam hlásit opravy."
+ ],
+ [
+  4,
+  "Do šaten připravit kontakty",
+  "Sekretariát",
+  "Uveď spojení na službu pořadatelů a provoz haly určené pro týmy.",
+  "Spojení funguje a neobsahuje soukromý adresář."
+ ],
+ [
+  2,
+  "Infotabule – program zápasů",
+  "Organizace",
+  "Vyvěs čitelný rozpis a označ místo pro změny.",
+  "Divák najde čas i soupeře dalšího zápasu."
+ ],
+ [
+  2,
+  "Infotabule – výsledky a tabulky",
+  "Správce výsledků",
+  "Připrav pořadí skupin a pavouka podle systému turnaje. Urči službu pro aktualizace.",
+  "Je připravený přehled a náhradní způsob zápisu."
+ ],
+ [
+  2,
+  "Infotabule – aktuální zprávy",
+  "Organizace",
+  "Vyhraď místo pro změny programu a pokyny v hale. Urči, kdo stáhne staré zprávy.",
+  "Každá zpráva má čas zveřejnění a odpovědnou osobu."
+ ],
+ [
+  1,
+  "Zkontrolovat ozvučení a nástup",
+  "Moderátor",
+  "Vyzkoušej mikrofon, ověř jména hostů a projdi trasu nástupu s obsluhou haly.",
+  "Moderátor má finální scénář a funkční techniku."
+ ]
+])
 const clubs=[['ULK','Ústecký kraj','006e65'],['MSK','Moravskoslezský kraj','ca1634'],['BA','Bratislava','0754b5'],['ZLK','Zlínský kraj','14549d'],['BOH','HC Bohemia','a71435'],['JMK','Jihomoravský kraj','643a9c'],['VYS','Vysočina','276d35'],['PHA','Praha','af2410'],['OLK','Olomoucký kraj','006973'],['PAK','Pardubický kraj','b6183b']]
-function seed(){return {start:base,tasks:guide.map(([days,name,owner,how,goal],i)=>({days,name,owner,how,goal,done:i<8})),teams:clubs.map(([code,name,color],i)=>({code,name,color,yes:i<8,roster:i<5?2:i<7?1:0,players:i<7?16+i%4:0,beds:i<8?15+i%5:0,food:i<8?90+i*3:0,paid:i<6}))}}
+function seed(){return {version:2,start:base,tasks:guide.map(([days,name,owner,how,goal,tip],i)=>({tip,days,name,owner,how,goal,done:i<8})),teams:clubs.map(([code,name,color],i)=>({code,name,color,yes:i<8,roster:i<5?2:i<7?1:0,players:i<7?16+i%4:0,beds:i<8?15+i%5:0,food:i<8?90+i*3:0,paid:i<6}))}}
 let data=seed(),filter=0,scope=0,available=true
 try{const s=localStorage.getItem(key);if(s)data=JSON.parse(s)}catch{available=false}
+if(!data.version){
+ const fresh=seed().tasks
+ data.tasks.forEach((t,i)=>{
+  if(t.custom||!original[i])return
+  const keys=['days','name','owner','how','goal']
+  if(keys.every((k,j)=>t[k]===original[i][j])&&(!t.done||i===3))Object.assign(t,fresh[i],{done:t.done})
+  else if(t.name===original[i][1]&&fresh[i].name===t.name)t.tip=fresh[i].tip
+ })
+ data.tasks.push(...fresh.slice(original.length))
+ data.version=2
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{available=false}
+}
 const date=d=>new Date(d+'T00:00:00Z')
 const fmt=d=>d.toLocaleDateString('cs-CZ',{timeZone:'UTC',day:'numeric',month:'numeric',year:'numeric'})
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague'}).format(new Date())
 const due=t=>new Date(+date(data.start)-86400000*t.days)
-const late=t=>!t.done&&due(t)<date(today())
+const late=t=>!t.skip&&!t.done&&due(t)<date(today())
 const offset=t=>t.days?t.days+(t.days===1?' den předem':t.days<5?' dny předem':' dní předem'):'Den D'
 function el(root,tag,text='',cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=text;root.append(e);return e}
 function button(root,title,action,cls=''){let b=el(root,'button',title,cls);b.type='button';b.onclick=action;return b}
@@ -95,8 +355,15 @@ function task(t={custom:true,name:'',days:30,owner:'Pořadatel',how:'',goal:'',d
   for(const [k,s] of [['how','Co zařídit'],['goal','Hotovo, když…']]){
    const x=el(el(f,'label',s,'wide'),'textarea');x.name=k;x.value=t[k];x.maxLength=750
   }
-  field(f,'Stav','done',+t.done,['Zbývá','Hotovo'])
- },f=>{if(!f.owner)return alert('Doplň roli.');scope=0;return {...f,days:+f.days,done:!!+f.done}})
+  if(t.tip){
+   const details=el(f,'details','','wide practice')
+   el(details,'summary','Tip z praxe · nepovinný')
+   el(details,'p',t.tip)
+  }
+  const note=el(el(f,'label','Vlastní tip pro další ročník (nepovinné)','wide'),'textarea')
+  note.name='ownTip';note.value=t.ownTip||'';note.maxLength=500;note.placeholder='Co se osvědčilo? Bez osobních údajů.'
+  field(f,'Stav','done',t.skip?2:+t.done,['Zbývá','Hotovo','Letos vynechat']).parentElement.className='wide'
+ },f=>{if(!f.owner)return alert('Doplň roli.');scope=0;$('search').value='';return {...f,days:+f.days,done:f.done==='1',skip:f.done==='2'}})
 }
 function choices(id,labels,current,action){
  const root=$(id);root.replaceChildren()
@@ -104,25 +371,30 @@ function choices(id,labels,current,action){
 }
 function renderTask(root,t,mini){
  const row=el(root,'div','','task'+(t.done?' done':''))
- const box=el(row,'input');box.type='checkbox';box.checked=t.done;box.setAttribute('aria-label','Hotovo · '+t.name)
+ const box=el(row,'input');box.type='checkbox';box.disabled=!!t.skip;box.checked=t.done;box.setAttribute('aria-label','Hotovo · '+t.name)
  box.onchange=()=>{t.done=box.checked;save()}
  const b=button(row,'',()=>task(t),'instruction')
  const name=el(b,'span',t.name);el(name,'small',t.owner+(mini?'':' · '+offset(t)))
- if(!mini&&t.how)el(name,'small',t.how,'help');const time=el(b,'time',fmt(due(t)).replaceAll(' ',''));if(late(t))el(time,'small','Po termínu','over')
+ if(!mini&&t.how)el(name,'small',t.how,'help')
+ if(!mini&&(t.tip||t.ownTip))el(name,'small','Tip z praxe ›','tagtip')
+ if(t.skip)el(name,'small','Letos vynecháno')
+ const time=el(b,'time',fmt(due(t)).replaceAll(' ',''));if(late(t))el(time,'small','Po termínu','over')
 }
 function plan(){
- const list=[...data.tasks].sort((a,b)=>b.days-a.days),todo=list.filter(t=>!t.done),num=list.length-todo.length,pct=Math.round(100*num/list.length)
+ const list=[...data.tasks].sort((a,b)=>b.days-a.days),active=list.filter(t=>!t.skip),todo=active.filter(t=>!t.done),num=active.length-todo.length,pct=active.length?Math.round(100*num/active.length):0
  $('percent').textContent=pct+' %';$('percent').parentElement.style.setProperty('--progress',pct+'%')
- $('status').textContent=num+' z '+list.length+' hotovo · '+todo.filter(late).length+' po termínu'
+ $('status').textContent=num+' z '+active.length+' hotovo · '+todo.filter(late).length+' po termínu'
  $('tasks').replaceChildren();todo.slice(0,5).forEach(t=>renderTask($('tasks'),t,true))
- if(!todo.length)el($('tasks'),'div','Všechny kroky jsou hotové.','empty')
- choices('scope',['Vše ('+list.length+')','Zbývá ('+todo.length+')','Po termínu ('+todo.filter(late).length+')','Hotovo ('+num+')'],scope,i=>{scope=i;plan()})
+ if(!todo.length)el($('tasks'),'div',active.length?'Všechny kroky jsou hotové.':'Všechny kroky jsou vynechané.','empty')
+ choices('scope',['Vše ('+list.length+')','Zbývá ('+todo.length+')','Po termínu ('+todo.filter(late).length+')','Hotovo ('+num+')','Vynecháno ('+(list.length-active.length)+')'],scope,i=>{scope=i;plan()})
+ const norm=v=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ const q=norm($('search').value.trim())
  const root=$('timeline');root.replaceChildren()
  stages.forEach(([min,label],i)=>{
   const items=list.filter(t=>t.days>=min&&(!i||t.days<stages[i-1][0]))
-  const visible=items.filter(t=>[true,!t.done,late(t),t.done][scope]);if(!visible.length)return
+  const visible=items.filter(t=>[true,!t.done&&!t.skip,late(t),t.done,t.skip][scope]&&norm([t.name,t.owner,t.how,t.goal,t.tip,t.ownTip].join(' ')).includes(q));if(!visible.length)return
   const block=el(root,'section','','phase'),heading=el(block,'h3',label)
-  el(heading,'small',(i&&min?stages[i-1][0]-1+' až ':!i?'Nejméně ':'')+(min?min+' dní před turnajem':'den zahájení')+' · '+items.filter(t=>t.done).length+' / '+items.length+' hotovo')
+  el(heading,'small',(i&&min?stages[i-1][0]-1+' až ':!i?'Nejméně ':'')+(min?min+' dní před turnajem':'den zahájení')+' · '+items.filter(t=>t.done).length+' / '+items.filter(t=>!t.skip).length+' hotovo')
   const panel=el(block,'div','','panel');visible.forEach(t=>renderTask(panel,t,false))
  })
  if(!root.childElementCount)el(root,'p','V tomto výběru nejsou žádné úkoly.')
@@ -167,14 +439,15 @@ $('start').onchange=e=>{if(e.target.value&&e.target.checkValidity()){data.start=
 $('restore').onclick=()=>{data.start=base;save()}
 $('new').onclick=()=>team()
 $('addTask').onclick=()=>task()
-$('all').onclick=()=>{scope=0;plan();location.hash='osa';$('osa').scrollIntoView()}
-$('reset').onclick=()=>{if(confirm('Vrátit ukázkové týmy, úkoly i termíny? Vlastní úpravy tohoto TESTu se zruší.')){data=seed();filter=scope=0;save()}}
+$('search').oninput=plan
+$('all').onclick=()=>{$('search').value='';scope=0;plan();location.hash='osa';$('osa').scrollIntoView()}
+$('reset').onclick=()=>{if(confirm('Vrátit ukázkové týmy, úkoly i termíny? Vlastní úpravy tohoto TESTu se zruší.')){data=seed();$('search').value='';filter=scope=0;save()}}
 function mark(){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===(location.hash||'#prehled')))}
 window.addEventListener('hashchange',mark)
 mark();render();setInterval(tick,30000)
 $('printPlan').onclick=()=>{
  const box=modal('Čistý plán přípravy')
- el(box,'p','Přenese upravené úkoly a jejich předstihy bez zaškrtnutí. V tiskovém okně můžeš zvolit uložení do PDF.')
+ el(box,'p','Vytiskne všechny úkoly včetně letos vynechaných, bez zaškrtnutí. Zahrne i vlastní tipy. V tiskovém okně můžeš zvolit uložení do PDF.')
  const d=field(box,'Zahájení turnaje','day',data.start,true);d.type='date';d.min='2027-01-01';d.max='2099-12-31'
  button(box,'Tisk / PDF',()=>{
   if(!d.reportValidity())return
@@ -188,6 +461,7 @@ $('printPlan').onclick=()=>{
    el(section,'b',t.owner+'  /  '+offset(t))
    if(t.how)el(section,'p',t.how)
    if(t.goal)el(section,'p','Kontrola – '+t.goal)
+   for(const tip of [t.tip,t.ownTip])if(tip)el(section,'p','Nepovinný tip – '+tip)
   }
   $('detail').close();window.print()
  },'red')
