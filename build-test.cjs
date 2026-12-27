@@ -15,8 +15,34 @@ const html=read('index.html').replace('<title>HOKEJ ZZS – Oficiální aplikace
  .replace('let swReloaded=false;', 'let swReloaded=!navigator.serviceWorker.controller;')
 if(!html.includes('Velín pořadatele · TEST ›'))throw Error('Chybí vstup do Velínu')
 write('index.html',html)
-write('velin-2027.html',read('velin-2027.html').replace('<footer class="row">','<footer class="row"><a href="/" style="color:#8ce4ff">← Aplikace TEST</a>').replace('href="#prehled"><img','href="/" aria-label="Zpět do aplikace"><img'))
-write('velin-print.css',read('velin-print.css'))
+const velin=read('velin-2027.html')
+ .replace('</nav>', '<a class="app-test" href="/">Aplikace TEST</a></nav>')
+ .replace('<title>', '<link rel="icon" type="image/png" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>')
+ .replace('<footer class="row">','<footer class="row"><a href="/" style="color:#8ce4ff">← Aplikace TEST</a>').replace('href="#prehled"><img','href="/" aria-label="Zpět do aplikace"><img')
+if(!velin.includes('class="app-test"'))throw Error('Chybí návrat z Velínu')
+write('velin-2027.html',velin)
+write('velin-print.css',read('velin-print.css')+`
+nav a.app-test {
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+ padding:8px 18px;white-space:nowrap;line-height:1.1;color:white;
+ border:1px solid #ff7789;border-radius:8px;background:linear-gradient(120deg,#ff0032,#c90b37);
+ box-shadow:0 4px 18px #ff002742,inset 0 1px 5px #ff91a466
+}
+nav a.app-test:hover{filter:brightness(1.13)}
+nav a.app-test:focus-visible{outline:2px solid white;outline-offset:3px}
+@media(max-width:1250px){
+ header .row{flex-wrap:wrap;padding-top:10px;gap:6px}
+ header nav{order:3;width:100%;justify-content:space-between;gap:6px;padding-bottom:8px}
+ header nav a{line-height:42px}
+}
+@media(max-width:660px){
+ header nav{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:2px 6px;text-align:center}
+ header nav a{font-size:clamp(15px,4vw,18px)}
+ header nav a.app-test{padding:6px 3px}
+ header .test{font-size:12px;padding:4px}
+ header img{max-width:42vw}
+}
+`)
 const files=['hokej-hero.jpg','hokej-banner.jpg','hokej-banner-mobil.jpg','icon-192.png','icon-512.png','apple-touch-icon.png','velin-b3a.js']
 for(const f of files)fs.copyFileSync(f,out+f)
 const version=require('node:crypto').createHash('sha256')
