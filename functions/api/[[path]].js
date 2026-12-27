@@ -22,7 +22,20 @@ export async function onRequest({request,env}){
  try{
   if(probe){
    if(request.method==='POST'){
-    if(request.body!==null)return reply(400)
+    // Pages can supply an empty stream for a zero-byte POST.
+    if(request.body!==null){
+     const reader=request.body.getReader()
+     try{
+      while(true){
+       const {done,value}=await reader.read()
+       if(done)break
+       if(value.byteLength){
+        await reader.cancel().catch(()=>{})
+        return reply(400)
+       }
+      }
+     }finally{reader.releaseLock()}
+    }
     await db.prepare("INSERT INTO test_probe(id,marker) VALUES(1,?) ON CONFLICT(id) DO NOTHING").bind('13c-ok').run()
    }
    const row=await db.prepare("SELECT marker,created_at FROM test_probe WHERE id=1").first()

@@ -12,11 +12,11 @@ try{
  await connect(dir,async db=>{
  const token=randomBytes(32).toString('hex')
  const env={HOKEJ_TEST:db,HOKEJ_PROBE_TOKEN:token}
- async function check(path,status,method='GET',auth='',origin='',config=env){
+ async function check(path,status,method='GET',auth='',origin='',config=env,body=null){
  const headers={}
  if(auth)headers.Authorization='Bearer '+auth
  if(origin)headers.Origin=origin
- const response=await onRequest({env:config,request:new Request('https://hokej-app-test.habza.cz/api/'+path,{method,headers})})
+ const response=await onRequest({env:config,request:new Request('https://hokej-app-test.habza.cz/api/'+path,{method,headers,body,duplex:'half'})})
  assert.equal(response.status,status)
  assert.match(response.headers.get('Cache-Control'),/no-store/)
  console.log(method,path,status)
@@ -30,7 +30,14 @@ try{
  await check('other',404)
  assert.equal((await check('status',200)).verified,false)
  await check('probe',404,'GET',token)
- const created=await check('probe',200,'POST',token)
+ const origin='https://hokej-app-test.habza.cz'
+ await check('probe',400,'POST',token,origin,env,' ')
+ await check('probe',400,'POST',token,origin,env,new Uint8Array([0]))
+ await check('probe',400,'POST',token,origin,env,new ReadableStream({
+  start(c){c.enqueue(new Uint8Array());c.enqueue(new Uint8Array([1]));c.close()}
+ }))
+ assert.equal((await check('status',200)).verified,false)
+ const created=await check('probe',200,'POST',token,origin,env,new Uint8Array(0))
  assert.equal(created.marker,'13c-ok')
  assert.deepEqual(await check('probe',200,'GET',token),created)
  assert.deepEqual(await check('probe',200,'POST',token),created)
