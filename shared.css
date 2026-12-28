@@ -166,3 +166,13 @@
 #shared .entry[data-kind=comment]{background:#092039;border-color:#76dfbb;border-radius:5px;padding-block:8px}
 #shared .entry[data-kind=returned]{border-color:#ffa77c;color:#ffdc81}
 #shared .journal .entry small{margin:0}
+
+/* 13j – personal scope and returned duties in the existing shortcut bar */
+#shared .meterLine #myDuties{font-weight:bold;color:white}
+#shared .meterLine .returned{color:#ffbe99}
+@media(min-width:661px) and (max-width:1050px){
+ #shared .meterLine:has(#myDuties){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ #shared .meterLine:has(#myDuties) strong{grid-column:span 2}
+ #shared .meterLine:has(#myDuties) progress{grid-column:span 4;width:100%}
+ #shared .meterLine:has(#myDuties) button{padding:4px;white-space:normal;min-height:44px}
+}

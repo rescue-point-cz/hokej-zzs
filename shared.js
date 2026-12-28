@@ -417,12 +417,39 @@ function progress(parent,rows){
  node(parent,'strong',total?'Ověřeno '+done+' z '+total+' · '+Math.round(done/total*100)+' %':'Bez úkolů k ověření')
  const meter=node(parent,'progress');meter.max=total||1;meter.value=done;meter.setAttribute('aria-hidden','true')
 }
+// For staff the API already restricts non-team rows to this account and omits the owner ID.
+const myKey=()=>'p:'+data.account
+const ownerKey=d=>{
+ if(d.team!=null)return 'team'
+ if(!data.manager&&d.responsible==null)return myKey()
+ return d.responsible?'p:'+d.responsible:'none'
+}
+const isMine=d=>ownerKey(d)===myKey()
+const canUseMine=()=>data.manager||data.roles.some(r=>['crew','sport','finance'].includes(r))
+function selectOwner(key){
+ if(!data||editing)return
+ selectedPerson=selectedPerson===key?'':key
+ search.value=scope.value=el('groupFilter').value=''
+ render()
+}
 function shortcuts(rows,base){
  const box=el('progressSummary');box.replaceChildren()
  const line=node(box,'div');line.className='meterLine'
  progress(line,rows)
- for(const [key,label] of [['late','Po termínu'],['today','Dnes'],['soon','Do 7 dnů'],['submitted','Ke kontrole']]){
-  const count=base.filter(d=>key==='submitted'?d.state===key:deadline(d)===key).length
+ const filters=[['late','Po termínu'],['today','Dnes'],['soon','Do 7 dnů'],['submitted','Ke kontrole']]
+ if(canUseMine()){
+  const count=data.items.filter(isMine).length
+  const mine=button(line,'Moje úkoly '+count,()=>{
+   if(!data||editing)return
+   selectOwner(myKey())
+   el('myDuties')?.focus()
+  })
+  mine.id='myDuties'
+  mine.setAttribute('aria-pressed',String(selectedPerson===myKey()))
+  filters.splice(3,0,['returned','Vráceno'])
+ }
+ for(const [key,label] of filters){
+  const count=base.filter(d=>d.state===key||deadline(d)===key).length
   const badge=button(line,label+' '+count,()=>{
    if(!data||editing)return
    scope.value=scope.value===key?'':key
@@ -465,8 +492,8 @@ function groupOverview(selected){
 }
 let selectedPerson=''
 const clearPerson=el('clearPerson')
-function resetPeople(){
- selectedPerson=''
+function resetPeople(keepMine=false){
+ if(!keepMine)selectedPerson=''
  el('peopleOverview').hidden=true
  el('peopleOverview').open=false
  el('peopleCards').replaceChildren()
@@ -480,9 +507,8 @@ clearPerson.onclick=()=>{
  search.focus()
 }
 // A team duty belongs to the registered team even if a leader accepted it.
-const ownerKey=d=>d.team!=null?'team':d.responsible?'p:'+d.responsible:'none'
 function peopleOverview(){
- if(!data.manager){resetPeople();return}
+ if(!data.manager){resetPeople(canUseMine()&&selectedPerson===myKey());return}
  const cards=el('peopleCards')
  cards.replaceChildren()
  const names=new Map(), buckets=new Map(), duplicates=new Map()
@@ -498,8 +524,9 @@ function peopleOverview(){
  if(buckets.has('none'))entries.push(['none','Bez řešitele'])
  if(buckets.has('team'))entries.push(['team','Týmové úkoly'])
  el('peopleOverview').hidden=!entries.length
- if(!entries.some(([key])=>key===selectedPerson))selectedPerson=''
- clearPerson.hidden=!selectedPerson
+ const found=entries.some(([key])=>key===selectedPerson)
+ if(!found&&selectedPerson!==myKey())selectedPerson=''
+ clearPerson.hidden=!found
  clearPerson.textContent=''
  for(const [key,name] of entries){
   const rows=buckets.get(key)||[]
@@ -508,9 +535,7 @@ function peopleOverview(){
   if(active)clearPerson.textContent='Zrušit výběr · '+title+' ×'
   const card=button(cards,'',()=>{
    if(!data?.manager||editing)return
-   selectedPerson=active?'':key
-   search.value=scope.value=el('groupFilter').value=''
-   render()
+   selectOwner(key)
    cards.querySelectorAll('button').forEach(b=>{if(b.dataset.owner===key)b.focus()})
   })
   card.dataset.owner=key
@@ -801,7 +826,8 @@ function render(){
   }
  }
  list.replaceChildren()
- if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
+ if(!rows.length&&selectedPerson===myKey()&&!items.some(isMine))node(list,'p','Zatím nemáš žádné přiřazené úkoly.')
+ else if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
  for(const d of rows){
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=dutyTitle(node(row,'div'),d)
