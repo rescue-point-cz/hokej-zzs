@@ -1,4 +1,4 @@
-import {initialize,list,advance,assign,assignMany} from '../../../db/duties.mjs'
+import {initialize,list,advance,assign,assignMany,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
@@ -39,7 +39,19 @@ export async function onRequest({request:r,env}){
     const saved=await assignMany(...args,items,account,group)
     return saved===items.length?reply(200,{saved}):reply(409)
    }
+   if(['detail','comment'].includes(b.action)&&b.account!==actor.id)return reply(403)
+   if(b.action==='detail'&&exact('id','before','account')){
+    if(typeof b.id!=='string'||!b.id||b.id.length>128||
+       (b.before!==null&&(!Number.isSafeInteger(b.before)||b.before<1)))return reply(400)
+    const detail=await dutyDetail(...args,b.id,b.before)
+    return detail?reply(200,detail):reply(404)
+   }
    if(typeof b.id!=='string'||!b.id||b.id.length>128||!Number.isSafeInteger(b.version)||b.version<1)return reply(400)
+   if(b.action==='comment'&&exact('id','version','body','requestId','account')){
+    if(typeof b.body!=='string'||!b.body.trim()||b.body.length>400||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(b.body)||
+       typeof b.requestId!=='string'||!/^[a-f0-9]{32}$/.test(b.requestId))return reply(400)
+    return await commentDuty(...args,b.id,b.version,b.body.trim(),b.requestId)?reply(200,{saved:true}):reply(409)
+   }
    let changed
    if(b.action==='assign'&&exact('id','version','account','group')){
     if(!manager)return reply(403)

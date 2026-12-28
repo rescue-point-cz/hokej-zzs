@@ -89,3 +89,47 @@ export async function assignMany(db,subject,year,items,account,group){
  const [result]=await db.batch([stmt,audit])
  return result.meta.changes
 }
+
+// Same row visibility as list(). The role check is part of every read and write.
+const visibleDuty = `d.year=?2 AND d.id=?3 AND (${admin} OR ${mine})`
+const commentable = `${editable} AND (d.team IS NULL OR ${confirmed}) AND d.state NOT IN ('verified','skipped')`
+export async function dutyDetail(db,subject,year,id,before){
+ const meta=db.prepare(`SELECT d.version,d.team,d.template,
+ CASE WHEN d.responsible IS NULL THEN NULL ELSE COALESCE(n.name,d.responsible) END AS owner,
+ p.instructions,p.goal,p.tip,(${commentable}) AS canComment
+ FROM duties d JOIN duty_templates t ON t.id=d.template
+ LEFT JOIN task_templates p ON p.id=t.parent AND d.team IS NULL
+ LEFT JOIN velin_names n ON n.year=d.year AND n.account=d.responsible
+ WHERE ${visibleDuty}`).bind(subject,year,id)
+ const feed=db.prepare(`SELECT j.id,j.action,COALESCE(j.author,n.name,j.actor,'Systém') AS author,
+ j.created_at AS created,j.body,j.assignee,j.workgroup FROM duties d
+ JOIN duty_journal j ON j.year=d.year AND j.duty=d.id
+ LEFT JOIN velin_names n ON n.year=j.year AND n.account=j.actor
+ WHERE ${visibleDuty} AND (?4 IS NULL OR j.id<?4) ORDER BY j.id DESC LIMIT 31`).bind(subject,year,id,before)
+ const [a,b]=await db.batch([meta,feed])
+ if(!a.results.length)return null
+ const {team,template,...detail}=a.results[0]
+ if(team!==null){
+  detail.instructions=({
+   contact:'Potvrď pořadateli aktuální spojení na vedoucího týmu.',
+   registration:'Ověř přihlášku a potvrď účast týmu pořadateli.',
+   payment:'Zkontroluj platební údaje v pokynech pořadatele a zajisti úhradu startovného.',
+   roster:'Zkontroluj soupisku podle propozic a předej ji pořadateli.',
+   stay:'Upřesni požadavky svého týmu na pobyt a stravování podle pokynů pořadatele.',
+   arrival:'Potvrď pořadateli plánovaný příjezd týmu a zkontroluj pokyny k prezentaci.'
+  })[template]||'Postupuj podle pokynů pořadatele.'
+ }
+ return {...detail,events:b.results.slice(0,30),more:b.results.length>30}
+}
+export async function commentDuty(db,subject,year,id,version,body,requestId){
+ const result=await db.prepare(`INSERT INTO duty_journal(year,duty,action,actor,author,body,request_id)
+ SELECT d.year,d.id,'comment',u.id,n.name,?5,?6
+ FROM duties d JOIN users u ON u.subject=?1 AND u.active=1
+ LEFT JOIN velin_names n ON n.year=d.year AND n.account=u.id
+ WHERE ${visibleDuty} AND ${commentable} AND d.version=?4
+ ON CONFLICT(year,duty,actor,request_id) DO NOTHING`).bind(subject,year,id,version,body,requestId).run()
+ if(result.meta.changes===1)return true
+ return !!await db.prepare(`SELECT 1 FROM duties d JOIN duty_journal j ON j.duty=d.id AND j.year=d.year
+ JOIN users u ON u.id=j.actor AND u.subject=?1 WHERE ${visibleDuty} AND j.request_id=?4 AND j.body=?5`)
+ .bind(subject,year,id,requestId,body).first()
+}

@@ -286,6 +286,7 @@ function pauseView(){
  const view=data&&!root.hidden&&!panel.hidden&&!authBusy&&!invitation?{
   account:data.account,expires:data.expires,manager:data.manager,year:data.tournament.year,
   roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
+  openDuty,drafts,detailHeight:thread?.container.offsetHeight,
   signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
   search:search.value,scope:scope.value,order:el('taskOrder').value,
   group:el('groupFilter').value,person:selectedPerson,
@@ -304,6 +305,7 @@ function resumeView(){
  const v=paused
  forgetView()
  if(!v||!sameAccess(v,data)||v.expires*1000<=Date.now()){render();return}
+ openDuty=v.openDuty;drafts=v.drafts
  signed.open=v.signed
  el('groupOverview').open=v.groups
  el('peopleOverview').open=v.people
@@ -320,6 +322,10 @@ function resumeView(){
   el('bulkWarning').textContent=v.bulk.warning
  }else if(v.bulk)notice='Přiřazení už není dostupné.'
  render()
+ if(thread&&v.detailHeight){
+  thread.container.style.boxSizing="border-box"
+  thread.container.style.minHeight=v.detailHeight+"px"
+ }
  const d=v.draft
  if(d){
   const task=data.items.find(t=>t.id===d.id)
@@ -332,12 +338,13 @@ function resumeView(){
   }else if(writable&&data.manager&&row&&task?.version===d.version&&d.reason!==undefined&&task.state==='submitted'&&
     (task.team===null||(data.tournament.phase==='open'&&task.teamStatus==='confirmed'))){
    returnForm(row,task,true)
-   row.querySelector('textarea').value=d.reason
+   row.querySelector('form textarea').value=d.reason
   }else notice='Úkol nebo oprávnění se změnily. Zkontroluj aktuální stav.'
  }
  if(typeof window!=='undefined')window.scrollTo({top:v.y,behavior:'instant'})
 }
 function clear(){
+ forgetThreads()
  forgetView()
  closeBulk()
  resetPeople()
@@ -620,6 +627,152 @@ el('bulkSave').onclick=async()=>{
  try{await sync({action:'assignMany',items,account,group})}
  finally{pick.disabled=false}
 }
+// One open card. Keep unsent text only in this tab, never persist the feed.
+let openDuty='', thread=null, drafts=new Map()
+function forgetThreads(){
+ openDuty='';thread=null;drafts=new Map()
+}
+const eventLabels={accepted:'Převzetí úkolu',submitted:'Odevzdání ke kontrole',verified:'Ověření úkolu',
+ returned:'Vrácení k opravě',assign:'Změna přiřazení',skipped:'Vynechání úkolu',comment:'Komentář'}
+function journalTime(value){
+ return new Date(value.replace(' ','T')+'Z').toLocaleString('cs-CZ',{
+  timeZone:'Europe/Prague',dateStyle:'short',timeStyle:'short'})
+}
+function dutyTitle(info,d){
+ const details=node(info,'details');details.className='dutyDetail'
+ const title=node(details,'summary')
+ node(title,'strong',d.label)
+ const container=node(details,'div');container.className='journal'
+ const open=()=>{
+  if(thread&&thread.details!==details){
+   thread.details.open=false
+   thread.container.replaceChildren()
+  }
+  openDuty=d.id
+  const t=thread={details,container,d,loading:false,sending:false,events:[]}
+  t.status=node(container,'small','Načítám detail…');t.status.setAttribute('role','status')
+  t.description=node(container,'div')
+  t.compose=node(container,'div')
+  t.feed=node(container,'div')
+  t.more=button(container,'Starší záznamy',()=>loadThread(t,true));t.more.hidden=true
+  loadThread(t)
+ }
+ details.ontoggle=()=>{
+  if(!details.isConnected||!data||document.hidden)return
+  if(details.open){if(thread?.details!==details)open()}
+  else{
+   if(thread?.details===details){thread=null;openDuty=''}
+   container.replaceChildren()
+  }
+ }
+ if(openDuty===d.id){details.open=true;open()}
+ return title
+}
+function showDescription(t,x){
+ const {d,description:box}=t
+ box.replaceChildren()
+ const field=(name,value)=>{
+  if(value){const line=node(box,'div');node(line,'b',name+' · ');node(line,'span',value)}
+ }
+ field('Řešitel',x.owner||'Bez řešitele')
+ field('Pracovní skupina',d.workgroup||'Bez skupiny')
+ field('Termín',d.due?.split('-').reverse().join('. ')||'Bez termínu')
+ field('Pokyny',x.instructions||'Pokyny zatím nejsou vyplněné.')
+ field('Cíl',x.goal)
+ field('Tip',x.tip)
+ if(!x.canComment){
+  t.compose.replaceChildren();t.input=null
+  node(t.compose,'small','Komentáře jsou pouze ke čtení.')
+  return
+ }
+ if(t.input)return
+ t.compose.replaceChildren()
+ const label=node(t.compose,'label','Přidat komentář')
+ const input=t.input=node(label,'textarea')
+ input.rows=2;input.maxLength=400
+ input.placeholder='Poznámka k úkolu'
+ input.value=drafts.get(d.id)?.body||''
+ node(t.compose,'small','Komentář uvidí každý s přístupem k úkolu, i po změně řešitele.')
+ const send=t.send=button(t.compose,'Přidat komentář',()=>sendComment(t))
+ t.feedback=node(t.compose,'small');t.feedback.setAttribute('role','status')
+ input.oninput=()=>{
+  if(input.value)drafts.set(d.id,{body:input.value,version:d.version})
+  else drafts.delete(d.id)
+  send.disabled=!input.value.trim()||t.sending
+  t.feedback.textContent=''
+ }
+ send.disabled=!input.value.trim()
+}
+function drawEvents(t){
+ t.feed.replaceChildren()
+ node(t.feed,'b','Komentáře a historie')
+ if(!t.events.length)node(t.feed,'small','Zatím bez záznamů.')
+ for(const e of t.events){
+  const item=node(t.feed,'div');item.className='entry';item.dataset.kind=e.action
+  node(item,'small',journalTime(e.created)+' · '+e.author)
+  node(item,'b',eventLabels[e.action]||'Změna úkolu')
+  if(e.assignee)node(item,'div',e.assignee+' · '+(e.workgroup||'Bez skupiny'))
+  if(e.body)node(item,'div',(e.action==='returned'?'Důvod vrácení · ':'')+e.body)
+ }
+}
+function currentThread(t){
+ return thread===t&&data&&!document.hidden&&t.details.open&&t.details.isConnected
+}
+async function loadThread(t,older=false){
+ if(!currentThread(t)||t.loading||t.sending)return
+ t.loading=true;t.more.disabled=true
+ const before=older?t.events.at(-1)?.id:null
+ try{
+  const x=await call({action:'detail',id:t.d.id,before,account:data.account})
+  if(!currentThread(t))return
+  if(x.version!==t.d.version){
+   t.container.replaceChildren()
+   node(t.container,'small','Úkol se mezitím změnil. Obnov seznam.')
+   return
+  }
+  t.status.textContent=''
+  if(!older)showDescription(t,x)
+  const previous=t.events
+  if(!older&&previous.length&&previous[0].id===x.events[0]?.id)return
+  t.events=older?previous.concat(x.events):x.events
+  drawEvents(t)
+  t.more.hidden=!x.more
+ }catch(e){
+  if(!currentThread(t))return
+  if([401,403,404].includes(e)){
+   clear();issued=null;message('Ověřuji přístup…');sync();return
+  }
+  t.status.textContent='Detail se nepodařilo načíst. '
+  button(t.status,'Zkusit znovu',()=>loadThread(t,older))
+ }finally{
+  t.container.style.minHeight=""
+  t.loading=false;t.more.disabled=false
+  if(t.reload){t.reload=false;loadThread(t)}
+ }
+}
+async function sendComment(t){
+ if(!currentThread(t)||t.sending||!t.input?.value.trim())return
+ const id=t.d.id,draft=drafts.get(id)
+ if(!draft||draft.version!==t.d.version)return
+ draft.requestId??=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+ t.sending=true;t.send.disabled=true;t.input.readOnly=true
+ t.feedback.textContent='Ukládám komentář…'
+ try{
+  await call({action:'comment',id,version:t.d.version,account:data.account,body:draft.body,requestId:draft.requestId})
+  if(drafts.get(id)===draft)drafts.delete(id)
+  if(!currentThread(t))return
+  t.input.value='';t.feedback.textContent='Komentář uložen.'
+ }catch(e){
+  if(!currentThread(t))return
+  if([401,403,404].includes(e)){clear();issued=null;sync();return}
+  t.feedback.textContent=e===409?'Úkol nebo přístup se změnil. Obnov seznam.':'Uložení se nepodařilo potvrdit. Zkontroluj historii nebo zkus komentář odeslat znovu.'
+  return
+ }finally{
+  t.sending=false;t.input.readOnly=false;t.send.disabled=!t.input.value.trim()
+ }
+ if(t.loading)t.reload=true
+ else if(currentThread(t))loadThread(t)
+}
 function render(){
  if(!data||editing)return
  identify()
@@ -639,12 +792,19 @@ function render(){
  groupOverview(selected)
  shortcuts(rows,base)
  el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Celkem ověřeno '+items.filter(d=>d.state==='verified').length
+ thread=null
+ if(!rows.some(d=>d.id===openDuty))openDuty=''
+ for(const [id,draft] of drafts){
+  if(!items.some(d=>d.id===id&&d.version===draft.version)){
+   drafts.delete(id)
+   notice='Úkol se změnil. Rozepsaný komentář nebyl odeslán.'
+  }
+ }
  list.replaceChildren()
  if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
  for(const d of rows){
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
-  const info=node(row,'div')
-  node(info,'strong',d.label)
+  const info=dutyTitle(node(row,'div'),d)
   node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible),d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
   const flag=deadline(d)
   if(flag)node(info,'small',flag==='late'?'Po termínu · '+(-days(d))+' d':flag==='today'?'Termín dnes':'Zbývá '+days(d)+' d').className=flag
@@ -701,10 +861,13 @@ async function sync(body){
   if(seq!==sequence)return
   if(body||renderedDay!==pragueDay()||JSON.stringify(data)!==JSON.stringify(fresh)){
    if(paused&&!sameAccess(paused,fresh))issued=null
+   if(data&&!sameAccess({account:data.account,manager:data.manager,roles:JSON.stringify([...data.roles].sort()),year:data.tournament.year,expires:data.expires},fresh)){
+    issued=null;clear()
+   }
    data=fresh
    resumeView()
    if(issued?.invite&&data.roles.includes("admin"))reveal()
-  }
+  }else if(thread)loadThread(thread)
 
   if(invitation?.account===fresh.account)invitation=null
   if(invitation){message('Jsi přihlášen jako '+fresh.account+'. Pro použití pozvánky se nejprve odhlas.',true);return}
@@ -721,7 +884,8 @@ async function sync(body){
    if(body)notice='Výsledek uložení není potvrzený. Před opakováním ověř stav.'
    message(notice+' Spojení se nezdařilo. Zobrazená data mohou být starší.',true)
    list.querySelectorAll('button').forEach(b=>b.disabled=true);init.disabled=true
-   closeBulk();pick.hidden=true;data=null
+   if(thread){thread.details.open=false;thread.container.replaceChildren()}
+   closeBulk();pick.hidden=true;forgetThreads();data=null
   }
  }finally{if(seq===sequence){busy=false;if(data)init.disabled=false}}
 }
