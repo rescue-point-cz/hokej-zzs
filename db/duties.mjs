@@ -63,3 +63,29 @@ export function advance(db,subject,year,id,version,next,reason=null){
  AND (${mine} OR (d.team IS NULL AND ${admin}))))`).bind(subject,year,id,version,next,reason)
  return write(db,stmt,subject,year,'duties.'+next,id)
 }
+
+// Null preserves the existing field. Check the entire selection in the same statement.
+export async function assignMany(db,subject,year,items,account,group){
+ const selection=JSON.stringify(items)
+ const stmt=db.prepare(`WITH picked AS MATERIALIZED (
+  SELECT json_extract(value,'$[0]') AS id,json_extract(value,'$[1]') AS version FROM json_each(?3)
+ ), eligible AS MATERIALIZED (
+  SELECT d.id FROM duties d JOIN picked p ON d.id=p.id AND d.version=p.version
+  JOIN duty_templates t ON t.id=d.template
+  WHERE d.year=?2 AND d.team IS NULL AND d.state IN ('open','accepted','returned')
+  AND (?4 IS NULL OR EXISTS (SELECT 1 FROM users u JOIN velin_roles a ON u.id=a.account
+    WHERE a.year=?2 AND u.active=1 AND u.id=?4 AND
+    (a.role IN ('admin','organizer') OR (t.audience='crew' AND a.role IN ('sport','finance','crew')))))
+ )
+ UPDATE duties SET responsible=COALESCE(?4,responsible),workgroup=COALESCE(?5,workgroup),
+ state=CASE WHEN ?4 IS NULL OR responsible IS ?4 THEN state ELSE 'open' END,
+ return_reason=CASE WHEN ?4 IS NULL OR responsible IS ?4 THEN return_reason END,version=version+1
+ WHERE year=?2 AND ${admin} AND ${editable} AND id IN (SELECT id FROM eligible)
+ AND (SELECT count(*) FROM eligible)=json_array_length(?3)`)
+ .bind(subject,year,selection,account,group?.trim()??null)
+ const audit=db.prepare(`INSERT INTO audit_log(year,actor,action,object_id)
+ SELECT ?2,u.id,'duties.assign',json_extract(j.value,'$[0]') FROM users u,json_each(?3) j
+ WHERE u.subject=?1 AND changes()=json_array_length(?3)`).bind(subject,year,selection)
+ const [result]=await db.batch([stmt,audit])
+ return result.meta.changes
+}

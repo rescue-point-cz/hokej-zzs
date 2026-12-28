@@ -2,9 +2,9 @@ export async function digest(token){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
 }
-export async function payload(req){
+export async function payload(req,limit=2048){
  if(req.headers.get('Content-Type')!=='application/json'||!req.body)return null
- const reader=req.body.getReader(),bytes=new Uint8Array(2048)
+ const reader=req.body.getReader(),bytes=new Uint8Array(limit)
  let n=0
  try{
   for(;;){

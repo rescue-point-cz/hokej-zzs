@@ -62,5 +62,16 @@
  <select id="taskOrder" aria-label="Řazení úkolů"><option value="due">Podle termínu</option><option value="original">Původní pořadí</option></select>
  <datalist id="groupChoices"></datalist>
  <button id="syncInit" hidden>Doplnit chybějící úkoly</button></div>
+ <button type="button" id="bulkToggle" aria-expanded="false" aria-controls="bulk" hidden>Hromadné přiřazení</button>
+ <div id="bulk" hidden>
+  <label><input id="bulkAll" type="checkbox"> Vybrat všechny zobrazené upravitelné úkoly</label>
+  <small>Vybírat lze čekající, převzaté a vrácené úkoly organizátorů. Změnou filtru z výběru odebereš skryté úkoly.</small>
+  <div class="syncBar">
+   <select id="bulkWho" aria-label="Společný řešitel"></select>
+   <input id="bulkGroup" list="groupChoices" maxlength="80" placeholder="Ponechat skupinu" aria-label="Společná pracovní skupina">
+   <button id="bulkSave" type="button" class="red" disabled>Zkontrolovat a uložit</button>
+  </div>
+  <small id="bulkWarning" role="alert"></small><small id="bulkInfo" role="status"></small>
+ </div>
  <p id="syncCount"></p><div id="syncList"></div></div>
 </section>

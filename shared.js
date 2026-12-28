@@ -270,6 +270,7 @@ el('inviteForm').onsubmit=e=>{
  return auth('invite',{account:el('newName').value.trim(),role:role.value,review:!!el('review').checked,team:role.value==='leader'?team.value:null})
 }
 function clear(){
+ closeBulk()
  resetPeople()
  hideAccounts()
  data=null;editing=false;panel.hidden=true;list.replaceChildren()
@@ -468,6 +469,88 @@ function returnForm(row,d){
  }
  reason.focus()
 }
+const bulk=el('bulk'),pick=el('bulkToggle'),bulkWho=el('bulkWho'),bulkGroup=el('bulkGroup')
+const chosen=new Map()
+let available=[]
+closeBulk()
+function closeBulk(){
+ chosen.clear();available=[]
+ bulk.hidden=true;pick.setAttribute('aria-expanded','false')
+ bulkWho.replaceChildren();bulkGroup.value=''
+ el('bulkWarning').textContent=el('bulkInfo').textContent=''
+}
+function eligible(d){
+ return d.team===null&&['open','accepted','returned'].includes(d.state)
+}
+function bulkPlan(){
+ const account=bulkWho.value||null
+ const group=groups().find(g=>fold(g)===fold(bulkGroup.value))||bulkGroup.value.trim()||null
+ const tasks=available.filter(d=>chosen.has(d.id))
+ const changes=tasks.filter(d=>(account&&account!==d.responsible)||(group&&group!==d.workgroup))
+ const allowed=!account||data.people.some(p=>p.id===account&&
+  (['admin','organizer'].includes(p.role)||tasks.every(d=>d.audience==='crew')))
+ return {account,group,tasks,changes,allowed}
+}
+function updateBulk(){
+ if(!data||bulk.hidden)return
+ const {tasks,changes,allowed}=bulkPlan()
+ if(tasks.length)el('bulkWarning').textContent=''
+ const all=el('bulkAll')
+ all.checked=!!tasks.length&&tasks.length===available.length
+ all.indeterminate=!!tasks.length&&!all.checked
+ all.disabled=!available.length||available.length>100
+ const issue=!allowed?'Vybraný člověk nemůže převzít všechny označené úkoly. Vyber jiného řešitele nebo uprav výběr.':
+  available.length>100?'Označ nejvýše 100 úkolů nebo zpřesni filtr.':''
+ el('bulkInfo').textContent='Vybráno '+tasks.length+' z '+available.length+' dostupných · Ke změně '+changes.length+(issue?' · '+issue:'')
+ el('bulkSave').disabled=!changes.length||!allowed||tasks.length>100
+}
+function drawBulk(rows,enabled){
+ pick.hidden=!enabled
+ if(!enabled){closeBulk();return}
+ if(bulk.hidden)return
+ available=rows.filter(eligible)
+ const previous=bulkWho.value
+ bulkWho.replaceChildren()
+ bulkWho.add(new Option('Ponechat řešitele',''))
+ for(const id of new Set(data.people.map(p=>p.id)))bulkWho.add(new Option(person(id,true),id))
+ bulkWho.value=data.people.some(p=>p.id===previous)?previous:''
+ const changed=[...chosen].some(([id,v])=>!data.items.some(d=>d.id===id&&d.version===v&&eligible(d)))
+ if(changed||(previous&&!bulkWho.value)){
+  chosen.clear()
+  el('bulkWarning').textContent='Úkoly nebo řešitel se mezitím změnili. Pro kontrolu vyber úkoly znovu.'
+ }else for(const id of chosen.keys())if(!available.some(d=>d.id===id))chosen.delete(id)
+ updateBulk()
+}
+pick.onclick=()=>{
+ if(!data?.manager||busy||authBusy||editing)return
+ if(bulk.hidden){bulk.hidden=false;pick.setAttribute('aria-expanded','true')}
+ else closeBulk()
+ render()
+}
+el('bulkAll').onchange=e=>{
+ if(!data||bulk.hidden)return
+ chosen.clear()
+ if(e.target.checked)for(const d of available)chosen.set(d.id,d.version)
+ render()
+}
+bulkGroup.oninput=bulkWho.onchange=updateBulk
+el('bulkSave').onclick=async()=>{
+ if(!data?.manager||busy||editing||authBusy||bulk.hidden)return
+ const {account,group,tasks,changes,allowed}=bulkPlan()
+ if(!allowed||!changes.length||tasks.length>100)return
+ const reset=changes.filter(d=>account&&account!==d.responsible&&d.state!=='open').length
+ const lines=['Změnit úkoly ('+changes.length+' z '+tasks.length+' vybraných)?',
+  'Řešitel: '+(account?person(account,true):'beze změny'),'Skupina: '+(group||'beze změny')]
+ if(reset)lines.push('Změna řešitele vrátí do stavu Čeká '+reset+' úkolů a odstraní případný důvod vrácení.')
+ const reassign=changes.filter(d=>account&&d.responsible&&account!==d.responsible).length
+ if(reassign)lines.push('Úkoly převedené od jiného řešitele: '+reassign)
+ if(changes.length<=6)lines.push(...changes.map(d=>'• '+d.label))
+ if(!confirm(lines.join('\n')))return
+ const items=changes.map(d=>[d.id,d.version])
+ closeBulk();pick.disabled=true;render()
+ try{await sync({action:'assignMany',items,account,group})}
+ finally{pick.disabled=false}
+}
 function render(){
  if(!data||editing)return
  identify()
@@ -483,6 +566,7 @@ function render(){
  [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
  const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
  if(el('taskOrder').value==='due')rows.sort(byDeadline)
+ drawBulk(rows,manager&&writable)
  groupOverview(selected)
  shortcuts(rows,base)
  el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Celkem ověřeno '+items.filter(d=>d.state==='verified').length
@@ -498,6 +582,20 @@ function render(){
   if(d.return_reason)node(info,'small','Důvod vrácení · '+d.return_reason).className='reason'
   if(!writable||d.team!==null&&(t.phase!=='open'||d.teamStatus!=='confirmed'))continue
   const ops=node(row,'div');ops.className='ops'
+  if(!bulk.hidden){
+   if(eligible(d)){
+    const label=node(ops,'label')
+    const check=node(label,'input');check.type='checkbox';check.checked=chosen.has(d.id)
+    check.setAttribute('aria-label','Vybrat úkol '+d.label)
+    node(label,'span','Vybrat')
+    check.onchange=()=>{
+     if(check.checked)chosen.set(d.id,d.version)
+     else chosen.delete(d.id)
+     updateBulk()
+    }
+   }
+   continue
+  }
   if(manager&&!d.team&&['open','accepted','returned'].includes(d.state))button(ops,'Přiřadit',()=>edit(row,d))
   const next=d.state==='submitted'&&manager?['verified','returned']:manager&&d.team?[]:
     ['open','returned'].includes(d.state)?['accepted']:d.state==='accepted'?['submitted']:[]
@@ -508,7 +606,7 @@ async function call(body,path='/api/velin/2027'){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
  try{
   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
-    ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(body.action==='assignMany'?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw res.status
   return await res.json()
  }finally{clearTimeout(timer)}
@@ -523,7 +621,7 @@ async function sync(body){
    try{
     const result=await call(body)
     if(seq!==sequence)return
-    notice=result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
+    notice=body.action==='assignMany'?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
    }catch(e){
     if(seq!==sequence)return
     if(e!==409)throw e
@@ -548,7 +646,7 @@ async function sync(body){
    if(body)notice='Výsledek uložení není potvrzený. Před opakováním ověř stav.'
    message(notice+' Spojení se nezdařilo. Zobrazená data mohou být starší.',true)
    list.querySelectorAll('button').forEach(b=>b.disabled=true);init.disabled=true
-   data=null
+   closeBulk();pick.hidden=true;data=null
   }
  }finally{if(seq===sequence){busy=false;if(data)init.disabled=false}}
 }

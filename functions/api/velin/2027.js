@@ -1,4 +1,4 @@
-import {initialize,list,advance,assign} from '../../../db/duties.mjs'
+import {initialize,list,advance,assign,assignMany} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
@@ -12,7 +12,8 @@ export async function onRequest({request:r,env}){
  if((r.method==='POST'||r.headers.has('Origin'))&&r.headers.get('Origin')!==origin)return reply(403)
  const db=env.HOKEJ_TEST
  try{
-  const b=r.method==='POST'?await payload(r):null
+  const bulk=r.headers.get('X-Velin-Bulk')==='1'
+  const b=r.method==='POST'?await payload(r,bulk?24576:2048):null
   const actor=await session(db,r)
   if(!actor)return reply(401)
   const roles=(await db.prepare('SELECT role FROM velin_roles WHERE account=? AND year=?').bind(actor.id,year).all()).results
@@ -20,11 +21,23 @@ export async function onRequest({request:r,env}){
   const manager=roles.some(x=>['admin','organizer'].includes(x.role))
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
-   if(!b||typeof b.action!=='string')return reply(400)
+   if(!b||typeof b.action!=='string'||bulk!==(b.action==='assignMany'))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
    if(b.action==='initialize'&&exact()){
     if(!manager)return reply(403)
     return reply(200,{added:await initialize(...args)})
+   }
+   if(b.action==='assignMany'){
+    if(!manager)return reply(403)
+    const {items,account,group}=b
+    if(!exact('items','account','group')||!Array.isArray(items)||!items.length||items.length>100||
+       items.some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=='string'||!x[0]||x[0].length>128||
+         !Number.isSafeInteger(x[1])||x[1]<1)||new Set(items.map(x=>x[0])).size!==items.length||
+       (account===null&&group===null)||
+       (account!==null&&(typeof account!=='string'||!account.trim()||account.length>128))||
+       (group!==null&&(typeof group!=='string'||!group.trim()||group.length>80||group.includes('\0'))))return reply(400)
+    const saved=await assignMany(...args,items,account,group)
+    return saved===items.length?reply(200,{saved}):reply(409)
    }
    if(typeof b.id!=='string'||!b.id||b.id.length>128||!Number.isSafeInteger(b.version)||b.version<1)return reply(400)
    let changed
