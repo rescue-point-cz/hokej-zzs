@@ -27,7 +27,7 @@ export function initialize(db,subject,year){
  return write(db,stmt,subject,year,'duties.initialize',String(year))
 }
 export async function list(db,subject,year){
- const {results}=await db.prepare(`SELECT d.id,d.team,d.template,t.label,t.audience,t.area,d.state,d.version,
+ const {results}=await db.prepare(`SELECT d.id,d.team,d.template,t.label,t.audience,t.area,d.state,d.version,d.return_reason,
  COALESCE(d.due,date(v.starts,'-'||p.days||' days')) AS due,
  r.label AS teamLabel,r.status AS teamStatus,
  CASE WHEN d.team IS NULL THEN d.workgroup END AS workgroup,
@@ -41,7 +41,9 @@ export async function list(db,subject,year){
 }
 export function assign(db,subject,year,id,version,account,group=null){
  if(group!==null && (typeof group!=='string'||!group.trim()||group.length>80))throw Error('invalid group')
- const stmt=db.prepare(`UPDATE duties SET responsible=?5,workgroup=?6,state='open',version=version+1
+ const stmt=db.prepare(`UPDATE duties SET responsible=?5,workgroup=?6,
+ state=CASE WHEN responsible IS ?5 THEN state ELSE 'open' END,
+ return_reason=CASE WHEN responsible IS ?5 THEN return_reason END,version=version+1
  WHERE year=?2 AND id=?3 AND version=?4 AND team IS NULL AND state IN ('open','accepted','returned')
  AND ${admin} AND ${editable}
  AND (?5 IS NULL OR EXISTS(SELECT 1 FROM users u JOIN velin_roles a ON a.account=u.id
@@ -50,13 +52,14 @@ export function assign(db,subject,year,id,version,account,group=null){
  .bind(subject,year,id,version,account,group?.trim()??null)
  return write(db,stmt,subject,year,'duties.assign',id)
 }
-export function advance(db,subject,year,id,version,next){
- const stmt=db.prepare(`UPDATE duties AS d SET state=?5,version=version+1,
+export function advance(db,subject,year,id,version,next,reason=null){
+ const stmt=db.prepare(`UPDATE duties AS d SET state=?5,
+ return_reason=CASE WHEN ?5='returned' THEN ?6 WHEN ?5='accepted' THEN return_reason END,version=version+1,
  checked_by=CASE WHEN ?5='verified' THEN (SELECT id FROM users WHERE subject=?1) END
  WHERE d.year=?2 AND d.id=?3 AND d.version=?4 AND ${editable}
  AND (d.team IS NULL OR ${confirmed})
  AND ((d.state='submitted' AND ?5 IN ('verified','returned') AND ${admin})
  OR (((d.state IN ('open','returned') AND ?5='accepted') OR (d.state='accepted' AND ?5='submitted'))
- AND (${mine} OR (d.team IS NULL AND ${admin}))))`).bind(subject,year,id,version,next)
+ AND (${mine} OR (d.team IS NULL AND ${admin}))))`).bind(subject,year,id,version,next,reason)
  return write(db,stmt,subject,year,'duties.'+next,id)
 }

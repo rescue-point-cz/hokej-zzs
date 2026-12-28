@@ -33,17 +33,20 @@ export async function onRequest({request:r,env}){
     if(b.account!==null&&(typeof b.account!=='string'||!b.account||b.account.length>128))return reply(400)
     if(b.group!==null&&(typeof b.group!=='string'||!b.group.trim()||b.group.length>80))return reply(400)
     changed=await assign(...args,b.id,b.version,b.account,b.group)
-   }else if(['accepted','submitted','returned','verified'].includes(b.action)&&exact('id','version')){
+   }else if(['accepted','submitted','returned','verified'].includes(b.action)&&(exact('id','version')||
+     (b.action==='returned'&&exact('id','version','reason')))){
     if(!manager&&['returned','verified'].includes(b.action))return reply(403)
-    changed=await advance(...args,b.id,b.version,b.action)
+    if(b.reason!==undefined&&(typeof b.reason!=='string'||b.reason.length>400||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(b.reason)))return reply(400)
+    changed=await advance(...args,b.id,b.version,b.action,b.reason?.trim()||null)
    }else return reply(400)
    return changed===1?reply(200,{saved:true}):reply(409)
   }
   const tournament=await db.prepare('SELECT year,edition,city,arena,starts,ends,phase FROM tournaments JOIN venues ON venue=id WHERE year=?').bind(year).first()
   if(!tournament)return reply(404)
-  const people=manager?(await db.prepare(`SELECT DISTINCT u.id,a.role FROM users u JOIN velin_roles a ON a.account=u.id
+  const people=manager?(await db.prepare(`SELECT DISTINCT u.id,a.role,n.name FROM users u JOIN velin_roles a ON a.account=u.id LEFT JOIN velin_names n ON n.account=u.id AND n.year=a.year
     WHERE a.year=? AND u.active=1 AND a.role<>'leader' ORDER BY u.id`).bind(year).all()).results:[]
   const teams=manager?(await db.prepare(`SELECT team,label,status FROM registrations WHERE year=? ORDER BY label`).bind(year).all()).results:[]
-  return reply(200,{account:actor.id,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
+  const name=await db.prepare('SELECT name FROM velin_names WHERE year=? AND account=?').bind(year,actor.id).first().then(row=>row?.name??null)
+  return reply(200,{account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
  }catch{return reply(503)}
 }

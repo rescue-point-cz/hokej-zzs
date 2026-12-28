@@ -37,3 +37,53 @@
 #shared #newTeam{max-width:100%}
 #shared input[readonly]{color:#a6e2ff}
 #shared .reviewChoice{display:flex;align-items:center}#shared .reviewChoice input{width:24px;min-height:24px;flex:none;accent-color:#e10842}#shared .person[data-state="review"]{border-color:#f8cc70}
+
+/* Velín 13e */
+#shared .meterLine{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;background:#102a43;border-radius:10px;font-size:15px}
+#shared progress{flex:1 1 160px;height:10px;border:0;accent-color:#80e7bd;background:#365470;border-radius:8px;overflow:hidden}
+#shared progress::-webkit-progress-bar{background:#365470}
+#shared progress::-webkit-progress-value{background:#80e7bd;border-radius:8px}
+#shared progress::-moz-progress-bar{background:#80e7bd}
+#shared .meterLine strong{color:#92f2cb}
+#shared .meterLine span{color:#c6daea}
+#shared .late,#shared .meterLine .late{color:#ffa7a7}
+#shared .today,#shared .meterLine .today,#shared .meterLine .submitted{color:#ffdc81}
+#shared .soon,#shared .meterLine .soon{color:#8ce4ff}
+#shared .reason{white-space:pre-wrap;color:#ffe1a0;border-left:2px solid #ffdc81;padding-left:9px}
+#shared .syncItem[data-state=returned]{border-left-color:#ffa77c}
+#shared textarea{font:16px/1.4 Arial;background:#061a31;color:white;border:1px solid #557798;padding:10px;border-radius:7px;resize:vertical;min-width:0;width:100%;box-sizing:border-box}
+#shared :is(input,select,button){min-width:0;box-sizing:border-box}
+#shared .syncItem .ops:empty{display:none}
+#shared #syncCount{color:#c6daea;font-size:14px}
+@media(max-width:660px){
+ #shared{padding-block:4px 42px}
+ #shared :is(h2,p,.ops,details){margin-block:5px}
+ #shared .heading h2{font-size:22px}
+ #shared .heading{gap:4px}
+ #shared :is(.syncBar,.ops,.syncItem){gap:6px}
+ #shared #signed,#shared #manage,#shared .syncItem,#shared .person{padding:9px 10px;margin-block:6px}
+ #shared #identity{flex:1 1 100%;font-size:14px}
+ #shared button{padding:6px 9px}
+ #shared :is(input,select){padding:7px}
+ #shared :is(small,#syncEvent,#syncNote){font-size:14px;line-height:1.35}
+ #shared .syncItem .ops{margin-block:0}
+ #shared .syncItem>div:first-child{flex-basis:100%}
+ #shared .meterLine{padding:9px 10px;gap:5px 12px;font-size:14px;margin:6px 0}
+ #shared progress{flex-basis:70px;min-width:45px}
+ #shared #syncSearch{flex-basis:100%}
+ #shared #taskFilters select{flex:1 1 120px;width:0}
+ #shared #syncInit{flex:auto}
+ #shared form.ops label{flex-basis:100%}
+}
+@media(max-width:660px){
+ #shared .heading{margin:0 0 4px;flex-wrap:wrap}
+ body:has(#shared:not([hidden])) header nav{display:flex;width:auto;order:0;padding:0}
+ body:has(#shared:not([hidden])) header .row{padding-block:5px}
+ body:has(#shared:not([hidden])) header .test{order:3;max-width:100%}
+ body:has(#shared:not([hidden])) header img{width:30vw}
+ body:has(#shared:not([hidden])) header nav a.app-test{padding-inline:7px}
+}
+@media(max-width:365px){
+ #shared #taskFilters #groupFilter{flex-basis:152px}
+ #shared #taskFilters #syncScope{flex-basis:105px}
+}

@@ -101,14 +101,26 @@ export async function onRequest({request:r,env}){
    AND u.active=1 AND a.role='admin' AND a.year=2027)`
   if(!await sql('SELECT 1 WHERE '+admin,old).first())return reply(403)
   if(b.action==='accounts'&&exact()){
-   const accounts=(await sql(`SELECT a.account,a.role,a.team,u.active,
+   const accounts=(await sql(`SELECT a.account,a.role,a.team,u.active,n.name,
     CASE WHEN k.login IS NOT NULL AND k.review=1 THEN 'review' WHEN k.login IS NOT NULL THEN 'active' WHEN k.until_at>unixepoch() THEN 'pending' WHEN k.invite IS NOT NULL THEN 'expired' ELSE 'inactive' END AS state,k.until_at,CASE WHEN k.review=1 AND k.login IS NOT NULL THEN k.revision END AS revision,
     CASE WHEN k.retry_after>unixepoch() THEN k.retry_after END AS locked_until
-    FROM velin_roles a JOIN users u ON u.id=a.account LEFT JOIN velin_keys k ON k.account=a.account
+    FROM velin_roles a JOIN users u ON u.id=a.account LEFT JOIN velin_keys k ON k.account=a.account LEFT JOIN velin_names n ON n.year=a.year AND n.account=a.account
     WHERE a.year=2027 AND ${admin} ORDER BY a.account`,old).all()).results
    return reply(200,{accounts})
   }
   const id=b.account
+  if(b.action==='rename'&&exact('account','name','previous')){
+   if(!accountName(id)||typeof b.name!=='string'||(b.previous!==null&&typeof b.previous!=='string'))return reply(400)
+   const name=b.name.trim().normalize('NFC')
+   if(!name||name.length>60||/[\p{Cc}\p{Cf}]/u.test(name))return reply(400)
+   const [result]=await db.batch([
+    sql(`INSERT INTO velin_names(year,account,name)
+     SELECT 2027,?,? WHERE ${admin} AND EXISTS(SELECT 1 FROM velin_roles WHERE year=2027 AND account=?)
+     AND (SELECT name FROM velin_names WHERE year=2027 AND account=?) IS ?
+     ON CONFLICT(year,account) DO UPDATE SET name=excluded.name`,id,name,old,id,id,b.previous),
+    sql("INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,'auth.rename',? WHERE changes()=1",actor.id,id)])
+   return result.meta.changes===1?reply(200,{renamed:true}):reply(409)
+  }
   if(!accountName(id)||id===actor.id)return reply(400)
   const invite=random(),hashed=await digest('activate:'+invite)
   const audit=sql(`INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,?,? WHERE changes()=1`,actor.id,'auth.'+b.action,id)

@@ -12,7 +12,7 @@ try{
  await connect(dir,async db=>{
  const env={HOKEJ_TEST:db,VELIN_SYNC:'enabled'}
  const host='https://hokej-app-test.habza.cz',sessions={}
- for(const s of readFileSync('session-13d.sql','utf8').split(/;\s*\n/))if(s.trim())await db.prepare(s+';').run()
+ for(const script of ['session-13d.sql','session-13e.sql'])for(const s of readFileSync(script,'utf8').split(/;\s*\n/))if(s.trim())await db.prepare(s+';').run()
  await db.prepare("UPDATE tournaments SET phase='open' WHERE year=2027").run()
  for(const t of ['A','B']){
   await db.prepare('INSERT INTO teams VALUES (?,?)').bind(t,'Tým '+t).run()
@@ -40,6 +40,7 @@ try{
  assert.equal((await run('rad','{"action":"initialize","subject":"fake"}')).status,400)
  assert.equal((await run('rad','x'.repeat(2049))).status,400)
  assert.equal((await run('rad')).data.items.length,0)
+ if(process.argv.includes('--edition'))return (await import('./check-13e.mjs')).checkEdition(env,sessions,run)
  if(process.argv.includes('--clients'))await (await import('./auth-test.mjs')).testAuth(env,sessions,run)
  if(process.argv.includes('--clients')){await (await import('./sync-client-test.mjs')).testClients(run,async(user,body)=>{
   const request=new Request(host+'/api/velin/auth',{method:'POST',headers:{cookie:sessions[user]||'',origin:host,'Content-Type':'application/json'},body})

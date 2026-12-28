@@ -11,7 +11,7 @@ function eq(a,b){assert.deepEqual(a,b);n++}
 try{
  migrate(dir)
  await connect(dir,async db=>{
- for(const s of readFileSync('session-13d.sql','utf8').split(/;\s*\n/))if(s.trim())await db.prepare(s+';').run()
+ for(const script of ['session-13d.sql','session-13e.sql'])for(const s of readFileSync(script,'utf8').split(/;\s*\n/))if(s.trim())await db.prepare(s+';').run()
  const sql=s=>db.prepare(s).run()
  await sql("INSERT INTO users(id,subject) VALUES ('o','org'),('s','staff'),('x','alice'),('y','bob')")
  await sql("INSERT INTO role_assignments(account,year,role) VALUES ('o',2027,'organizer'),('s',2027,'sport')")

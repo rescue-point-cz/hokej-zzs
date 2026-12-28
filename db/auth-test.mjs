@@ -61,7 +61,7 @@ export async function testAuth(env,sessions,run){
  assert.deepEqual((await run('pc')).data.roles,['crew'])
  await post('invite',staff,403,'pc')
  const accounts=await manage('accounts',{})
- assert.ok(accounts.accounts.every(a=>Object.keys(a).sort().join()==='account,active,locked_until,revision,role,state,team,until_at'))
+ assert.ok(accounts.accounts.every(a=>Object.keys(a).sort().join()==='account,active,locked_until,name,revision,role,state,team,until_at'))
  await post('logout',{},200,'phone')
  assert.equal((await run('phone')).status,401)
  assert.equal((await run('pc')).status,200)

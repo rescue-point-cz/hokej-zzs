@@ -31,7 +31,7 @@ function identify(){
  login.hidden=true
  accounts.hidden=!data.roles.includes('admin')
  if(accounts.hidden)manage.hidden=true;else drawAccounts()
- el('identity').textContent=data.account+' · '+data.roles.map(r=>roles[r]).join(', ')+' · do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ')
+ el('identity').textContent=(data.name||data.account)+' · '+data.roles.map(r=>roles[r]).join(', ')+' · do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ')
  clearTimeout(expiresTimer)
  if(typeof window!=='undefined')expiresTimer=setTimeout(()=>{
   sequence++;busy=false;issued=null;clear();login.hidden=false;message('Přihlášení vypršelo.',true)
@@ -74,10 +74,22 @@ function drawAccounts(){
  el('accountSummary').textContent=count()+' účtů · '+count('review')+' ke schválení · '+count('active')+' aktivních · '+count('pending')+' čeká na aktivaci · '+count('expired')+' prošlých pozvánek'
  for(const a of rowsCache){
   const state=stateOf(a),club=data.teams.find(t=>t.team===a.team)
-  if(filter&&filter!==state||![a.account,roles[a.role],club?.label,a.team].join(' ').toLowerCase().includes(query))continue
+  if(filter&&filter!==state||![a.account,a.name,roles[a.role],club?.label,a.team].join(' ').toLowerCase().includes(query))continue
   const row=node(list,'article');row.className='person';row.dataset.state=state
   node(row,'span',stateNames[state])
-  node(row,'h4',a.account)
+  node(row,'h4',a.name||a.account)
+  if(a.name)node(row,'small','Přihlášení · '+a.account)
+  const detailsName=node(row,'details')
+  node(detailsName,'summary','Zobrazované jméno')
+  const form=node(detailsName,'form');form.className='ops'
+  const field=node(form,'input');field.value=a.name||'';field.placeholder='Jméno nebo přezdívka'
+  field.maxLength=60;field.required=true;field.setAttribute('aria-label','Zobrazované jméno pro '+a.account)
+  node(form,'button','Uložit jméno').type='submit'
+  form.onsubmit=e=>{
+   e.preventDefault()
+   if(!field.value.trim()){field.focus();return}
+   return auth('rename',{account:a.account,name:field.value.trim(),previous:a.name})
+  }
   node(row,'div',[roles[a.role],club?.label||a.team].filter(Boolean).join(' · '))
   if(state==='pending'||state==='locked')node(row,'small',(state==='locked'?'Odemkne se ':'Platí do ')+new Date(1000*(a.locked_until||a.until_at)).toLocaleString('cs-CZ'))
   if(a.role==='leader'&&club?.status!=='confirmed')node(row,'small','Tým zatím nemá potvrzenou účast.')
@@ -207,7 +219,7 @@ async function auth(action,fields={}){
   }
   if(result.accounts){showAccounts(result.accounts);message('Účty načteny.');return}
   if(exit){if(invitation)await preview();else{setupLogin();message('Odhlášeno.')}return}
-  if(result.disabled||result.unlocked||result.approved){
+  if(result.renamed||result.disabled||result.unlocked||result.approved){
    authBusy=false
    await el('refreshAccounts').onclick()
    return
@@ -259,6 +271,8 @@ el('inviteForm').onsubmit=e=>{
 function clear(){
  hideAccounts()
  data=null;editing=false;panel.hidden=true;list.replaceChildren()
+ el('progressSummary').replaceChildren();el('groupChoices').replaceChildren();el('groupFilter').replaceChildren()
+ el('groupFilter').value=''
  el('syncEvent').textContent=el('syncCount').textContent=search.value=scope.value=''
 }
 function edit(row,d){
@@ -267,18 +281,83 @@ function edit(row,d){
  const form=node(row,'form');form.className='ops'
  const who=node(form,'select');who.setAttribute('aria-label','Odpovědná osoba')
  who.add(new Option('Bez přiřazení',''))
- for(const id of new Set(data.people.filter(p=>d.audience==='crew'||['organizer','admin'].includes(p.role)).map(p=>p.id)))who.add(new Option(id,id))
+ for(const id of new Set(data.people.filter(p=>d.audience==='crew'||['organizer','admin'].includes(p.role)).map(p=>p.id)))who.add(new Option(person(id,true),id))
  if(d.responsible&&![...who.options].some(o=>o.value===d.responsible))who.add(new Option('Neaktivní účet',d.responsible))
  who.value=d.responsible||''
  const group=node(form,'input');group.placeholder='Pracovní skupina';group.setAttribute('aria-label',group.placeholder)
+ group.setAttribute('list','groupChoices')
  group.maxLength=80;group.value=d.workgroup||''
  node(form,'button','Uložit').type='submit'
  button(form,'Zrušit',()=>{editing=false;render();sync()})
  form.onsubmit=e=>{
   e.preventDefault();editing=false
-  sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:group.value.trim()||null})
+  sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:groups().find(g=>fold(g)===fold(group.value))||group.value.trim()||null})
  }
  who.focus()
+}
+const fold=s=>(s||'').trim().normalize('NFC').toLocaleLowerCase('cs')
+function person(id,withId=false){
+ const name=data.people.find(p=>p.id===id)?.name
+ return name?(withId?name+' ('+id+')':name):id
+}
+function groups(){
+ const unique=new Map()
+ for(const d of data.items)if(d.workgroup)unique.set(fold(d.workgroup),d.workgroup)
+ return [...unique.values()].sort((a,b)=>a.localeCompare(b,'cs'))
+}
+function groupMenu(){
+ const select=el('groupFilter'),choices=el('groupChoices'),previous=select.value
+ const options=groups()
+ select.replaceChildren();choices.replaceChildren()
+ select.add(new Option('Všechny skupiny',''))
+ for(const g of options){
+  select.add(new Option(g,'g:'+fold(g)))
+  node(choices,'option').value=g
+ }
+ select.add(new Option('Bez skupiny','none'))
+ select.value=[...select.options].some(o=>o.value===previous)?previous:''
+ select.hidden=!options.length
+ return select.value
+}
+let renderedDay=''
+const pragueDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague'}).format(new Date())
+function days(d){
+ if(!d.due||['verified','skipped'].includes(d.state))return null
+ const delta=(Date.parse(d.due)-Date.parse(renderedDay))/86400000
+ return Number.isInteger(delta)?delta:null
+}
+function deadline(d){
+ const n=days(d)
+ return n===null?'':n<0?'late':n===0?'today':n<=7?'soon':''
+}
+function overview(rows){
+ const box=el('progressSummary');box.replaceChildren()
+ const total=rows.filter(d=>d.state!=='skipped').length
+ if(!total)return
+ const done=rows.filter(d=>d.state==='verified').length
+ const percent=Math.round(done/total*100)
+ const line=node(box,'div');line.className='meterLine'
+ node(line,'strong','Ověřeno '+done+' z '+total+' · '+percent+' %')
+ const meter=node(line,'progress');meter.max=total;meter.value=done;meter.setAttribute('aria-label','Ověřené úkoly ve výběru')
+ for(const [key,label] of [['late','Po termínu'],['today','Dnes'],['soon','Do 7 dnů'],['submitted','Ke kontrole']]){
+  const count=rows.filter(d=>key==='submitted'?d.state===key:deadline(d)===key).length
+  const badge=node(line,'span',label+' '+count)
+  if(count)badge.className=key
+ }
+}
+function returnForm(row,d){
+ if(busy||editing)return
+ editing=true
+ const form=node(row,'form');form.className='ops'
+ const reason=node(node(form,'label','Co je potřeba opravit? (nepovinné, nejvýše 400 znaků)'),'textarea')
+ reason.rows=2;reason.maxLength=400
+ node(form,'button','Vrátit k opravě').type='submit'
+ button(form,'Zrušit',()=>{editing=false;render();sync()})
+ form.onsubmit=e=>{
+  e.preventDefault();editing=false
+  return sync({id:d.id,version:d.version,action:'returned',reason:reason.value.trim()})
+ }
+ reason.focus()
 }
 function render(){
  if(!data||editing)return
@@ -287,23 +366,30 @@ function render(){
  const writable=['open','draft'].includes(t.phase)
  panel.hidden=false;init.hidden=!manager||!writable
  el('syncEvent').textContent=[t.year,t.arena,t.city,manager?teams.filter(x=>x.status==='confirmed').length+' potvrzených týmů':'',writable?'':'Pouze pro čtení'].filter(Boolean).join(' · ')
- const q=search.value.trim().toLocaleLowerCase('cs')
- const rows=items.filter(d=>(!scope.value||[d.audience,d.state].includes(scope.value))&&
- [d.label,d.teamLabel,d.area,d.workgroup,d.responsible].join(' ').toLocaleLowerCase('cs').includes(q))
- el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Ověřeno '+items.filter(d=>d.state==='verified').length
+ renderedDay=pragueDay()
+ const selected=groupMenu()
+ const q=fold(search.value)
+ const rows=items.filter(d=>(!selected||(selected==='none'?!d.workgroup:selected==='g:'+fold(d.workgroup)))&&
+ (!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))&&
+ [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
+ overview(rows)
+ el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Celkem ověřeno '+items.filter(d=>d.state==='verified').length
  list.replaceChildren()
  if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
  for(const d of rows){
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=node(row,'div')
   node(info,'strong',d.label)
-  node(info,'small',[d.teamLabel||d.area,d.workgroup,d.responsible,d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
+  node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible),d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
+  const flag=deadline(d)
+  if(flag)node(info,'small',flag==='late'?'Po termínu · '+(-days(d))+' d':flag==='today'?'Termín dnes':'Zbývá '+days(d)+' d').className=flag
+  if(d.return_reason)node(info,'small','Důvod vrácení · '+d.return_reason).className='reason'
   if(!writable||d.team!==null&&(t.phase!=='open'||d.teamStatus!=='confirmed'))continue
   const ops=node(row,'div');ops.className='ops'
   if(manager&&!d.team&&['open','accepted','returned'].includes(d.state))button(ops,'Přiřadit',()=>edit(row,d))
   const next=d.state==='submitted'&&manager?['verified','returned']:manager&&d.team?[]:
     ['open','returned'].includes(d.state)?['accepted']:d.state==='accepted'?['submitted']:[]
-  for(const action of next)button(ops,actions[action],()=>sync({id:d.id,version:d.version,action}))
+  for(const action of next)button(ops,actions[action],()=>action==='returned'?returnForm(row,d):sync({id:d.id,version:d.version,action}))
  }
 }
 async function call(body,path='/api/velin/2027'){
@@ -334,7 +420,7 @@ async function sync(body){
   }
   const fresh=await call()
   if(seq!==sequence)return
-  if(JSON.stringify(data)!==JSON.stringify(fresh)){data=fresh;render();if(issued?.invite&&data.roles.includes("admin"))reveal()}
+  if(body||renderedDay!==pragueDay()||JSON.stringify(data)!==JSON.stringify(fresh)){data=fresh;render();if(issued?.invite&&data.roles.includes("admin"))reveal()}
   if(invitation?.account===fresh.account)invitation=null
   if(invitation){message('Jsi přihlášen jako '+fresh.account+'. Pro použití pozvánky se nejprve odhlas.',true);return}
   message([notice,'Aktualizováno '+new Date().toLocaleTimeString('cs-CZ')].filter(Boolean).join(' · '),notice.startsWith('Změna'))
@@ -380,7 +466,7 @@ addEventListener('hashchange',fromLink)
 const initial=fromLink()
 el('syncRefresh').onclick=()=>{notice='';sync()}
 init.onclick=()=>sync({action:'initialize'})
-search.oninput=scope.onchange=render
+search.oninput=scope.onchange=el('groupFilter').onchange=render
 addEventListener('online',()=>sync())
 addEventListener('offline',()=>message('Bez připojení. Změny nelze uložit.',true))
 document.addEventListener('visibilitychange',()=>{
