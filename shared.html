@@ -51,6 +51,10 @@
  <p id="syncEvent"></p>
  <details id="groupOverview" hidden><summary>Přehled pracovních skupin</summary>
  <small>Všechny dostupné úkoly bez filtrů. Výběrem skupiny zobrazíš její úkoly a zrušíš ostatní filtry.</small><div id="groupCards"></div></details>
+ <details id="peopleOverview" hidden><summary>Vytížení organizačního týmu</summary>
+ <small>Počty vycházejí ze všech dostupných úkolů. Výběrem karty zrušíš ostatní filtry.</small>
+ <div id="peopleCards"></div></details>
+ <button id="clearPerson" type="button" hidden></button>
  <div id="progressSummary"></div>
  <div class="syncBar" id="taskFilters"><input id="syncSearch" type="search" aria-label="Hledat povinnost" placeholder="Hledat úkol, skupinu nebo tým">
  <select id="syncScope" aria-label="Zobrazit úkoly"><option value="">Všechny</option><option value="organizer">Pořadatel</option><option value="crew">Organizační tým</option><option value="leader">Vedoucí týmů</option><option value="submitted">Ke kontrole</option><option value="open">Čeká</option><option value="accepted">Převzato</option><option value="returned">Vráceno</option><option value="verified">Ověřeno</option><option value="late">Po termínu</option><option value="today">Dnes</option><option value="soon">Do 7 dnů</option></select>

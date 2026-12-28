@@ -270,6 +270,7 @@ el('inviteForm').onsubmit=e=>{
  return auth('invite',{account:el('newName').value.trim(),role:role.value,review:!!el('review').checked,team:role.value==='leader'?team.value:null})
 }
 function clear(){
+ resetPeople()
  hideAccounts()
  data=null;editing=false;panel.hidden=true;list.replaceChildren()
  el('progressSummary').replaceChildren();el('groupChoices').replaceChildren();el('groupFilter').replaceChildren()
@@ -374,6 +375,7 @@ function groupOverview(selected){
   const card=button(cards,'',()=>{
    if(!data||editing)return
    search.value=scope.value=''
+   selectedPerson=''
    el('groupFilter').value=selected===key?'':key
    render()
    cards.querySelectorAll('button').forEach(b=>{if(b.dataset.group===key)b.focus()})
@@ -382,6 +384,70 @@ function groupOverview(selected){
   card.setAttribute('aria-pressed',String(selected===key))
   node(card,'span',option.text)
   progress(card,byGroup.get(key))
+ }
+}
+let selectedPerson=''
+const clearPerson=el('clearPerson')
+function resetPeople(){
+ selectedPerson=''
+ el('peopleOverview').hidden=true
+ el('peopleOverview').open=false
+ el('peopleCards').replaceChildren()
+ clearPerson.hidden=true
+ clearPerson.textContent=''
+}
+clearPerson.onclick=()=>{
+ if(!data||editing)return
+ selectedPerson=''
+ render()
+ search.focus()
+}
+// A team duty belongs to the registered team even if a leader accepted it.
+const ownerKey=d=>d.team!=null?'team':d.responsible?'p:'+d.responsible:'none'
+function peopleOverview(){
+ if(!data.manager){resetPeople();return}
+ const cards=el('peopleCards')
+ cards.replaceChildren()
+ const names=new Map(), buckets=new Map(), duplicates=new Map()
+ for(const p of data.people)names.set('p:'+p.id,p.name||p.id)
+ for(const d of data.items){
+  const key=ownerKey(d)
+  if(!buckets.has(key))buckets.set(key,[])
+  buckets.get(key).push(d)
+  if(key.startsWith('p:')&&!names.has(key))names.set(key,d.responsible)
+ }
+ for(const name of names.values())duplicates.set(fold(name),(duplicates.get(fold(name))||0)+1)
+ const entries=[...names].sort((a,b)=>a[1].localeCompare(b[1],'cs'))
+ if(buckets.has('none'))entries.push(['none','Bez řešitele'])
+ if(buckets.has('team'))entries.push(['team','Týmové úkoly'])
+ el('peopleOverview').hidden=!entries.length
+ if(!entries.some(([key])=>key===selectedPerson))selectedPerson=''
+ clearPerson.hidden=!selectedPerson
+ clearPerson.textContent=''
+ for(const [key,name] of entries){
+  const rows=buckets.get(key)||[]
+  const title=key.startsWith('p:')&&duplicates.get(fold(name))>1?name+' ('+key.slice(2)+')':name
+  const active=selectedPerson===key
+  if(active)clearPerson.textContent='Zrušit výběr · '+title+' ×'
+  const card=button(cards,'',()=>{
+   if(!data?.manager||editing)return
+   selectedPerson=active?'':key
+   search.value=scope.value=el('groupFilter').value=''
+   render()
+   cards.querySelectorAll('button').forEach(b=>{if(b.dataset.owner===key)b.focus()})
+  })
+  card.dataset.owner=key
+  card.setAttribute('aria-pressed',String(active))
+  node(card,'span',title)
+  if(!rows.length){node(card,'small','Bez úkolů');continue}
+  progress(card,rows)
+  const pending=rows.filter(d=>!['verified','skipped'].includes(d.state))
+  const overdue=pending.filter(d=>deadline(d)==='late').length
+  const review=pending.filter(d=>d.state==='submitted').length
+  const skipped=rows.filter(d=>d.state==='skipped').length
+  node(card,'small','Zbývá '+pending.length+' · Ke kontrole '+review)
+  const late=node(card,'small','Po termínu '+overdue+(skipped?' · Vynecháno '+skipped:''))
+  if(overdue)late.className='late'
  }
 }
 function byDeadline(a,b){
@@ -412,7 +478,8 @@ function render(){
  renderedDay=pragueDay()
  const selected=groupMenu()
  const q=fold(search.value)
- const base=items.filter(d=>(!selected||selected===groupKey(d))&&
+ peopleOverview()
+ const base=items.filter(d=>(!selectedPerson||ownerKey(d)===selectedPerson)&&(!selected||selected===groupKey(d))&&
  [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
  const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
  if(el('taskOrder').value==='due')rows.sort(byDeadline)

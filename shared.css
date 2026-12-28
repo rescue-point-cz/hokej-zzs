@@ -98,18 +98,18 @@
 
 /* Velín 13f */
 #shared #signed{padding:0 12px}
-#shared #identity,#shared #groupOverview summary{min-height:44px;box-sizing:border-box;line-height:24px}
+#shared #identity,#shared :is(#groupOverview,#peopleOverview) summary{min-height:44px;box-sizing:border-box;line-height:24px}
 #shared #identity{color:white}
 #shared #signed>.syncBar{padding-bottom:10px}
-#shared #groupOverview{margin:4px 0}
-#shared #groupOverview small{margin:0 0 10px}
-#shared #groupCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:8px}
-#shared #groupCards button{display:grid;gap:7px;text-align:left;background:#102a43;color:white;padding:12px;overflow-wrap:anywhere;white-space:normal;font:bold 16px/1.35 Arial}
-#shared #groupCards strong{color:#92f2cb;font-size:14px}
-#shared #groupCards progress{width:100%;min-width:0}
+#shared :is(#groupOverview,#peopleOverview){margin:4px 0}
+#shared :is(#groupOverview,#peopleOverview) small{margin:0 0 10px}
+#shared :is(#groupCards,#peopleCards){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:8px}
+#shared :is(#groupCards,#peopleCards) button{display:grid;gap:7px;text-align:left;background:#102a43;color:white;padding:12px;overflow-wrap:anywhere;white-space:normal;font:bold 16px/1.35 Arial}
+#shared :is(#groupCards,#peopleCards) strong{color:#92f2cb;font-size:14px}
+#shared :is(#groupCards,#peopleCards) progress{width:100%;min-width:0}
 #shared .meterLine button{background:#071d35;border:1px solid #365470;padding:5px 9px;font:inherit}
 #shared .meterLine button:not([class]){color:#c6daea}
-#shared :is(.meterLine,#groupCards) button:is(:hover,[aria-pressed=true]){border-color:#80e7bd;background:#13404d}
+#shared :is(.meterLine,#groupCards,#peopleCards) button[aria-pressed=true]{border-color:#80e7bd;background:#13404d}
 #shared :is(button,summary):focus-visible{outline:2px solid #fff;outline-offset:2px}
 #shared #taskFilters select{max-width:min(100%,260px)}
 @media(max-width:660px){
@@ -118,7 +118,19 @@
  #shared .meterLine{display:grid;grid-template-columns:1fr 1fr;gap:6px}
  #shared .meterLine progress{width:100%}
  #shared .meterLine button{font-size:14px;padding:4px}
- #shared #groupCards{grid-template-columns:repeat(2,minmax(0,1fr))}
- #shared #groupCards button{padding:9px;font-size:15px}
- #shared #groupCards strong{font-size:13px}
+ #shared :is(#groupCards,#peopleCards){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #shared :is(#groupCards,#peopleCards) button{padding:9px;font-size:15px}
+ #shared :is(#groupCards,#peopleCards) strong{font-size:13px}
+}
+
+/* Velín 13g – výběr určuje aria-pressed, nikoli dotykový hover. */
+#shared #peopleCards button{align-content:start;grid-template-columns:minmax(0,1fr)}
+#shared #peopleCards small{margin:0;font-size:14px;line-height:1.35}
+#shared #clearPerson{background:#13404d;border:1px solid #80e7bd;color:#fff;white-space:normal;overflow-wrap:anywhere}
+#shared :is(#groupCards,#peopleCards,.meterLine) button[aria-pressed=false]{border:1px solid #365470}
+@media (hover:hover) and (pointer:fine){
+ #shared :is(#groupCards,#peopleCards,.meterLine) button[aria-pressed=false]:hover{border-color:#8ce4ff}
+}
+@media(max-width:365px){
+ #shared #peopleCards{grid-template-columns:minmax(0,1fr)}
 }
