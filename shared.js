@@ -269,7 +269,76 @@ el('inviteForm').onsubmit=e=>{
  e.preventDefault()
  return auth('invite',{account:el('newName').value.trim(),role:role.value,review:!!el('review').checked,team:role.value==='leader'?team.value:null})
 }
+// Tab-local and short-lived. Never retain account management, credentials or task lists.
+let paused=null, pauseTimer
+function forgetView(){
+ paused=null
+ clearTimeout(pauseTimer)
+}
+function sameAccess(a,b){
+ return a.account===b.account&&a.expires===b.expires&&a.manager===b.manager&&
+  a.year===b.tournament.year&&a.roles===JSON.stringify([...b.roles].sort())
+}
+function pauseView(){
+ const form=editing?list.querySelector('form'):null
+ const id=form?.closest('article')?.dataset.id
+ const task=id&&data.items.find(d=>d.id===id)
+ const view=data&&!root.hidden&&!panel.hidden&&!authBusy&&!invitation?{
+  account:data.account,expires:data.expires,manager:data.manager,year:data.tournament.year,
+  roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
+  signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
+  search:search.value,scope:scope.value,order:el('taskOrder').value,
+  group:el('groupFilter').value,person:selectedPerson,
+  bulk:bulk.hidden?null:{who:bulkWho.value,group:bulkGroup.value,items:[...chosen],warning:el('bulkWarning').textContent},
+  draft:task?{id,version:task.version,who:form.querySelector('select')?.value,
+   group:form.querySelector('input')?.value,reason:form.querySelector('textarea')?.value}:null
+ }:null
+ const pending=view||(!data&&!authBusy?paused:null)
+ clear()
+ if(pending&&pending.expires*1000>Date.now()){
+  paused=pending
+  pauseTimer=setTimeout(forgetView,pending.expires*1000-Date.now())
+ }
+}
+function resumeView(){
+ const v=paused
+ forgetView()
+ if(!v||!sameAccess(v,data)||v.expires*1000<=Date.now()){render();return}
+ signed.open=v.signed
+ el('groupOverview').open=v.groups
+ el('peopleOverview').open=v.people
+ search.value=v.search;scope.value=v.scope;el('taskOrder').value=v.order
+ selectedPerson=v.person
+ groupMenu()
+ el('groupFilter').value=v.group
+ const writable=['open','draft'].includes(data.tournament.phase)
+ if(v.bulk&&data.manager&&writable){
+  bulk.hidden=false;pick.setAttribute('aria-expanded','true')
+  bulkGroup.value=v.bulk.group
+  if(v.bulk.who)bulkWho.add(new Option('',v.bulk.who,true,true))
+  for(const [id,version] of v.bulk.items)chosen.set(id,version)
+  el('bulkWarning').textContent=v.bulk.warning
+ }else if(v.bulk)notice='Přiřazení už není dostupné.'
+ render()
+ const d=v.draft
+ if(d){
+  const task=data.items.find(t=>t.id===d.id)
+  const row=[...list.querySelectorAll('article')].find(r=>r.dataset.id===d.id)
+  const target=data.people.some(p=>p.id===d.who&&(task?.audience==='crew'||['organizer','admin'].includes(p.role)))
+  if(writable&&data.manager&&row&&task?.version===d.version&&d.reason===undefined&&eligible(task)&&(!d.who||target||d.who===task.responsible)){
+   edit(row,task,true)
+   row.querySelector('form select').value=d.who
+   row.querySelector('form input').value=d.group
+  }else if(writable&&data.manager&&row&&task?.version===d.version&&d.reason!==undefined&&task.state==='submitted'&&
+    (task.team===null||(data.tournament.phase==='open'&&task.teamStatus==='confirmed'))){
+   returnForm(row,task,true)
+   row.querySelector('textarea').value=d.reason
+  }else notice='Úkol nebo oprávnění se změnily. Zkontroluj aktuální stav.'
+ }
+ if(typeof window!=='undefined')window.scrollTo({top:v.y,behavior:'instant'})
+}
 function clear(){
+ forgetView()
  closeBulk()
  resetPeople()
  hideAccounts()
@@ -280,8 +349,8 @@ function clear(){
  el('taskOrder').value='due'
  el('syncEvent').textContent=el('syncCount').textContent=search.value=scope.value=''
 }
-function edit(row,d){
- if(editing||busy)return
+function edit(row,d,resuming=false){
+ if(editing||(busy&&!resuming))return
  editing=true
  const form=node(row,'form');form.className='ops'
  const who=node(form,'select');who.setAttribute('aria-label','Odpovědná osoba')
@@ -298,7 +367,7 @@ function edit(row,d){
   e.preventDefault();editing=false
   sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:groups().find(g=>fold(g)===fold(group.value))||group.value.trim()||null})
  }
- who.focus()
+ if(!resuming)who.focus()
 }
 const fold=s=>(s||'').trim().normalize('NFC').toLocaleLowerCase('cs')
 function person(id,withId=false){
@@ -455,8 +524,8 @@ function byDeadline(a,b){
  const closed=d=>Number(['verified','skipped'].includes(d.state))
  return closed(a)-closed(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')
 }
-function returnForm(row,d){
- if(busy||editing)return
+function returnForm(row,d,resuming=false){
+ if((busy&&!resuming)||editing)return
  editing=true
  const form=node(row,'form');form.className='ops'
  const reason=node(node(form,'label','Co je potřeba opravit? (nepovinné, nejvýše 400 znaků)'),'textarea')
@@ -467,7 +536,7 @@ function returnForm(row,d){
   e.preventDefault();editing=false
   return sync({id:d.id,version:d.version,action:'returned',reason:reason.value.trim()})
  }
- reason.focus()
+ if(!resuming)reason.focus()
 }
 const bulk=el('bulk'),pick=el('bulkToggle'),bulkWho=el('bulkWho'),bulkGroup=el('bulkGroup')
 const chosen=new Map()
@@ -630,7 +699,13 @@ async function sync(body){
   }
   const fresh=await call()
   if(seq!==sequence)return
-  if(body||renderedDay!==pragueDay()||JSON.stringify(data)!==JSON.stringify(fresh)){data=fresh;render();if(issued?.invite&&data.roles.includes("admin"))reveal()}
+  if(body||renderedDay!==pragueDay()||JSON.stringify(data)!==JSON.stringify(fresh)){
+   if(paused&&!sameAccess(paused,fresh))issued=null
+   data=fresh
+   resumeView()
+   if(issued?.invite&&data.roles.includes("admin"))reveal()
+  }
+
   if(invitation?.account===fresh.account)invitation=null
   if(invitation){message('Jsi přihlášen jako '+fresh.account+'. Pro použití pozvánky se nejprve odhlas.',true);return}
   message([notice,'Aktualizováno '+new Date().toLocaleTimeString('cs-CZ')].filter(Boolean).join(' · '),notice.startsWith('Změna'))
@@ -680,10 +755,10 @@ search.oninput=el('taskOrder').onchange=scope.onchange=el('groupFilter').onchang
 addEventListener('online',()=>sync())
 addEventListener('offline',()=>message('Bez připojení. Změny nelze uložit.',true))
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(!authBusy)sequence++;busy=false;clear();notice='';message('Ověřuji přístup…')}
+ if(document.hidden){if(!authBusy)sequence++;busy=false;pauseView();notice='';message('Ověřuji přístup…')}
  else if(!authBusy)sync()
 })
 addEventListener('pageshow',()=>sync())
-setInterval(()=>{if(!document.hidden&&!panel.hidden&&!editing&&!authBusy)sync()},30000)
+setInterval(()=>{if(!document.hidden&&(!panel.hidden||paused)&&!editing&&!authBusy)sync()},30000)
 return initial
 })()
