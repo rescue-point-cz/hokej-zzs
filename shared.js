@@ -16,6 +16,7 @@ const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
 let expiresTimer,issued=null,authBusy=false
 function hideAccounts(){
+ signed.open=false
  rowsCache=[]
  el('accountSummary').textContent=el('findAccount').value=el('stateFilter').value=el('pasteLink').value=el('secretTitle').textContent=''
  el('addUser').open=false
@@ -273,6 +274,8 @@ function clear(){
  data=null;editing=false;panel.hidden=true;list.replaceChildren()
  el('progressSummary').replaceChildren();el('groupChoices').replaceChildren();el('groupFilter').replaceChildren()
  el('groupFilter').value=''
+ el('groupCards').replaceChildren();el('groupOverview').open=false;el('groupOverview').hidden=true
+ el('taskOrder').value='due'
  el('syncEvent').textContent=el('syncCount').textContent=search.value=scope.value=''
 }
 function edit(row,d){
@@ -330,20 +333,60 @@ function deadline(d){
  const n=days(d)
  return n===null?'':n<0?'late':n===0?'today':n<=7?'soon':''
 }
-function overview(rows){
- const box=el('progressSummary');box.replaceChildren()
+function progress(parent,rows){
  const total=rows.filter(d=>d.state!=='skipped').length
- if(!total)return
  const done=rows.filter(d=>d.state==='verified').length
- const percent=Math.round(done/total*100)
+ node(parent,'strong',total?'Ověřeno '+done+' z '+total+' · '+Math.round(done/total*100)+' %':'Bez úkolů k ověření')
+ const meter=node(parent,'progress');meter.max=total||1;meter.value=done;meter.setAttribute('aria-hidden','true')
+}
+function shortcuts(rows,base){
+ const box=el('progressSummary');box.replaceChildren()
  const line=node(box,'div');line.className='meterLine'
- node(line,'strong','Ověřeno '+done+' z '+total+' · '+percent+' %')
- const meter=node(line,'progress');meter.max=total;meter.value=done;meter.setAttribute('aria-label','Ověřené úkoly ve výběru')
+ progress(line,rows)
  for(const [key,label] of [['late','Po termínu'],['today','Dnes'],['soon','Do 7 dnů'],['submitted','Ke kontrole']]){
-  const count=rows.filter(d=>key==='submitted'?d.state===key:deadline(d)===key).length
-  const badge=node(line,'span',label+' '+count)
+  const count=base.filter(d=>key==='submitted'?d.state===key:deadline(d)===key).length
+  const badge=button(line,label+' '+count,()=>{
+   if(!data||editing)return
+   scope.value=scope.value===key?'':key
+   render()
+   box.querySelectorAll('button').forEach(b=>{if(b.dataset.filter===key)b.focus()})
+  })
+  badge.dataset.filter=key
+  badge.setAttribute('aria-pressed',String(scope.value===key))
   if(count)badge.className=key
  }
+}
+const groupKey=d=>d.workgroup?'g:'+fold(d.workgroup):'none'
+function groupOverview(selected){
+ const cards=el('groupCards'),overview=el('groupOverview')
+ cards.replaceChildren()
+ overview.hidden=el('groupFilter').hidden
+ if(overview.hidden)return
+ const byGroup=new Map()
+ for(const d of data.items){
+  const key=groupKey(d)
+  if(!byGroup.has(key))byGroup.set(key,[])
+  byGroup.get(key).push(d)
+ }
+ for(const option of el('groupFilter').options){
+  const key=option.value
+  if(!byGroup.has(key))continue
+  const card=button(cards,'',()=>{
+   if(!data||editing)return
+   search.value=scope.value=''
+   el('groupFilter').value=selected===key?'':key
+   render()
+   cards.querySelectorAll('button').forEach(b=>{if(b.dataset.group===key)b.focus()})
+  })
+  card.dataset.group=key
+  card.setAttribute('aria-pressed',String(selected===key))
+  node(card,'span',option.text)
+  progress(card,byGroup.get(key))
+ }
+}
+function byDeadline(a,b){
+ const closed=d=>Number(['verified','skipped'].includes(d.state))
+ return closed(a)-closed(b)||(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')
 }
 function returnForm(row,d){
  if(busy||editing)return
@@ -369,10 +412,12 @@ function render(){
  renderedDay=pragueDay()
  const selected=groupMenu()
  const q=fold(search.value)
- const rows=items.filter(d=>(!selected||(selected==='none'?!d.workgroup:selected==='g:'+fold(d.workgroup)))&&
- (!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))&&
+ const base=items.filter(d=>(!selected||selected===groupKey(d))&&
  [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
- overview(rows)
+ const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
+ if(el('taskOrder').value==='due')rows.sort(byDeadline)
+ groupOverview(selected)
+ shortcuts(rows,base)
  el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Celkem ověřeno '+items.filter(d=>d.state==='verified').length
  list.replaceChildren()
  if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
@@ -430,7 +475,7 @@ async function sync(body){
    clear();notice=''
    if(e!==401)issued=null
    if(e===401){if(invitation){await preview();return}setupLogin();if(issued?.key)reveal();else issued=null}
-   if(e===403){signed.hidden=false;accounts.hidden=true}
+   if(e===403){signed.hidden=false;accounts.hidden=true;signed.open=true;el('identity').textContent='Účet'}
    message(({401:invitation?'Pozvánka pro '+invitation.account:'Přihlas se ke společným úkolům.',403:'K ročníku nemáš přístup.',404:'Sdílení zatím není zapnuté.'})[e],true)
   }else{
    if(body)notice='Výsledek uložení není potvrzený. Před opakováním ověř stav.'
@@ -466,7 +511,7 @@ addEventListener('hashchange',fromLink)
 const initial=fromLink()
 el('syncRefresh').onclick=()=>{notice='';sync()}
 init.onclick=()=>sync({action:'initialize'})
-search.oninput=scope.onchange=el('groupFilter').onchange=render
+search.oninput=el('taskOrder').onchange=scope.onchange=el('groupFilter').onchange=render
 addEventListener('online',()=>sync())
 addEventListener('offline',()=>message('Bez připojení. Změny nelze uložit.',true))
 document.addEventListener('visibilitychange',()=>{

@@ -29,7 +29,7 @@ for(const width of [1440,390,320]){
  await widthCheck()
  await page.screenshot({path:'/tmp/test'+width+'.png'})
 }
-await page.click('#accounts');await page.waitForSelector('.person');await widthCheck();await page.click('#accounts')
+await page.click('#identity');await page.click('#accounts');await page.waitForSelector('.person');await widthCheck();await page.click('#accounts')
 await page.select('#groupFilter','g:finance')
 assert.equal(await page.$$eval('#syncList article',a=>a.length),3)
 await page.select('#syncScope','late')
