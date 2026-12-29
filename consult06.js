@@ -3,9 +3,7 @@ function plan06(){
  const m=budget()
  const pair=t=>'Plán '+money(t.estimate)+'  ·  Skutečnost '+money(t.actual)
  return [
-  [...data.tasks].sort((a,b)=>b.days-a.days).map(t=>[t.name,[
-   fmt(due(t))+' · '+phases[phase(t)]+' · '+t.owner,t.how,t.goal&&'Hotovo, když '+t.goal,t.tip&&'Tip: '+t.tip,t.ownTip
-  ].filter(Boolean).join('\n')]),
+  [], // Scheduled tasks and instructions are projected by the server.
   data.teams.map(t=>[t.name,[t.yes?'Potvrzeno':'Čeká','Soupiska – '+states[t.roster],'Hráči '+t.players,'Lůžka '+t.beds,'Jídla '+t.food,t.paid?'Uhrazeno':'Neuhrazeno'].join(' · ')]),
   [['Startovné za tým · '+money(data.fee),m.note],...m.totals.map(([name,t])=>[name,pair({estimate:t.plans?t.estimate:null,actual:t.paid?t.actual:null})]),
    ...m.groups.flatMap(([group,items])=>items.filter(t=>!t.skip).map(t=>[group+' · '+t.name,pair(t)]))]
@@ -113,7 +111,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    }
   }
   node(pane,'h3',preview?'Náhled před sdílením':plan?'Verze '+current.rev+' · '+stamp(current.stamp):'Zatím bez sdíleného plánu')
-  node(pane,'p',preview?'Místní ukázka, finance a stav společných úkolů. Před sdílením zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
+  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy v plánu a finance pocházejí z tohoto zařízení. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
   const options=plan?[0,1,2,3,4]:[]
   if(!preview)options.push(5)
@@ -136,11 +134,22 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    }
    return
   }
+  if(area===0||area===4)node(pane,'p',preview?'Stav při přípravě náhledu.':'Stav ke dni sdílení této verze. Novější změny se projeví až v další schválené verzi.')
   if(area===2)node(pane,'p','Částky v Kč. Pomlčka znamená, že částka není zadaná. Součty zahrnují jen zadané částky.')
   respond(pane,-1)
   if(!plan[area].length)node(pane,'p','V této verzi nejsou žádné položky.')
   plan[area].forEach(([name,detail],i)=>{
    const row=node(pane,'article')
+   // Legacy snapshots retained local demo statuses. Use only their own frozen
+   // shared section, never live duties. Preserve indexes for existing comments.
+   if(area===0){
+    const lines=detail.split('\n')
+    if(/ · (Nezahájeno|Rozjednáno|Objednáno|Zajištěno|Letos nevyužíváme) · /.test(lines[0])){
+     const matches=plan[4].filter(r=>r[0]===name)
+     lines[0]=matches.length===1?matches[0][1]:'Bez jednoznačného přiřazení · viz Společné úkoly'
+     detail=lines.join('\n')
+    }
+   }
    node(row,'h4',name);node(row,'p',detail);respond(row,i)
   })
  }

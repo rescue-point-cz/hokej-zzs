@@ -34,13 +34,15 @@ const velin=read('velin-2027.html')
  .replace('<footer class="row">','<footer class="row"><a href="/" style="color:#8ce4ff">← Aplikace TEST</a>').replace('href="#prehled"><img','href="/" aria-label="Zpět do aplikace"><img')
 if(!velin.includes('class="app-test"'))throw Error('Chybí návrat z Velínu')
 write('velin-2027.html',velin
+ .replace('<h2>Řízení příprav</h2>','<h2>Řízení příprav · místní ukázka</h2>')
+ .replace('<div id="summary"', '<p class="hint">Změny v ukázce zůstanou v tomto prohlížeči. Pro skutečný stav příprav otevři Společné úkoly → Harmonogram.</p><div id="summary"')
  .replace('<main id="prehled">','<div class="wrap" style="padding-block:12px"><button id="syncToggle" class="red">Společné úkoly</button></div><main id="prehled">')
  .replace('</body>',read('shared.html').replace('<section ','<section hidden ')+'<script src="/shared.js"></script></body>')
  .replace('</head>','<link rel="stylesheet" href="/shared.css"></head>'))
 write('shared.css',read('shared.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* VELÍN 06b TEST | organizer: '+contactSetup+' */\n'+read('consult06.js')+'\n'+read('shared.js'))
+write('shared.js','/* VELÍN 06d TEST | organizer: '+contactSetup+' */\n'+read('consult06.js')+'\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;

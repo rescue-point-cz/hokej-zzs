@@ -4,6 +4,7 @@ const root=el('shared'),panel=el('syncPanel'),note=el('syncNote'),list=el('syncL
 const search=el('syncSearch'),scope=el('syncScope'),init=el('syncInit')
 const labels={open:'Čeká',accepted:'Převzato',submitted:'Ke kontrole',verified:'Ověřeno',returned:'Vráceno',skipped:'Vynecháno'}
 const actions={accepted:'Převzít',submitted:'Odevzdat',verified:'Ověřit',returned:'Vrátit'}
+let timeline06d=false
 let data,busy=false,editing=false,notice='',sequence=0
 function message(text,warn=false){note.textContent=text;note.classList.toggle('warn',warn)}
 function node(parent,tag,text=''){
@@ -576,7 +577,7 @@ function captureView(){
   roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
   openDuty,drafts,detailHeight:thread?.container.offsetHeight,
   accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
-  search:search.value,scope:scope.value,order:el('taskOrder').value,
+  search:search.value,scope:scope.value,order:el('taskOrder').value,timeline06d,
   group:el('groupFilter').value,person:selectedPerson,
   bulk:bulk.hidden?null:{who:bulkWho.value,group:bulkGroup.value,items:[...chosen],warning:el('bulkWarning').textContent},
   draft:task?{id,version:task.version,who:form.querySelector('select')?.value,
@@ -601,7 +602,7 @@ function resumeView(){
  signed.open=v.signed
  el('groupOverview').open=v.groups
  el('peopleOverview').open=v.people
- search.value=v.search;scope.value=v.scope;el('taskOrder').value=v.order
+ timeline06d=!!v.timeline06d;search.value=v.search;scope.value=v.scope;el('taskOrder').value=v.order
  selectedPerson=v.person
  groupMenu()
  el('groupFilter').value=v.group
@@ -652,7 +653,7 @@ function clear(keep=false){
  el('progressSummary').replaceChildren();el('groupChoices').replaceChildren();el('groupFilter').replaceChildren()
  el('groupFilter').value=''
  el('groupCards').replaceChildren();el('groupOverview').open=false;el('groupOverview').hidden=true
- el('taskOrder').value='due'
+ timeline06d=false;el('taskOrder').value='due'
  el('syncEvent').textContent=el('syncCount').textContent=search.value=scope.value=''
 }
 function edit(row,d,resuming=false){
@@ -1117,7 +1118,13 @@ function render(){
  const base=items.filter(d=>(!selectedPerson||ownerKey(d)===selectedPerson)&&(!selected||selected===groupKey(d))&&
  [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
  const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
- if(el('taskOrder').value==='due')rows.sort(byDeadline)
+ el('time06d').setAttribute('aria-pressed',String(timeline06d))
+ el('list06d').setAttribute('aria-pressed',String(!timeline06d))
+ el('taskOrder').hidden=timeline06d
+ el('tip06d').hidden=!timeline06d
+ list.classList.toggle('time06d',timeline06d)
+ if(timeline06d)rows.sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||a.label.localeCompare(b.label,'cs'))
+ else if(el('taskOrder').value==='due')rows.sort(byDeadline)
  drawBulk(rows,manager&&writable)
  groupOverview(selected)
  shortcuts(rows,base)
@@ -1133,7 +1140,16 @@ function render(){
  list.replaceChildren()
  if(!rows.length&&selectedPerson===myKey()&&!items.some(isMine))node(list,'p','Zatím nemáš žádné přiřazené úkoly.')
  else if(!rows.length)node(list,'p',items.length?'Žádný úkol neodpovídá filtru.':'Zatím tu nemáš žádné úkoly.')
+ let month06d
  for(const d of rows){
+  if(timeline06d){
+   const month=d.due?.slice(0,7)||''
+   if(month!==month06d){
+    month06d=month
+    const caption=/^\d{4}-(0[1-9]|1[012])$/.test(month)?new Date(month+'-01T12:00:00Z').toLocaleDateString('cs-CZ',{month:'long',year:'numeric',timeZone:'UTC'}):'Bez termínu'
+    node(list,'h3',caption).className='month06d'
+   }
+  }
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=dutyTitle(node(row,'div'),d)
   node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible),d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
@@ -1265,6 +1281,11 @@ addEventListener('hashchange',fromLink)
 const initial=fromLink()
 refreshTop.onclick=()=>manual06()
 init.onclick=()=>sync({action:'initialize'})
+for(const [id,time] of [['time06d',true],['list06d',false]])el(id).onclick=()=>{
+ if(!data||timeline06d===time)return
+ if(editing||busy||authBusy){message(editing?'Nejdřív dokonči úpravu úkolu.':'Probíhá aktualizace. Zkus to za chvíli.',true);return}
+ timeline06d=time;render()
+}
 search.oninput=el('taskOrder').onchange=scope.onchange=el('groupFilter').onchange=render
 addEventListener('online',()=>sync())
 addEventListener('offline',()=>message('Bez připojení. Změny nelze uložit.',true))

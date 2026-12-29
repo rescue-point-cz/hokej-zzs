@@ -34,15 +34,19 @@ export async function onRequest({request:r,env}){
   if(b.action==='preview'||b.action==='publish'){
    if(!Array.isArray(b.local)||b.local.length!==3||!b.local.every(rows))return reply(400)
    const teams=(await db.prepare('SELECT label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
-   const duties=(await db.prepare(`SELECT t.label,t.area,d.state,reg.label AS club,
+   const duties=(await db.prepare(`SELECT t.label,t.area,d.state,reg.label AS club,p.instructions,p.goal,p.tip,
     COALESCE(d.due,date(v.starts,'-'||p.days||' days')) AS due
     FROM duties d JOIN duty_templates t ON d.template=t.id JOIN tournaments v ON v.year=d.year
     LEFT JOIN task_templates p ON p.id=t.parent AND d.team IS NULL
     LEFT JOIN registrations reg ON reg.year=d.year AND reg.team=d.team WHERE d.year=2027 ORDER BY d.id`).all()).results
    const labels={open:'Čeká',accepted:'Převzato',submitted:'Ke kontrole',verified:'Ověřeno',returned:'Vráceno',skipped:'Vynecháno',confirmed:'Potvrzeno',pending:'Čeká',cancelled:'Zrušeno'}
-   const snapshot=[...b.local,teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,[t.club,t.area,t.due,labels[t.state]||t.state].filter(Boolean).join(' · ')])]
+   // Both sections use the very same duty row, including separate team instances.
+   const heading=t=>[t.club,t.area,t.due||'Bez termínu',labels[t.state]||t.state].filter(Boolean).join(' · ')
+   const timeline=[...duties].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||a.label.localeCompare(b.label,'cs'))
+    .map(t=>[t.label,[heading(t),t.instructions,t.goal&&'Cíl · '+t.goal,t.tip&&'Tip · '+t.tip].filter(Boolean).join('\n')])
+   const snapshot=[timeline,b.local[1],b.local[2],teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,heading(t)])]
    if(b.action==='preview')return reply(200,{account:id,rev,plan:snapshot})
-   if(b.rev!==rev||JSON.stringify(snapshot.slice(3))!==JSON.stringify(b.shared))return reply(409)
+   if(JSON.stringify(timeline)!==JSON.stringify(b.local[0])||b.rev!==rev||JSON.stringify(snapshot.slice(3))!==JSON.stringify(b.shared))return reply(409)
    if(!installed)await setup(db)
    const saved=await sql(`INSERT INTO velin_plan06(rev,stamp,author,body) SELECT ?,unixepoch(),?,? WHERE ${guard} AND ${current}`,rev+1,id,JSON.stringify(snapshot),hash,id,rev).run()
    return reply(saved.meta.changes?201:409)

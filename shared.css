@@ -201,6 +201,17 @@
 #consult06[aria-busy=true] button{pointer-events:none;opacity:.65}
 @media(max-width:600px){#consult06{padding:10px}#consult06 .nav06{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#consult06 .nav06 button{font-size:14px;padding:6px}#shared #newRole{max-width:100%;min-width:0;width:100%}}
 
+/* Velín 06d */
+#shared .view06d{gap:4px;margin:18px 0 10px}
+#shared .view06d button{min-height:44px;flex:0 1 auto}
+#shared .view06d button[aria-pressed=true]{color:white;background:#bf1036;border-color:#ff6180}
+#shared .month06d{display:flex;align-items:center;gap:12px;margin:24px 0 8px;color:#95e3ff;font-size:19px}
+#shared .month06d::after{content:"";height:1px;background:#335478;flex:1}
+#shared #tip06d{color:#bbd7e8;line-height:1.45}
+#shared .time06d .syncItem{margin-left:8px}
+#shared .time06d .syncItem[data-state=skipped]{border-left-color:#9cacc3}
+#shared .time06d .syncItem[data-state=accepted]{border-left-color:#bea8ff}
+@media(max-width:480px){#shared .view06d button{flex:1;padding-inline:5px}}
 /* Velín 06b */
 #shared button[data-original]{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:progress;opacity:1;color:#e8faff}
 #shared button[data-original]::before{content:"";width:13px;height:13px;border:2px solid #82ddff;border-right-color:transparent;border-radius:50%;animation:velinRefresh .75s linear infinite}
