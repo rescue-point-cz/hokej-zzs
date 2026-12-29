@@ -15,12 +15,14 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
  const stamp=n=>new Date(n*1000).toLocaleString('cs-CZ',{timeZone:'Europe/Prague'})
  let refreshButton,admin,account,sessionKey,seq=0,current,area=0,preview,error,summary,pane,loading=false
  function reset(){
+  clearInterval(timer);filter="all";target=null;query=""
   seq++;host.removeAttribute("aria-busy");host.hidden=true;host.open=false;host.replaceChildren()
   sessionKey=account=current=preview=error=summary=pane=null;loading=false;area=0
   el('syncToggle').hidden=false
  }
  async function request(body){
   if(loading||!account)return
+  if(['preview','withdraw'].includes(body?.action)&&!freeToSwitch())return
   const token=++seq
   loading=true;spinning06(refreshButton,true);error.classList.remove('warn');error.textContent=body?'Načítám…':'Obnovuji…';host.setAttribute('aria-busy','true')
   try{
@@ -34,7 +36,8 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     if(seq!==token)return
     if(fresh.account!==account)throw 403
     current=fresh;preview=null
-    if(body?.action==='note'||body?.action==='state')area=5
+    if(['note','start'].includes(body?.action)){area=5;filter='all';target=null}
+    badge(current);alertBox.textContent=''
    }
    render()
    error.textContent=body&&body.action!=='preview'?'Uloženo.':body?'':updated06()
@@ -59,26 +62,132 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   const bar=node(host,'div');bar.className='ops'
   refreshButton=button(bar,'Obnovit přehled',refresh)
   error=node(host,'p');error.setAttribute('role','status')
+  alertBox=node(host,'div');alertBox.setAttribute('aria-live','polite');alertBox.className='newG'
+  timer=setInterval(poll,60000)
   pane=node(host,'div')
   request()
  }
- function respond(parent,index){
-  if(admin)return
-  const section=area,rev=current.rev
-  const trigger=button(parent,index<0?'Připomínka k části':'＋ Připomínka',()=>{
+ let timer,alertBox,filter='all',target=null,query=''
+ function badge(data){
+  const count=data.notes.filter(n=>n.unread).length
+  summary.textContent=(admin?'Spolupořadatel · Podklady a připomínky':'Spolupořadatel · ZZS JMK')+(count?' · Nepřečtené ('+count+')':'')
+ }
+ async function poll(){
+  if(loading||document.hidden||!current)return
+  const token=seq
+  try{
+   const fresh=await call(null,endpoint)
+   if(seq!==token)return
+   if(fresh.account!==account)throw 403
+   if(!admin&&!fresh.plan&&current.plan){
+    current=fresh;render();error.textContent='Správce stáhl podklady ze sdílení.';return
+   }
+   badge(fresh)
+   const changed=fresh.rev!==current.rev||fresh.notes.length!==current.notes.length||
+    fresh.notes.some((n,i)=>n.version!==current.notes[i].version||n.unread!==current.notes[i].unread)
+   alertBox.textContent=changed?'Novinky ve spolupráci. Pro načtení klikni na Obnovit přehled.':''
+  }catch(e){
+   if(token!==seq)return
+   if([401,403].includes(e))end06()
+   else alertBox.textContent='Novinky se nepodařilo ověřit. Zkus obnovit přehled.'
+  }
+ }
+ function compose(parent,title,save,data){
+  const trigger=button(parent,title,()=>{
    if(loading)return
    if(host.querySelector('form')){host.querySelector('textarea').focus();return}
-   const form=node(parent,'form'),label=node(form,'label','Připomínka · '+sections[section])
-   const input=node(label,'textarea');input.maxLength=1200;input.required=true;input.rows=4
-   const send=node(form,'button','Uložit připomínku');send.type='submit';send.className='red'
+   const form=node(parent,'form')
+   let who
+   if(data.action==='start'){
+    who=node(node(form,'label','Sdílet se správcem a vybraným konzultantem '),'select')
+    who.add(new Option('Vyber konzultanta',''));who.required=true
+    for(const name of current.recipients)who.add(new Option(name,name))
+   }
+   const input=node(node(form,'label',title),'textarea')
+   input.maxLength=1200;input.required=true;input.rows=4
+   const send=node(form,'button',save);send.type='submit';send.className='red'
    button(form,'Zrušit',()=>{if(!loading){form.remove();error.textContent='';trigger.focus()}})
    const requestId=crypto.randomUUID()
-   form.onsubmit=e=>{
+   form.onsubmit=async e=>{
     e.preventDefault()
-    if(input.value.trim()){input.readOnly=true;request({action:'note',rev,section,index,body:input.value.trim(),request:requestId}).finally(()=>{input.readOnly=false})}
+    if(loading||!input.value.trim())return
+    input.readOnly=true;send.disabled=true
+    await request({...data,body:input.value.trim(),request:requestId,recipient:who?.value})
+    input.readOnly=false;send.disabled=false
    }
-   input.focus()
+   ;(who||input).focus()
   })
+ }
+ function respond(parent,index){
+  if(preview)return
+  const section=area,rev=current.rev
+  const related=current.notes.filter(n=>n.rev===rev&&n.section===section&&n.position===index)
+  if(!admin||current.recipients?.length)compose(parent,admin?'Zahájit diskusi':index<0?'Připomínka k části':'＋ Připomínka',
+   admin?'Uložit do diskuse':'Uložit připomínku',{action:admin?'start':'note',rev,section,index})
+  if(related.length)button(parent,'Diskuse ('+related.length+')',()=>{
+   if(loading||!freeToSwitch())return
+   target=related.map(n=>n.id);filter='all';area=5;render()
+  })
+
+ }
+ function threads(){
+  const tabs=node(pane,'div');tabs.className='toolsG'
+  const filters={all:['Vše',()=>true],new:['Nepřečtené',n=>n.unread],open:['Otevřené',n=>n.state<2],done:['Vyřešené',n=>n.state>=2]}
+  for(const [key,[name,test]] of Object.entries(filters)){
+   button(tabs,name+' ('+current.notes.filter(test).length+')',()=>{
+    if(loading||!freeToSwitch())return
+    target=null;filter=key;render()
+   }).setAttribute('aria-pressed',String(!target&&filter===key))
+  }
+  if(target)node(pane,'p','Zobrazená je jen diskuse k vybrané položce.')
+  const list=current.notes.filter(n=>target?target.includes(n.id):filters[filter][1](n))
+  if(!list.length)node(pane,'p','Zatím žádné připomínky.')
+  for(const n of list){
+   const row=node(pane,'article'),ref={id:n.id,version:n.version}
+   if(n.unread)node(row,'strong','● Nepřečteno').className='newG'
+   node(row,'small','Verze '+n.rev+' · '+n.author+(n.recipient?' → '+n.recipient:'')+' · '+stamp(n.stamp))
+   node(row,'h4',n.topic);node(row,'p',n.body)
+   for(const e of n.events){
+    const block=node(row,'div');block.className='entryG '+e.kind
+    node(block,'small',e.author+' · '+stamp(e.stamp))
+    if(e.kind==='decision')node(block,'strong','Rozhodnutí')
+    if(e.kind==='state')node(block,'p','Změna stavu · '+states06[e.state])
+    else node(block,'p',e.body)
+   }
+   node(row,'strong',(n.state>=2?'Vyřešeno · ':'')+states06[n.state])
+   const tools=node(row,'div');tools.className='toolsG'
+   if(n.unread)button(tools,'Označit jako přečtené',()=>freeToSwitch()&&request({...ref,action:'read'}))
+   if(admin){
+    const sel=node(tools,'select');sel.setAttribute('aria-label','Stav připomínky '+n.id)
+    states06.forEach((s,i)=>sel.add(new Option(s,i)));sel.value=n.state
+    button(tools,'Uložit stav',()=>freeToSwitch()&&request({...ref,action:'state',state:Number(sel.value)}))
+   }
+   if(n.state<2){
+    compose(row,'Odpovědět','Uložit odpověď',{...ref,action:'reply'})
+    if(admin)compose(row,'Zapsat rozhodnutí','Uložit rozhodnutí a uzavřít',{...ref,action:'decision'})
+   }
+  }
+ }
+ function archive(){
+  const input=node(node(pane,'label','Hledat v rozhodnutích ročníku 2027'),'input')
+  input.type='search';input.value=query;input.className='searchG'
+  const box=node(pane,'div')
+  const entries=current.notes.flatMap(n=>n.events.filter(e=>e.kind==='decision').map(e=>({n,e})))
+   .sort((a,b)=>b.e.stamp-a.e.stamp||b.e.version-a.e.version)
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  input.oninput=()=>{
+   query=input.value;box.replaceChildren()
+   for(const {n,e} of entries){
+    if(!normalize([n.topic,n.body,e.body,e.author,n.author,stamp(e.stamp)].join(' ')).includes(normalize(query.trim())))continue
+    const row=node(box,'article')
+    node(row,'small','2027 · Verze '+n.rev+' · '+e.author+' · '+stamp(e.stamp))
+    node(row,'h4',n.topic);node(row,'p',e.body)
+    node(row,'strong',n.state<2?'Znovu otevřeno':'Vyřešeno')
+    button(row,'Zobrazit diskusi',()=>{if(!loading){area=5;target=[n.id];render()}})
+   }
+   if(!box.childElementCount)node(box,'p',entries.length?'Žádná shoda.':'Zatím bez rozhodnutí.')
+  }
+  input.oninput()
  }
  function render(){
   pane.replaceChildren()
@@ -103,26 +212,14 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy i ekonomika vycházejí ze sdílené evidence. Interní poznámky, kontakty a simulace se nesdílejí. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
   const options=plan?[0,1,2,3,4]:[]
-  if(!preview)options.push(5)
+  if(!preview)options.push(5,6)
   if(!options.includes(area))area=options[0]
   for(const i of options){
-   const b=button(nav,sections[i]||'Připomínky ('+current.notes.length+')',()=>{if(!loading&&freeToSwitch()){area=i;render()}})
+   const b=button(nav,i===6?'Rozhodnutí':sections[i]||'Připomínky ('+current.notes.length+')',()=>{if(!loading&&freeToSwitch()){target=null;filter='all';area=i;render()}})
    b.setAttribute('aria-pressed',String(i===area))
   }
-  if(area===5){
-   if(!current.notes.length)node(pane,'p','Zatím žádné připomínky.')
-   for(const n of current.notes){
-    const row=node(pane,'article')
-    node(row,'small','Verze '+n.rev+' · '+n.author+' · '+stamp(n.stamp))
-    node(row,'h4',n.topic);node(row,'p',n.body)
-    if(admin){
-     const sel=node(row,'select');sel.setAttribute('aria-label','Stav připomínky '+n.id)
-     states06.forEach((s,i)=>sel.add(new Option(s,i)));sel.value=n.state
-     button(row,'Uložit stav',()=>request({action:'state',id:n.id,version:n.version,state:Number(sel.value)}))
-    }else node(row,'strong',states06[n.state])
-   }
-   return
-  }
+  if(area===5)return threads()
+  if(area===6)return archive()
   if(area===0||area===4)node(pane,'p',preview?'Stav při přípravě náhledu.':'Stav ke dni sdílení této verze. Novější změny se projeví až v další schválené verzi.')
   if(area===2)node(pane,'p','Částky v Kč. Pomlčka znamená, že částka není zadaná. Součty zahrnují jen zadané částky.')
   respond(pane,-1)

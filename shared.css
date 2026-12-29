@@ -269,3 +269,12 @@
 #economy06 .models06 .loss06{color:#ff979d}
 #economy06 .models06 .gain06{color:#91f5bf}
 #economy06 .models06 .even06{color:#91deff}
+
+#consult06 .newG{color:#ffdc81;display:block;font-weight:bold}
+#consult06 .entryG{border-left:2px solid #679dc2;background:#091f36;padding:10px 14px;margin:10px 0}
+#consult06 .decision{border-color:#85efc7;background:#0d3841}
+#consult06 .entryG strong,#consult06 form label{display:block;margin:6px 0}
+#consult06 .searchG{display:block;width:100%;margin:8px 0;min-height:44px;background:#061b30;color:white;padding:10px;border:1px solid #6495b9;border-radius:8px}
+#consult06 form{width:100%;margin-block:10px}
+#consult06 article button+button{margin-left:4px}
+#consult06 .toolsG{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}

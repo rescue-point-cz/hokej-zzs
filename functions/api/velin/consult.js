@@ -1,3 +1,4 @@
+import {discussion} from '../../../db/discussion06.mjs'
 import {register06,setupTeams06} from '../../../db/teams06.mjs'
 import {host,session,payload,cookieHash} from '../../../db/session.mjs'
 import {ready,setup} from '../../../db/consult06.mjs'
@@ -22,16 +23,14 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'&&(!b||b.account!==id))return reply(400)
   const latest=installed?await db.prepare('SELECT rev,stamp,body FROM velin_plan06 ORDER BY rev DESC LIMIT 1').first():null
   const rev=latest?.rev||0,plan=latest?.body?JSON.parse(latest.body):null
-  if(!b){
-   const notes=installed?(await sql('SELECT id,rev,stamp,author,topic,body,state,version FROM velin_notes06 WHERE ?=1 OR author=? ORDER BY id DESC',Number(admin),id).all()).results:[]
-   return reply(200,{account:id,rev,stamp:latest?.stamp,plan,notes})
-  }
-  if(!admin&&b.action!=='note')return reply(403)
-  if(admin&&b.action==='note')return reply(403)
+  if(!admin&&b&&!['note','reply','read'].includes(b.action))return reply(403)
+  if(admin&&b?.action==='note')return reply(403)
   const guard=`EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account
    JOIN velin_access06 a ON a.account=u.id WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch()
    AND u.active=1 AND a.year=2027 AND a.role='${admin?'admin':'consultant'}')`
   const current='(SELECT COALESCE(MAX(rev),0) FROM velin_plan06)=?'
+  const discuss=()=>discussion({db,sql,admin,id,hash,guard,rev,plan,b,reply,valid})
+  if(!b)return reply(200,{account:id,rev,stamp:latest?.stamp,plan,...(installed?await discuss():{notes:[],recipients:[]})})
   if(b.action==='preview'||b.action==='publish'){
    if(!Array.isArray(b.local)||b.local.length!==3||!b.local.every(rows))return reply(400)
    const teams=(await db.prepare('SELECT team,label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
@@ -62,20 +61,6 @@ export async function onRequest({request:r,env}){
    const saved=await sql(`INSERT INTO velin_plan06(rev,stamp,author,body) SELECT ?,unixepoch(),?,NULL WHERE ${guard} AND ${current}`,rev+1,id,hash,id,rev).run()
    return reply(saved.meta.changes?200:409)
   }
-  if(b.action==='note'){
-   if(!plan||b.rev!==rev)return reply(409)
-   const {section,index,body,request}=b
-   if(!Number.isInteger(section)||!plan[section]||!Number.isInteger(index)||index< -1||
-    index>=plan[section].length||!valid(body)||body.length>1200||typeof request!=='string'||!/^[a-f0-9-]{36}$/.test(request))return reply(400)
-   const topic=['Harmonogram a návody','Týmy v plánu','Finance','Přihlášené týmy','Společné úkoly'][section]+(index<0?'':' · '+plan[section][index][0])
-   const saved=await sql(`INSERT INTO velin_notes06(rev,stamp,author,topic,body,request)
-    SELECT ?,unixepoch(),?,?,?,? WHERE ${guard} AND ${current} ON CONFLICT(author,request) DO NOTHING`,rev,id,topic,body.trim(),request,hash,id,rev).run()
-   return reply(saved.meta.changes?201:409)
-  }
-  if(b.action==='state'&&[b.id,b.version,b.state].every(Number.isSafeInteger)&&b.state>=0&&b.state<=3){
-   const saved=await sql(`UPDATE velin_notes06 SET state=?,version=version+1 WHERE id=? AND version=? AND ${guard}`,b.state,b.id,b.version,hash,id).run()
-   return reply(saved.meta.changes?200:409)
-  }
-  return reply(400)
+  return await discuss()
  }catch{return reply(503)}
 }
