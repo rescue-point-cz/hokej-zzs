@@ -5,6 +5,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
  const sections=['Harmonogram a návody','Týmy v plánu','Finance','Přihlášené týmy','Společné úkoly']
  const states06=['Nová připomínka','K projednání','Zapracováno','Nevyužito']
  function freeToSwitch(){
+  if(host.querySelector('.bookH form')){error.textContent='Nejdřív ulož nebo zruš rozpracovaný zápis.';return false}
   const field=host.querySelector('textarea')
   if(!field?.value.trim())return true
   error.textContent='Nejdřív ulož nebo zruš rozepsanou připomínku.'
@@ -58,7 +59,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   sessionKey=key;account=user.account
   host.hidden=false;host.open=!admin
   el('syncToggle').hidden=!admin
-  summary=node(host,'summary',admin?'Spolupořadatel · Podklady a připomínky':'Spolupořadatel · ZZS JMK')
+  summary=node(host,'summary',admin?'Spolupořadatel · Podklady, připomínky a kronika':'Spolupořadatel · ZZS JMK')
   const bar=node(host,'div');bar.className='ops'
   refreshButton=button(bar,'Obnovit přehled',refresh)
   error=node(host,'p');error.setAttribute('role','status')
@@ -70,7 +71,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
  let timer,alertBox,filter='all',target=null,query=''
  function badge(data){
   const count=data.notes.filter(n=>n.unread).length
-  summary.textContent=(admin?'Spolupořadatel · Podklady a připomínky':'Spolupořadatel · ZZS JMK')+(count?' · Nepřečtené ('+count+')':'')
+  summary.textContent=(admin?'Spolupořadatel · Podklady, připomínky a kronika':'Spolupořadatel · ZZS JMK')+(count?' · Nepřečtené ('+count+')':'')
  }
  async function poll(){
   if(loading||document.hidden||!current)return
@@ -183,13 +184,16 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     node(row,'small','2027 · Verze '+n.rev+' · '+e.author+' · '+stamp(e.stamp))
     node(row,'h4',n.topic);node(row,'p',e.body)
     node(row,'strong',n.state<2?'Znovu otevřeno':'Vyřešeno')
+    button(row,'Zapsat do kroniky',()=>{
+     if(!loading){area=7;render({thread:n.id,event:e.version,title:n.topic.slice(0,240),tip:e.body})}
+    })
     button(row,'Zobrazit diskusi',()=>{if(!loading){area=5;target=[n.id];render()}})
    }
    if(!box.childElementCount)node(box,'p',entries.length?'Žádná shoda.':'Zatím bez rozhodnutí.')
   }
   input.oninput()
  }
- function render(){
+ function render(decision=null){
   pane.replaceChildren()
   const plan=preview?preview.plan:current?.plan
   if(admin){
@@ -212,11 +216,24 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy i ekonomika vycházejí ze sdílené evidence. Interní poznámky, kontakty a simulace se nesdílejí. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
   const options=plan?[0,1,2,3,4]:[]
-  if(!preview)options.push(5,6)
+  if(!preview){options.push(5,6);if(admin||plan)options.push(7)}
   if(!options.includes(area))area=options[0]
   for(const i of options){
-   const b=button(nav,i===6?'Rozhodnutí':sections[i]||'Připomínky ('+current.notes.length+')',()=>{if(!loading&&freeToSwitch()){target=null;filter='all';area=i;render()}})
+   const b=button(nav,i===7?'Pořadatelská kronika':i===6?'Rozhodnutí':sections[i]||'Připomínky ('+current.notes.length+')',()=>{if(!loading&&freeToSwitch()){target=null;filter='all';area=i;render()}})
    b.setAttribute('aria-pressed',String(i===area))
+  }
+  if(area===7){
+   const rev=current.rev,user=account,key=sessionKey
+   return chronicle06({parent:pane,node,button,admin,stamp,decision,
+    openThread:id=>{if(!loading){target=[id];area=5;render()}},
+    send:async body=>{
+     try{
+      const answer=await call({...body,account:user,rev},endpoint)
+      if(answer.account&&answer.account!==user)throw 403
+      return answer
+     }catch(e){if(key===sessionKey&&[401,403].includes(e))end06();throw e}
+    }
+   })
   }
   if(area===5)return threads()
   if(area===6)return archive()

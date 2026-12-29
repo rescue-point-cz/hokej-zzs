@@ -1,3 +1,4 @@
+import {chronicle} from '../../../db/chronicle06.mjs'
 import {discussion} from '../../../db/discussion06.mjs'
 import {register06,setupTeams06} from '../../../db/teams06.mjs'
 import {host,session,payload,cookieHash} from '../../../db/session.mjs'
@@ -19,16 +20,20 @@ export async function onRequest({request:r,env}){
   const admin=!!await sql("SELECT 1 FROM role_assignments WHERE account=? AND year=2027 AND role='admin'",id).first()
   const installed=await ready(db)
   if(!admin&&(!installed||!await sql('SELECT 1 FROM velin_consult06 WHERE account=? AND year=2027',id).first()))return reply(403)
-  const b=r.method==='POST'?await payload(r,admin?262144:8192):null
+  const b=r.method==='POST'?await payload(r,admin?262144:24576):null
   if(r.method==='POST'&&(!b||b.account!==id))return reply(400)
   const latest=installed?await db.prepare('SELECT rev,stamp,body FROM velin_plan06 ORDER BY rev DESC LIMIT 1').first():null
   const rev=latest?.rev||0,plan=latest?.body?JSON.parse(latest.body):null
-  if(!admin&&b&&!['note','reply','read'].includes(b.action))return reply(403)
+  if(!admin&&b&&!['note','reply','read','book','lesson'].includes(b.action))return reply(403)
   if(admin&&b?.action==='note')return reply(403)
   const guard=`EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account
    JOIN velin_access06 a ON a.account=u.id WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch()
    AND u.active=1 AND a.year=2027 AND a.role='${admin?'admin':'consultant'}')`
   const current='(SELECT COALESCE(MAX(rev),0) FROM velin_plan06)=?'
+  if(['book','lesson','handover','checkDraft','removeDraft'].includes(b?.action)){
+   if(!installed)await setup(db)
+   return await chronicle({db,sql,b,id,hash,admin,guard,plan,rev,valid,reply})
+  }
   const discuss=()=>discussion({db,sql,admin,id,hash,guard,rev,plan,b,reply,valid})
   if(!b)return reply(200,{account:id,rev,stamp:latest?.stamp,plan,...(installed?await discuss():{notes:[],recipients:[]})})
   if(b.action==='preview'||b.action==='publish'){
