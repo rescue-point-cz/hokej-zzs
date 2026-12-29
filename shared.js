@@ -15,18 +15,22 @@ function button(parent,text,fn){
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
 let expiresTimer,issued=null,authBusy=false
-let webEpoch=0
+let webEpoch=0, readOrganizerDraft=null, returningAccounts=null
 function resetWebContact(){
  webEpoch++
+ readOrganizerDraft=null;returningAccounts=null
  el('webContact05')?.remove()
 }
-async function loadWebContact(rows){
+async function loadWebContact(rows,restore=null){
  resetWebContact()
+ returningAccounts=restore
  const epoch=webEpoch,year=2027,path='/api/velin/organizer'
  let info
  try{info=await call({action:'list',year},path)}
- catch(e){if(epoch===webEpoch&&e!==403)message('Veřejný kontakt teď nelze načíst. Zkus obnovit účty.',true);return}
- if(epoch!==webEpoch||manage.hidden||!data?.roles.includes('admin')||info.year!==year)return
+ catch(e){if(epoch===webEpoch)returningAccounts=null;if(epoch===webEpoch&&e!==403)message('Veřejný kontakt teď nelze načíst. Zkus obnovit účty.',true);return}
+ if(epoch!==webEpoch)return
+ returningAccounts=null
+ if(document.hidden||manage.hidden||!data?.roles.includes('admin')||info.year!==year||data.expires*1000<=Date.now())return
  const box=document.createElement('section')
  box.id='webContact05'
  el('accountList').before(box)
@@ -49,17 +53,29 @@ async function loadWebContact(rows){
  const save=node(form,'button','Zkontrolovat a zveřejnit')
  save.type='submit'
  let selected
+ const prior=restore?.draft
+ const revision=current?.revision||0
+ readOrganizerDraft=()=>form.hidden||save.disabled||selected===undefined?null:{
+  leader:selected,revision,name:name.value,phone:phone.value,email:email.value
+ }
  function choice(id,label,person){
   const line=node(choices,'label'),radio=node(line,'input')
   radio.type='radio';radio.name='web05leader'
   radio.checked=!!current&&current.leader===id
   node(line,'span',label)
-  radio.onclick=()=>{
+  const select=()=>{
+   if(selected===id&&!form.hidden)return
    selected=id
    const old=id===null?(current?.leader===null?current:null):info.contacts.find(x=>x.leader===id)
    name.value=person||old?.name||''
    phone.value=old?.phone||'';email.value=old?.email||''
    form.hidden=false;heading.textContent=label;status.textContent=''
+  }
+  radio.onclick=select
+  if(prior&&prior.revision===revision&&prior.leader===id){
+   radio.checked=true;select()
+   name.value=prior.name;phone.value=prior.phone;email.value=prior.email
+   status.textContent='Rozepsaný kontakt byl obnoven. Změny nejsou zveřejněné.'
   }
  }
  const seen=new Set()
@@ -70,6 +86,8 @@ async function loadWebContact(rows){
   choice(a.account,(a.name||a.account)+' · '+(club?.label||a.team),a.name)
  }
  choice(null,'Jiný pořadatel mimo vedoucí týmů','')
+ if(prior&&form.hidden)node(box,'p','Kontakt nebo výběr vedoucích se změnil. Zkontroluj aktuální stav.')
+ if(restore&&typeof window!=='undefined')window.scrollTo({top:restore.y,behavior:'instant'})
  button(form,'Zrušit',()=>{form.hidden=true;selected=undefined;loadWebContact(rows)})
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -201,7 +219,7 @@ function drawAccounts(){
 }
 el('findAccount').oninput=el('stateFilter').onchange=drawAccounts
 el('refreshAccounts').onclick=async()=>{await sync();if(data)await auth('accounts')}
-function showAccounts(rows){
+function showAccounts(rows,restore=null){
  rowsCache=rows
  manage.hidden=false
  team.replaceChildren()
@@ -209,7 +227,7 @@ function showAccounts(rows){
  for(const t of data.teams.filter(t=>t.status==='confirmed'))team.add(new Option(t.label,t.team))
  role.onchange()
  drawAccounts()
- loadWebContact(rows)
+ return loadWebContact(rows,restore)
 }
 function setupLogin(){
  login.hidden=false
@@ -358,6 +376,30 @@ function sameAccess(a,b){
  return a.account===b.account&&a.expires===b.expires&&a.manager===b.manager&&
   a.year===b.tournament.year&&a.roles===JSON.stringify([...b.roles].sort())
 }
+// Pouze v paměti záložky. Po návratu čteme účty i oprávnění znovu.
+function rememberAccounts(){
+ if(returningAccounts)return returningAccounts
+ if(manage.hidden||!data?.roles.includes('admin'))return null
+ return {query:el('findAccount').value,filter:el('stateFilter').value,draft:readOrganizerDraft?.()||null}
+}
+async function restoreAccounts(v){
+ const saved=v.accountsView
+ if(!saved||!data?.roles.includes('admin'))return
+ const epoch=webEpoch
+ returningAccounts=saved
+ saved.y??=v.y
+ try{
+  const result=await call({action:'accounts'},'/api/velin/auth')
+  if(epoch!==webEpoch||document.hidden||!data||!sameAccess(v,data)||data.expires*1000<=Date.now()||authBusy)return
+  el('findAccount').value=saved.query
+  el('stateFilter').value=saved.filter
+  await showAccounts(result.accounts,{...saved,y:saved.y??v.y})
+ }catch{
+  if(epoch===webEpoch)message('Správu účtů nelze obnovit. Otevři ji znovu.',true)
+ }finally{
+  if(returningAccounts===saved)returningAccounts=null
+ }
+}
 function pauseView(){
  const form=editing?list.querySelector('form'):null
  const id=form?.closest('article')?.dataset.id
@@ -366,7 +408,7 @@ function pauseView(){
   account:data.account,expires:data.expires,manager:data.manager,year:data.tournament.year,
   roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
   openDuty,drafts,detailHeight:thread?.container.offsetHeight,
-  signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
+  accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
   search:search.value,scope:scope.value,order:el('taskOrder').value,
   group:el('groupFilter').value,person:selectedPerson,
   bulk:bulk.hidden?null:{who:bulkWho.value,group:bulkGroup.value,items:[...chosen],warning:el('bulkWarning').textContent},
@@ -421,6 +463,7 @@ function resumeView(){
   }else notice='Úkol nebo oprávnění se změnily. Zkontroluj aktuální stav.'
  }
  if(typeof window!=='undefined')window.scrollTo({top:v.y,behavior:'instant'})
+ if(v.accountsView)void restoreAccounts(v)
 }
 function clear(){
  forgetThreads()
