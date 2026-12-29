@@ -642,6 +642,7 @@ function resumeView(){
 function clear(keep=false){
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
+ dashboard.reset()
  economics.reset()
  registry.reset()
  consult06.reset()
@@ -730,6 +731,25 @@ const ownerKey=d=>{
 }
 const isMine=d=>ownerKey(d)===myKey()
 const canUseMine=()=>data.manager||data.roles.some(r=>['crew','sport','finance'].includes(r))
+const dashboard=dashboard07({el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+ if(!data||panel.hidden)return false
+ if(editing||!bulk.hidden){
+  const form=list.querySelector('form')||bulk
+  form.scrollIntoView({block:'center'})
+  message('Nejdřív dokonči rozpracovanou úpravu úkolů.',true)
+  return false
+ }
+ if(id!==undefined){
+  selectedPerson='';search.value=scope.value=el('groupFilter').value=''
+  openDuty=id
+ }
+ timeline06d=time
+ render()
+ const item=id===undefined?null:[...list.querySelectorAll('.syncItem')].find(row=>row.dataset.id===String(id))
+ const link=item?.querySelector('.dutyDetail summary')||el(time?'time06d':'list06d')
+ link.scrollIntoView({block:'center'});link.focus({preventScroll:true})
+ return true
+}})
 function selectOwner(key){
  if(!data||editing)return
  selectedPerson=selectedPerson===key?'':key
@@ -1112,12 +1132,13 @@ function render(){
  economics.show(data)
  registry.show(data)
  consult06.show(data)
- if(data.roles.includes('consultant')){panel.hidden=true;renderedDay=pragueDay();return}
+ if(data.roles.includes('consultant')){dashboard.reset();panel.hidden=true;renderedDay=pragueDay();return}
  const {items,manager,tournament:t,teams}=data
  const writable=['open','draft'].includes(t.phase)
  panel.hidden=false;init.hidden=!manager||!writable
  el('syncEvent').textContent=[t.year,t.arena,t.city,manager?teams.filter(x=>x.status==='confirmed').length+' potvrzených přihlášek':'',writable?'':'Pouze pro čtení'].filter(Boolean).join(' · ')
  renderedDay=pragueDay()
+ dashboard.show(data,renderedDay)
  const selected=groupMenu()
  const q=fold(search.value)
  peopleOverview()

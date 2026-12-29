@@ -1,0 +1,113 @@
+@media screen{
+body.work07{background:#061221;padding-left:230px}
+.work07>header,.work07 .demo07{display:none}
+.work07 #shared{padding-top:10px}
+.work07 #shared>.heading{margin:0}
+.work07 #shared>.heading h2{font-size:0}
+.work07 #shared>.heading h2:before{content:'VELÍN 07 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:after{display:none}
+.work07 #syncNote{margin:0;font-size:13px}
+.work07 #signed:not([open]){background:none;margin:0;padding:0}
+.work07 #signed:not([open]) summary{font:14px Arial}
+#dash07{font:15px/1.45 Arial;color:#f5f9ff;--edge:#23394f;--mut:#acc2d8;overflow-wrap:anywhere}
+#dash07 button{background:none;border:0;text-align:left;color:inherit;padding:0;font:600 14px Arial;display:flex;align-items:center;gap:10px;border-radius:8px}
+#dash07 button:hover{background:#1b3651;color:white}
+#dash07 svg{flex:none;width:21px;height:21px}
+#dash07 small{font:13px/1.4 Arial;color:var(--mut);margin:4px 0 0}
+#dash07 .side07{position:fixed;inset:0 auto 0 0;width:230px;background:#081729;border-right:1px solid var(--edge);padding:24px 16px;display:flex;flex-direction:column;overflow:auto;z-index:23}
+#dash07 .side07 img{width:100%;margin-bottom:20px}
+#dash07 .caption07{font:bold 11px Arial;letter-spacing:1.55px;color:#8ba3bc;text-transform:uppercase;margin:20px 14px 10px}
+#dash07 .side07 button{width:100%;padding:0 12px;color:#c2d3e2;margin:2px 0;flex:none}
+#dash07 .side07 button[aria-current=true]{background:#d81240;color:white}
+#dash07 .side07 .profile07{margin-top:auto;padding-block:12px;border-top:1px solid var(--edge)}
+#dash07 .badge07{border-radius:50%;background:#213a54;padding:10px;font-size:12px}
+#dash07 .grow07{flex:1;min-width:0}
+#dash07 .bottom07,#dash07 .shade07,#dash07 .bar07 [aria-controls]{display:none}
+#dash07 .bar07,#dash07 .top07,#dash07 .sub07,#dash07 .sub07>div,#dash07 .tabs07{display:flex;align-items:center;gap:10px}
+#dash07 .bar07{font-size:14px;color:var(--mut);margin-bottom:8px}
+#dash07 .bar07 button{padding:0 9px;color:#a8ddff}
+#dash07 .banner07{background:linear-gradient(90deg,#0c233c 0%,#0a1f37f5 24%,#07192d22 71%,#07192d66),url(https://hokej-test.habza.cz/assets/arena-live.webp) right 14%/76% auto no-repeat,#0c233c;padding:30px 32px;border:1px solid #304762;border-radius:16px;position:relative}
+#dash07 .edition07{display:flex;align-items:center;gap:10px;color:#ace0ff;font:700 15px var(--sport);letter-spacing:1.5px;text-transform:uppercase}
+#dash07 .edition07:before{content:'';background:#f32950;width:29px;height:4px}
+#dash07 .title07{font:italic 700 clamp(38px,4.2vw,70px)/1 var(--sport);text-transform:uppercase;margin:13px 0 17px}
+#dash07 .title07 span{color:#ff3056}
+#dash07 .sub07{flex-wrap:wrap;font-size:14px;font-weight:600;gap:18px;text-shadow:0 1px 5px #000;max-width:80%}
+#dash07 .sub07 svg{color:#a7dafa}
+#dash07 .count07{position:absolute;right:20px;bottom:20px;background:#041325df;border:1px solid #769aba88;padding:9px 16px;border-radius:10px;text-align:center;font:700 17px var(--sport);text-transform:uppercase}
+#dash07 .count07 b{font:700 30px var(--sport);display:block}
+#dash07 .cards07{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:18px 0}
+#dash07 .cards07 button,#dash07 .panel07{background:#0d2035;border:1px solid var(--edge);border-radius:13px;padding:17px 19px;min-width:0;display:block}
+#dash07 .cards07 button:only-child{grid-column:1/-1}
+#dash07 .cards07 button:hover{border-color:#77cbff}
+#dash07 .top07 svg:first-child{color:var(--tone)}
+#dash07 .top07 svg:last-child,#dash07 .line07 svg:last-child{width:16px;color:#9eb6ce}
+#dash07 .num07{font:700 34px var(--sport);margin:6px 0 2px}
+#dash07 .num07 span{font-size:21px;color:var(--mut)}
+#dash07 progress{width:100%;height:5px;display:block;margin-top:12px;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#233e56}
+#dash07 progress::-webkit-progress-bar{background:#233e56}
+#dash07 progress::-webkit-progress-value{background:var(--tone)}
+#dash07 progress::-moz-progress-bar{background:var(--tone)}
+#dash07 .cols07{display:grid;grid-template-columns:1.65fr 1fr;gap:18px;align-items:start}
+#dash07 .label07{font:italic 700 24px/1.1 var(--sport);border-left:4px solid #f32950;padding-left:10px;text-transform:uppercase}
+#dash07 .top07 button,#dash07 .more07{color:#77cbff;font-size:13px}
+#dash07 .tabs07{flex-wrap:wrap;margin:10px 0 14px;gap:5px}
+#dash07 .tabs07 button{font-size:13px;min-height:36px;padding:6px 11px;border:1px solid #2e465d;color:#b9cddd}
+#dash07 .tabs07 [aria-pressed=true]{background:#244865;color:#fff;border-color:#6292b1}
+#dash07 .line07{width:100%;border-radius:0;border-top:1px solid var(--edge);padding:14px 0;line-height:1.4}
+#dash07 .line07 svg{color:#82a0b9}
+#dash07 .flag07{padding:5px 8px;background:#17334e;border-radius:6px;color:#a4dffc;font-size:12px;max-width:32%}
+#dash07 .late07{background:#3c2338;color:#ff93a1}
+#dash07 .soon07,#dash07 .today07{color:#ffcc71;background:#322e2b}
+#dash07 .date07{background:#17334e;border-radius:8px;text-align:center;width:49px;padding:5px;color:#77cbff;font:700 14px var(--sport);flex:none;text-transform:uppercase}
+#dash07 .date07 b{font:700 23px/1 var(--sport);color:white;display:block}
+#dash07 .panel07 p{color:var(--mut)}
+}
+@media screen and (max-width:1190px){
+#dash07 .cards07 button,#dash07 .panel07{padding:12px}
+#dash07 .cards07,#dash07 .cols07{gap:10px}
+#dash07 .top07{gap:6px}
+#dash07 .num07{font-size:30px}
+#dash07 .cols07{grid-template-columns:1.4fr 1fr}
+}
+@media screen and (max-width:1040px){
+body.work07{padding-left:0}
+#dash07 .side07{display:none}
+#dash07.open07 .side07,#dash07 .bar07 [aria-controls]{display:flex}
+#dash07.open07 .shade07{display:block;position:fixed;inset:0;background:#000a;width:100%;height:100%;z-index:22}
+#dash07 .banner07{padding:22px}
+}
+@media screen and (max-width:760px){
+#dash07 .cols07{grid-template-columns:100%}
+#dash07 .cards07{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+#dash07 .banner07{padding:18px 12px;background-size:100% 100%,auto 100%;background-position:center,60% center}
+#dash07 .edition07{font-size:12px;letter-spacing:1px}
+#dash07 .title07{font-size:36px;max-width:62%}
+#dash07 .sub07{display:grid;max-width:72%;font-size:12px;gap:6px}
+#dash07 .sub07 svg{width:15px}
+#dash07 .count07{padding:5px 7px;font-size:12px;right:7px;bottom:8px}
+#dash07 .count07 b{font-size:20px}
+#dash07 .cards07 button{font-size:13px;padding:10px}
+#dash07 .cards07 svg:last-child,#dash07 .line07 svg:last-child,#dash07 .bar07>.grow07{display:none}
+#dash07 .bar07{justify-content:space-between}
+#dash07 .num07{font-size:26px}
+#dash07 .num07 span{font-size:17px}
+#dash07 small{font-size:12px}
+#dash07 .label07{font-size:21px}
+#dash07 .line07{gap:6px}
+#dash07 .flag07{font-size:11px;padding:5px}
+#dash07 .tabs07 button{padding:6px 8px}
+}
+@media screen{
+.work07 #shared #signed:not([open]){margin:0;padding:0;background:transparent}
+#dash07 .cards07 button{display:flex;flex-direction:column;align-items:stretch;gap:0;justify-content:flex-start}
+#dash07 .cards07 small{margin-bottom:auto}
+#dash07 .cards07 .top07{min-height:32px}
+#dash07 .side07 img{height:auto}
+}
+@media screen and (max-width:1040px){
+.work07 #shared{padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+#dash07 .bottom07{display:flex;position:fixed;inset:auto 0 0;background:#091b2ffd;border-top:1px solid #39536c;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+#dash07 .bottom07 button{flex:1;display:grid;justify-items:center;gap:4px;padding:10px 0;color:#a6bdd0;font-size:12px}
+#dash07 .bottom07 [aria-current=true]{color:#ff6682}
+.work07 #shared :is(input,textarea,select,button,summary){scroll-margin-bottom:90px}
+}

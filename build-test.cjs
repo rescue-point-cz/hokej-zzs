@@ -39,10 +39,10 @@ write('velin-2027.html',velin
  .replace('<main id="prehled">','<div class="wrap" style="padding-block:12px"><button id="syncToggle" class="red">Společné úkoly</button></div><main id="prehled">')
  .replace('</body>',read('shared.html').replace('<section ','<section hidden ')+'<script src="/shared.js"></script></body>')
  .replace('</head>','<link rel="stylesheet" href="/shared.css"></head>'))
-write('shared.css',read('shared.css'))
+write('shared.css',read('shared.css')+'\n'+read('dashboard07.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* VELÍN 06h TEST | organizer: '+contactSetup+' */\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('shared.js'))
+write('shared.js','/* VELÍN 07a TEST | organizer: '+contactSetup+' */\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('dashboard07.js')+'\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;

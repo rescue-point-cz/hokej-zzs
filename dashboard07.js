@@ -1,0 +1,150 @@
+// Read-only overview. Navigation uses the existing controls and permission-scoped data.
+function dashboard07({el,node,button,isMine,deadline,days,labels,openTasks,roles}){
+ const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18H5z M8 8l2 2 5-5 M9 15h6','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 14h1 M14 14h1 M8 17h1','M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7','M2 5v15 M2 16h20v4 M2 13h20v3 M12 13V8h7q3 0 3 5 M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 5h17v15H3z M3 5l14-3v3 M15 10h7v5h-7z','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M3 6h18 M3 12h18 M3 18h18','M5 12h14 M14 6l6 6-6 6','M9 5l7 7-7 7','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0','M5 5l14 14M5 19L19 5','M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M4 12l5 5L20 5']
+const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
+
+ const root=el('shared'),box=document.createElement('div')
+ box.id='dash07';box.hidden=true;el('signed').after(box)
+ const toggleWrap=el('syncToggle').parentElement
+ let filter='all',section=0,previous='',menuOpen=false
+ function reset(){
+  document.body.classList.remove('work07')
+  toggleWrap.classList.remove('demo07')
+  box.hidden=true;box.replaceChildren();previous='';filter='all';section=0;menuOpen=false
+ }
+ const div=(p,c,t)=>{const a=node(p,'div',t);a.className=c;return a}
+ const icon=(p,i)=>p.insertAdjacentHTML('beforeend',ic(i))
+ const jump=p=>{if(p){p.scrollIntoView({block:'start'});if(p.matches('summary,button'))p.focus({preventScroll:true})}}
+ const setMenu=open=>{menuOpen=open;box.classList.toggle('open07',open);box.querySelectorAll('[aria-controls=side07]').forEach(b=>b.setAttribute('aria-expanded',String(open)))}
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen)setMenu(false)})
+ function show(data,day){
+  if(data.roles.includes('consultant')){reset();return}
+  const signature=JSON.stringify([day,data])
+  if(previous===signature)return
+  previous=signature
+  document.body.classList.add('work07');toggleWrap.classList.add('demo07')
+  box.hidden=false;box.replaceChildren()
+  const t=data.tournament,p=data.manager?data.teamPlan:null,m=p?.economy
+  const writable=['open','draft'].includes(t.phase)
+  const names=['Přehled','Úkoly','Harmonogram','Týmy','Ubytování','Ekonomika','Spolupráce','Kronika']
+  const links=[0,1,2,...(p?[3]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.roles.includes('admin')?[6,7]:[])]
+  const all=data.items,active=all.filter(d=>d.state!=='skipped'),done=active.filter(d=>d.state==='verified')
+  const late=all.filter(d=>deadline(d)==='late')
+  const cash=n=>(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
+  const dt=(s,opts={day:'numeric',month:'numeric'})=>new Date(s+'T12:00:00Z').toLocaleDateString('cs-CZ',{...opts,timeZone:'UTC'})
+  function go(i,id){
+   setMenu(false)
+   if(i===0){window.scrollTo(0,0)}
+   else if(i===1||i===2){if(!openTasks(i===2,id))return}
+   else{
+    const host=el(i===5?'economy06':i>=6?'consult06':'teams06')
+    if(!host||host.hidden)return
+    host.open=true
+    if(i===4&&!el('lodging06'))[...host.querySelectorAll('button')].find(b=>b.textContent==='Ubytování a kapacity')?.click()
+    if(i===7){
+     const tab=[...host.querySelectorAll('.nav06 button')].find(b=>b.textContent==='Pořadatelská kronika')
+     if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click()
+     else if(tab){jump(host.querySelector('.bookH')||host);return}
+     else {jump(host);return}
+    }
+    jump(i===7&&host.querySelector('.bookH')||host)
+   }
+   section=i;highlight()
+  }
+  function highlight(){box.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',String(+b.dataset.nav===section)))}
+  const side=div(box,'side07');side.id='side07'
+  const brand=node(side,'a');brand.href='/';brand.title='Zpět do aplikace TEST'
+  const logo=node(brand,'img');logo.width=198;logo.height=45;logo.src='https://hokej-test.habza.cz/assets/logo-hokej-zzs.svg';logo.alt='Hokej ZZS'
+  const shade=button(box,'',()=>setMenu(false));shade.className='shade07';shade.setAttribute('aria-label','Zavřít navigaci')
+  const bottom=div(box,'bottom07')
+  function nav(parent,i,label){
+   const b=button(parent,'',()=>i===8?setMenu(!menuOpen):go(i))
+   icon(b,i);node(b,'span',label||names[i])
+   if(i===8)b.setAttribute('aria-controls','side07')
+   else b.dataset.nav=i
+  }
+  for(const i of links){
+   if([0,3,6].includes(i))div(side,'caption07',i===0?'Velín '+t.year:i===3?'Organizace':'Pořadatelé')
+   nav(side,i)
+   if(i<4)nav(bottom,i,i===2?'Plán':'')
+  }
+  nav(bottom,8,'Více');highlight()
+  const profile=button(side,'',()=>{setMenu(false);el('signed').open=true;jump(el('identity'))})
+  profile.className='profile07';div(profile,'badge07',(data.name||data.account).slice(0,2).toUpperCase())
+  const who=div(profile,'grow07',data.name||data.account)
+  node(who,'small',data.roles.map(r=>roles[r]).join(', '))
+  button(side,'← Místní ukázka',()=>{setMenu(false);el('syncToggle').click()})
+  const bar=div(box,'bar07')
+  nav(bar,8,'Menu');div(bar,'grow07',dt(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))
+  const bell=button(bar,'',()=>{filter='late';refreshRows();jump(tasks)})
+  icon(bell,11);node(bell,'span','Po termínu · '+late.length)
+  setMenu(menuOpen)
+  const hero=div(box,'banner07')
+  div(hero,'edition07',t.edition+'. ročník · Hokej ZZS')
+  const heading=div(hero,'title07','Velín ');node(heading,'span','pořadatele')
+  const sub=div(hero,'sub07')
+  const period=div(sub,'');icon(period,2)
+  node(period,'span',(t.starts.slice(0,7)===t.ends.slice(0,7)?Number(t.starts.slice(-2))+'.–':dt(t.starts)+' – ')+dt(t.ends,{day:'numeric',month:'long',year:'numeric'}))
+  const place=div(sub,'');icon(place,13);node(place,'span',[t.arena,t.city].filter(Boolean).join(' · '))
+  const left=(Date.parse(t.starts)-Date.parse(day))/86400000
+  const count=div(hero,'count07')
+  node(count,'b',left>0?String(left):day>t.ends?'Ukončeno':'Probíhá')
+  if(left>0)node(count,'span',left===1?'den do startu':left<5?'dny do startu':'dní do startu')
+  const grid=div(box,'cards07')
+  function card(i,title,value,total,desc,n,max,color){
+   const b=button(grid,'',()=>go(i));b.style.setProperty('--tone',color)
+   const top=div(b,'top07');icon(top,i);div(top,'grow07',title);icon(top,10)
+   const number=div(b,'num07',String(value));if(total!=null)node(number,'span',' / '+total)
+   node(b,'small',desc)
+   const meter=node(b,'progress');meter.max=Math.max(1,max);meter.value=Math.max(0,Math.min(n,max));meter.setAttribute('aria-label',title)
+  }
+  card(1,'Ověřené úkoly',done.length,active.length,'Po termínu · '+late.length,done.length,active.length,'#67e2bc')
+  if(p){
+   const confirmed=p.rows.filter(r=>r.status==='confirmed')
+   card(3,'Potvrzené týmy',confirmed.length,p.rows.length,'Čeká na soupisku · '+confirmed.filter(r=>r.roster==='waiting').length,confirmed.length,p.rows.length,'#76cbff')
+   const beds=confirmed.filter(r=>['assigned','resort'].includes(r.lodging)&&r.beds!==0)
+   const capacity=p.providers.reduce((s,h)=>s+h[1],0)
+   const used=beds.reduce((s,r)=>s+(r.hotel?r.beds||0:0),0)
+   const demand=beds.reduce((s,r)=>s+(r.beds||0),0)
+   card(writable?4:3,'Obsazená lůžka',used,capacity,'Požadováno · '+demand+(beds.some(r=>r.beds==null)?' + ?':''),used,capacity,'#ffca73')
+   if(m)card(5,'Startovné',cash(m.received),null,'Plán · '+cash(m.expected)+(m.unknown?' + ?':''),m.received,m.expected,'#b898ff')
+  }
+  const cols=div(box,'cols07'),tasks=div(cols,'panel07'),calendar=div(cols,'panel07')
+  function title(parent,name,link,i){
+   const top=div(parent,'top07');div(top,'label07 grow07',name)
+   const btn=button(top,link,()=>go(i));icon(btn,9)
+  }
+  title(tasks,'Úkoly','Celý seznam',1);title(calendar,'Nejbližší termíny','Plán',2)
+  const tabs=div(tasks,'tabs07'),rows=div(tasks,'')
+  const filters={all:['Aktivní',d=>!['verified','skipped'].includes(d.state)],mine:['Moje',isMine],late:['Po termínu',d=>deadline(d)==='late'],soon:['Do 7 dnů',d=>['today','soon'].includes(deadline(d))]}
+  const sorted=[...all].sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.label.localeCompare(b.label,'cs'))
+  function row(parent,d,date){
+   const b=button(parent,'',()=>go(date?2:1,d.id));b.className='line07'
+   if(date){
+    const tag=div(b,'date07');node(tag,'b',d.due.slice(-2));node(tag,'span',dt(d.due,{month:'short'}))
+   }else icon(b,d.state==='verified'?14:1)
+   const info=div(b,'grow07',d.label)
+   node(info,'small',[d.teamLabel||d.area,d.due?dt(d.due,{year:'numeric',month:'numeric',day:'numeric'}):'Bez termínu'].filter(Boolean).join(' · '))
+   const flag=deadline(d)
+   if(!date)div(b,'flag07 '+flag+'07',({late:'Po termínu',today:'Dnes',soon:'Do 7 dnů'})[flag]||labels[d.state]||d.state)
+   icon(b,10)
+  }
+  function refreshRows(expanded=false){
+   rows.replaceChildren()
+   const chosen=sorted.filter(filters[filter][1])
+   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.filter===filter))
+   for(const d of chosen.slice(0,expanded?chosen.length:5))row(rows,d,false)
+   if(!chosen.length)node(rows,'p','Žádné úkoly v tomto výběru.')
+   else if(chosen.length>5)button(rows,expanded?'Sbalit výběr':'Zobrazit všech '+chosen.length,()=>refreshRows(!expanded)).className='more07'
+  }
+  for(const [k,[name]] of Object.entries(filters)){
+   if(k==='mine'&&!data.manager&&!data.roles.some(r=>['crew','sport','finance'].includes(r)))continue
+   const b=button(tabs,name,()=>{filter=k;refreshRows()});b.dataset.filter=k
+  }
+  refreshRows()
+  const next=sorted.filter(d=>days(d)!==null&&days(d)>=0).slice(0,4)
+  for(const d of next)row(calendar,d,true)
+  if(!next.length)node(calendar,'p','Žádné nadcházející termíny úkolů.')
+ }
+ return {show,reset}
+}
