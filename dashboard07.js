@@ -8,7 +8,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
  const toggleWrap=el('syncToggle').parentElement
  const signed=el('signed'),actions=signed.querySelector('.syncBar')
  function privacy(){
-  HokejDialog.ask({scope:'Velín · TEST · pracovní návrh',title:'Ochrana osobních údajů (GDPR)',
+  HokejDialog.ask({article:true,shield:true,scope:'Velín · TEST · pracovní návrh',title:'Ochrana osobních údajů (GDPR)',
    text:'Pro zkoušení používej smyšlené údaje. Do poznámek nevkládej zdravotní údaje, hesla ani osobní odkazy.',
    rows:[
     ['Účel','Příprava turnaje, rozdělení úkolů, evidence týmů, plateb a předání zkušeností.'],
