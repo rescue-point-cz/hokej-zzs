@@ -21,6 +21,12 @@ function resetWebContact(){
  readOrganizerDraft=null;returningAccounts=null
  el('webContact05')?.remove()
 }
+function displayOrganizerPhone(value){
+ const compact=String(value??'').replace(/\s/g,'')
+ return /^\+42[01]\d{9}$/.test(compact)
+  ? compact.replace(/^(\+42[01])(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3 $4')
+  : value
+}
 async function loadWebContact(rows,restore=null){
  resetWebContact()
  returningAccounts=restore
@@ -36,7 +42,7 @@ async function loadWebContact(rows,restore=null){
  el('accountList').before(box)
  const current=info.current
  node(box,'h3','Pořadatel turnaje · '+year)
- node(box,'p',current?'Na webu je '+current.name+' · '+current.phone+' · '+current.email:'Na webu je výchozí kontakt pro rok 2027.')
+ node(box,'p',current?'Na webu je '+current.name+' · '+displayOrganizerPhone(current.phone)+' · '+current.email:'Na webu je výchozí kontakt pro rok 2027.')
  node(box,'small','Vyber jednoho vedoucího. Změní se pouze kontakt v Organizaci turnaje a v pokynech pro týmy.')
  const choices=node(box,'div'),form=node(box,'form')
  form.hidden=true
@@ -99,7 +105,7 @@ async function loadWebContact(rows,restore=null){
   const approved=await HokejDialog.ask({
    scope:'Velín · '+year+' · TEST',title:'Zveřejnit kontakt pořadatele?',
    text:'Kontakt se zobrazí na testovacím webu v sekci Organizace turnaje a v pokynech pro týmy.',
-   rows:[['Jméno',draft.name],['Telefon',draft.phone],['E-mail',draft.email]],
+   rows:[['Jméno',draft.name],['Telefon',displayOrganizerPhone(draft.phone)],['E-mail',draft.email]],
    consent:'Potvrzuji, že údaje lze zveřejnit.',ok:'Zveřejnit kontakt'
   })
   if(!approved||epoch!==webEpoch||save.disabled||!data||document.hidden||data.expires*1000<=Date.now())return
