@@ -41,7 +41,7 @@ function teams06({el,call,node,button,end06,sync}){
     const token=epoch
     lodging06({host,p,account:current.account,node,button,call,sync,end06,active:()=>epoch===token,
      done:msg=>{draw(msg);host.scrollIntoView({block:'start'})}})
-   })
+   }).dataset.beds=''
    button(bar,'+ Přidat tým',()=>edit({...p.blank,id:'',label:''})).className='red'
    button(bar,'Sazba za tým · '+money(p.rate),()=>edit(null))
   }else node(bar,'strong','Pouze ke čtení')

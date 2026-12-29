@@ -155,7 +155,7 @@ function lodging06({host,p,account,node,button,call,sync,end06,active,done}){
   button(actions,'Zpět do evidence',async()=>{
    if(dirty&&!await HokejDialog.ask({scope:'Velín · TEST',title:'Zahodit návrh?',text:'Neuložené změny se ztratí.',ok:'Zahodit'}))return
    if(active())done('')
-  })
+  }).dataset.backTeams=''
   const print=ops(fields),pick=node(print,'select');pick.setAttribute('aria-label','Rozsah tisku')
   pick.add(new Option('Přehled pořadatele',-1))
   hotels.forEach((h,j)=>pick.add(new Option(h.name,j)))

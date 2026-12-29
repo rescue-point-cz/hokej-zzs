@@ -220,7 +220,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   if(!options.includes(area))area=options[0]
   for(const i of options){
    const b=button(nav,i===7?'Pořadatelská kronika':i===6?'Rozhodnutí':sections[i]||'Připomínky ('+current.notes.length+')',()=>{if(!loading&&freeToSwitch()){target=null;filter='all';area=i;render()}})
-   b.setAttribute('aria-pressed',String(i===area))
+   b.dataset.book=String(i===7);b.setAttribute('aria-pressed',String(i===area))
   }
   if(area===7){
    const rev=current.rev,user=account,key=sessionKey

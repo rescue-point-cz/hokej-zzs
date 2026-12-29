@@ -578,7 +578,7 @@ function captureView(){
   account:data.account,expires:data.expires,manager:data.manager,year:data.tournament.year,
   roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
   openDuty,drafts,detailHeight:thread?.container.offsetHeight,
-  accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
+  page07:dashboard.current(),accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
   search:search.value,scope:scope.value,order:el('taskOrder').value,timeline06d,
   group:el('groupFilter').value,person:selectedPerson,
   bulk:bulk.hidden?null:{who:bulkWho.value,group:bulkGroup.value,items:[...chosen],warning:el('bulkWarning').textContent},
@@ -601,6 +601,7 @@ function resumeView(){
  forgetView()
  if(!v||!sameAccess(v,data)||v.expires*1000<=Date.now()){render();return}
  openDuty=v.openDuty;drafts=v.drafts
+ dashboard.select(v.page07??0)
  signed.open=v.signed
  el('groupOverview').open=v.groups
  el('peopleOverview').open=v.people
@@ -734,6 +735,7 @@ const canUseMine=()=>data.manager||data.roles.some(r=>['crew','sport','finance']
 const dashboard=dashboard07({el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
+  dashboard.select(timeline06d?2:1)
   const form=list.querySelector('form')||bulk
   form.scrollIntoView({block:'center'})
   message('Nejdřív dokonči rozpracovanou úpravu úkolů.',true)
@@ -743,6 +745,7 @@ const dashboard=dashboard07({el,node,button,isMine,deadline,days,labels,roles,op
   selectedPerson='';search.value=scope.value=el('groupFilter').value=''
   openDuty=id
  }
+ dashboard.select(time?2:1)
  timeline06d=time
  render()
  const item=id===undefined?null:[...list.querySelectorAll('.syncItem')].find(row=>row.dataset.id===String(id))
@@ -1311,6 +1314,7 @@ init.onclick=()=>sync({action:'initialize'})
 for(const [id,time] of [['time06d',true],['list06d',false]])el(id).onclick=()=>{
  if(!data||timeline06d===time)return
  if(editing||busy||authBusy){message(editing?'Nejdřív dokonči úpravu úkolu.':'Probíhá aktualizace. Zkus to za chvíli.',true);return}
+ dashboard.select(time?2:1)
  timeline06d=time;render()
 }
 search.oninput=el('taskOrder').onchange=scope.onchange=el('groupFilter').onchange=render

@@ -6,8 +6,48 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
  const root=el('shared'),box=document.createElement('div')
  box.id='dash07';box.hidden=true;el('signed').after(box)
  const toggleWrap=el('syncToggle').parentElement
+ const signed=el('signed'),actions=signed.querySelector('.syncBar')
+ function privacy(){
+  HokejDialog.ask({scope:'Velín · TEST · pracovní návrh',title:'Ochrana osobních údajů (GDPR)',
+   text:'Pro zkoušení používej smyšlené údaje. Do poznámek nevkládej zdravotní údaje, hesla ani osobní odkazy.',
+   rows:[
+    ['Účel','Příprava turnaje, rozdělení úkolů, evidence týmů, plateb a předání zkušeností.'],
+    ['Údaje','Jméno účtu, role, kontakty vedoucích, přiřazení úkolů, historie změn, připomínky a údaje zadané do poznámek.'],
+    ['Kdo má přístup','Záleží na roli. Spolupořadatel může číst schválené podklady včetně financí. Před sdílením zkontroluj i volný text.'],
+    ['Toto zařízení','Pro návrat k práci se v prohlížeči mohou dočasně uchovat rozpracované údaje. Na sdíleném zařízení se odhlas.'],
+    ['Dotazy a žádosti','S žádostí o přístup, opravu nebo výmaz se zatím obrať na pořadatele turnaje.'],
+    ['Před ostrým provozem','Doplnit správce a kontakt, právní důvody, příjemce, dobu uchování a úplné informace o právech.']
+   ]})
+ }
+ button(el('authForm'),'Ochrana údajů · GDPR',privacy)
+ const privacyLink=button(signed,'Ochrana údajů · GDPR',privacy)
+ let navigate=()=>{},paint=()=>{}
+ function select(i){section=i;paint()}
+ function collapse(){
+  const profile=box.querySelector('.profile07')
+  if(profile)profile.setAttribute('aria-expanded','false')
+  if(box.contains(actions))actions.hidden=true
+ }
+ actions.addEventListener('click',e=>{
+  if(!box.contains(actions))return
+  if(e.target===el('accounts')){
+   if(!el('manage').hidden)e.stopPropagation()
+   navigate(9)
+  }
+ },true)
+ const observer=new MutationObserver(()=>{
+  if(box.hidden)return
+  if(section===3||section===4)select(el('lodging06')?4:3)
+  if(section===6||section===7){
+   const tab=el('consult06').querySelector('.nav06 [aria-pressed=true]')
+   if(tab)select(tab.dataset.book==='true'?7:6)
+  }
+ })
+ for(const id of ['teams06','consult06'])observer.observe(el(id),{childList:true,subtree:true})
  let filter='all',section=0,previous='',menuOpen=false
  function reset(){
+  el('identity').after(actions);actions.hidden=false;signed.append(privacyLink)
+  delete root.dataset.page;paint=navigate=()=>{}
   document.body.classList.remove('work07')
   toggleWrap.classList.remove('demo07')
   box.hidden=true;box.replaceChildren();previous='';filter='all';section=0;menuOpen=false
@@ -16,7 +56,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
  const icon=(p,i)=>p.insertAdjacentHTML('beforeend',ic(i))
  const jump=p=>{if(p){p.scrollIntoView({block:'start'});if(p.matches('summary,button'))p.focus({preventScroll:true})}}
  const setMenu=open=>{menuOpen=open;box.classList.toggle('open07',open);box.querySelectorAll('[aria-controls=side07]').forEach(b=>b.setAttribute('aria-expanded',String(open)))}
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuOpen)setMenu(false)})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(box.contains(actions)&&!actions.hidden){collapse();box.querySelector('.profile07')?.focus()}else if(menuOpen)setMenu(false)}})
  function show(data,day){
   if(data.roles.includes('consultant')){reset();return}
   const signature=JSON.stringify([day,data])
@@ -32,26 +72,53 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const late=all.filter(d=>deadline(d)==='late')
   const cash=n=>(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
   const dt=(s,opts={day:'numeric',month:'numeric'})=>new Date(s+'T12:00:00Z').toLocaleDateString('cs-CZ',{...opts,timeZone:'UTC'})
+  names[9]='Správa účtů'
+  if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
+  const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
+  function highlight(){
+   root.dataset.page=section
+   heading.hidden=section===0
+   heading.textContent=names[section]
+   box.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',String(+b.dataset.nav===section)))
+   if(section===9)signed.open=true
+   const host=section>=3&&section<=7&&el(section===5?'economy06':section>=6&&section<=7?'consult06':section===3||section===4?'teams06':'')
+   if(host)host.open=true
+  }
+  paint=highlight
   function go(i,id){
-   setMenu(false)
-   if(i===0){window.scrollTo(0,0)}
-   else if(i===1||i===2){if(!openTasks(i===2,id))return}
-   else{
+   collapse();setMenu(false)
+   if(i===1||i===2){
+    if(!openTasks(i===2,id))return
+   }else if(i>=3&&i<=7){
     const host=el(i===5?'economy06':i>=6?'consult06':'teams06')
     if(!host||host.hidden)return
     host.open=true
-    if(i===4&&!el('lodging06'))[...host.querySelectorAll('button')].find(b=>b.textContent==='Ubytování a kapacity')?.click()
-    if(i===7){
-     const tab=[...host.querySelectorAll('.nav06 button')].find(b=>b.textContent==='Pořadatelská kronika')
-     if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click()
-     else if(tab){jump(host.querySelector('.bookH')||host);return}
-     else {jump(host);return}
+    if(i===3&&el('lodging06')){
+     select(4)
+     if(host.querySelector('form'))HokejDialog.notify('Nejdřív dokonči úpravu ubytovatele.','red')
+     else host.querySelector('[data-back-teams]')?.click()
+     return
     }
-    jump(i===7&&host.querySelector('.bookH')||host)
+    if(i===4&&!el('lodging06')){
+     if(host.querySelector('form')){select(3);HokejDialog.notify('Nejdřív dokonči úpravu týmu.','red');return}
+     host.querySelector('[data-beds]')?.click()
+     if(!el('lodging06'))return
+    }
+    if(i>=6){
+     const tab=host.querySelector('.nav06 [data-book="true"]')
+     const target=i===7?tab:tab?.getAttribute('aria-pressed')==='true'?host.querySelector('.nav06 button'):null
+     if(target&&target.getAttribute('aria-pressed')!=='true')target.click()
+     if(i===7&&!tab){select(6);HokejDialog.notify('Kroniku otevři po načtení podkladů a uzavření náhledu.','red');return}
+     i=host.querySelector('.nav06 [data-book="true"][aria-pressed=true]')?7:6
+    }
    }
-   section=i;highlight()
+   select(i)
+   if(id===undefined){
+    window.scrollTo(0,0)
+    ;(i?heading:box.querySelector('.bar07 button:last-child')).focus({preventScroll:true})
+   }
   }
-  function highlight(){box.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',String(+b.dataset.nav===section)))}
+  navigate=go
   const side=div(box,'side07');side.id='side07'
   const brand=node(side,'a');brand.href='/';brand.title='Zpět do aplikace TEST'
   const logo=node(brand,'img');logo.width=198;logo.height=45;logo.src='https://hokej-test.habza.cz/assets/logo-hokej-zzs.svg';logo.alt='Hokej ZZS'
@@ -69,19 +136,28 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    if(i<4)nav(bottom,i,i===2?'Plán':'')
   }
   nav(bottom,8,'Více');highlight()
-  const profile=button(side,'',()=>{setMenu(false);el('signed').open=true;jump(el('identity'))})
+  const profile=button(side,'',()=>{
+   actions.hidden=!actions.hidden
+   profile.setAttribute('aria-expanded',String(!actions.hidden))
+   if(!actions.hidden)side.scrollTop=side.scrollHeight
+  })
+  actions.id='profileActions07';actions.hidden=true
+  profile.setAttribute('aria-controls',actions.id);profile.setAttribute('aria-expanded','false')
+  side.append(actions);actions.prepend(privacyLink)
   profile.className='profile07';div(profile,'badge07',(data.name||data.account).slice(0,2).toUpperCase())
   const who=div(profile,'grow07',data.name||data.account)
   node(who,'small',data.roles.map(r=>roles[r]).join(', '))
+  node(who,'small','Do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ'))
+  icon(profile,10)
   button(side,'← Místní ukázka',()=>{setMenu(false);el('syncToggle').click()})
   const bar=div(box,'bar07')
   nav(bar,8,'Menu');div(bar,'grow07',dt(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))
-  const bell=button(bar,'',()=>{filter='late';refreshRows();jump(tasks)})
+  const bell=button(bar,'',()=>{go(0);filter='late';refreshRows();jump(tasks)})
   icon(bell,11);node(bell,'span','Po termínu · '+late.length)
   setMenu(menuOpen)
   const hero=div(box,'banner07')
   div(hero,'edition07',t.edition+'. ročník · Hokej ZZS')
-  const heading=div(hero,'title07','Velín ');node(heading,'span','pořadatele')
+  const heroTitle=div(hero,'title07','Velín ');node(heroTitle,'span','pořadatele')
   const sub=div(hero,'sub07')
   const period=div(sub,'');icon(period,2)
   node(period,'span',(t.starts.slice(0,7)===t.ends.slice(0,7)?Number(t.starts.slice(-2))+'.–':dt(t.starts)+' – ')+dt(t.ends,{day:'numeric',month:'long',year:'numeric'}))
@@ -146,5 +222,5 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   for(const d of next)row(calendar,d,true)
   if(!next.length)node(calendar,'p','Žádné nadcházející termíny úkolů.')
  }
- return {show,reset}
+ return {show,reset,select,current:()=>section}
 }

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07b · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -111,3 +111,22 @@ body.work07{padding-left:0}
 #dash07 .bottom07 [aria-current=true]{color:#ff6682}
 .work07 #shared :is(input,textarea,select,button,summary){scroll-margin-bottom:90px}
 }
+/* Each module keeps its own state while off screen. */
+.work07 #shared:not([data-page="9"]) #signed,
+.work07 #shared:not([data-page="0"]) #dash07>:is(.banner07,.cards07,.cols07),
+.work07 #shared:not([data-page="1"]):not([data-page="2"]) #syncPanel,
+.work07 #shared:not([data-page="3"]):not([data-page="4"]) #teams06,
+.work07 #shared:not([data-page="5"]) #economy06,
+.work07 #shared:not([data-page="6"]):not([data-page="7"]) #consult06{display:none!important}
+#dash07 #profileActions07{flex-direction:column;align-items:stretch;gap:0;border:1px solid var(--edge);background:#102a43;border-radius:10px;padding:4px;flex:none}
+#dash07 #profileActions07 button{font-size:13px;margin:0}
+#dash07 #profileActions07 #logoutAll{color:#ff95a7}
+#dash07 .profile07[aria-expanded=true] svg{transform:rotate(90deg)}
+#dash07 #page07{font:italic 700 30px var(--sport);border-left:4px solid #ff244d;padding-left:12px;margin:18px 0;outline:none}
+#dash07 #page07:after{display:none}
+.work07 #shared>:is(#teams06,#economy06,#consult06,#syncPanel,#signed){margin:0 0 16px;border:1px solid #29455f;background:#0d2136;border-radius:14px;padding:clamp(10px,1.4vw,22px)}
+.work07 #shared>:is(#teams06,#economy06,#consult06)>summary{font:700 16px/1.5 Arial;color:#a8defa}
+.work07 #shared #syncEvent{margin-top:0;color:#bdd2e5}
+.work07 #shared :is(#syncPanel,#teams06,#economy06,#consult06) button{border-radius:8px}
+.work07 #dash07 .side07>*{flex-shrink:0}
+@media print{.work07 #dash07{display:none}}
