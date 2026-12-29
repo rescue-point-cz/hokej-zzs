@@ -265,3 +265,7 @@
 #economy06 .fields06 label{align-content:start}
 #economy06 .fields06 :is(input,select){width:100%;margin:0}
 #shared #economy06 button[aria-pressed=true]{background:#bd103b;color:white;border-color:#ff658a}
+#economy06 .break06{margin:16px 0;padding:14px;border-left:4px solid #ffdc81;background:#15334c;border-radius:6px;color:#ffe1a0}
+#economy06 .models06 .loss06{color:#ff979d}
+#economy06 .models06 .gain06{color:#91f5bf}
+#economy06 .models06 .even06{color:#91deff}
