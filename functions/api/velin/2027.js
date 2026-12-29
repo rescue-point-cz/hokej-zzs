@@ -15,7 +15,6 @@ export async function onRequest({request:r,env}){
  const db=env.HOKEJ_TEST
  try{
   const bulk=r.headers.get('X-Velin-Bulk')==='1'
-  const b=r.method==='POST'?await payload(r,bulk?24576:2048):null
   const actor=await session(db,r)
   if(!actor)return reply(401)
   const roles=(await db.prepare('SELECT role FROM velin_roles WHERE account=? AND year=?').bind(actor.id,year).all()).results
@@ -26,8 +25,16 @@ export async function onRequest({request:r,env}){
   const manager=roles.some(x=>['admin','organizer'].includes(x.role))
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
+   const b=await payload(r,bulk?24576:manager?65536:2048)
+   if(!bulk&&b?.action!=='saveLodging'&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==(b.action==='assignMany'))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='saveLodging'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev','providers','allocation'))return reply(400)
+    const result=await save06(db,actor,await cookieHash(r),b)
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='saveTeam'){
     if(!manager||b.account!==actor.id)return reply(403)
     if(!exact('account','rev','row')&&!exact('account','rev','rate')&&!exact('account','rev','row','link'))return reply(400)

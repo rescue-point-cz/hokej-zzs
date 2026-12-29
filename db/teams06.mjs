@@ -20,13 +20,14 @@ const rosters={waiting:'Čeká se',sent:'Dodána',approved:'Schválena'}
 const rules={pending:'K dohodě',include:'Výsledky započítat',exclude:'Pro postup výsledky odečíst'}
 const norm=s=>s.toLocaleLowerCase('cs').normalize('NFC').trim().replace(/^(hc|zzs) +/,'').replace(/\s+/g,' ')
 const lodgingModes={unknown:'Zatím neurčeno',own:'Tým samostatně',suggested:'Tým podle doporučení',assigned:'Rozděluje pořadatel',resort:'Společný hotel / resort'}
-const accommodation={lodging:'unknown',hotel:''}
+const accommodation={locked:false,lodging:'unknown',hotel:''}
 const blank={...accommodation,club:'',history:'',lead:'',contact:'',billing:'',status:'expected',roster:'waiting',players:null,beds:null,meals:null,kind:'regular',rule:'pending',feeMode:'standard',fee:null}
 const regStatus=r=>({confirmed:'confirmed',cancelled:'out',pending:'talk'}[r.status]||'expected')
+const inScope=t=>t.status==='confirmed'&&['assigned','resort'].includes(t.lodging)&&t.beds!==0
 export async function register06(db,teams){
  const installed=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_teams06'").first()
  const last=installed?await db.prepare('SELECT rev,body FROM velin_teams06 ORDER BY rev DESC LIMIT 1').first():null
- const {items,rate}=last?JSON.parse(last.body):{items:[],rate:18000}
+ const {items,rate,providers=[]}=last?JSON.parse(last.body):{items:[],rate:18000}
  const rows=items.map(x=>({...accommodation,...x}))
  // Registration IDs control account access. Never change them via planning.
  for(const t of teams){
@@ -54,15 +55,47 @@ export async function register06(db,teams){
  const plan=active.map(x=>[x.label,[states[x.status],x.kind==='extra'?'Doplňkový · bez postupu a cen · '+rules[x.rule]:'Řádný','Soupiska · '+rosters[x.roster],'Ubytování · '+lodgingModes[x.lodging],...['Hráči','Lůžka','Jídla'].map((s,i)=>s+' '+([x.players,x.beds,x.meals][i]??'—'))].join(' · ')])
  const cash=n=>n.toLocaleString('cs-CZ')+' Kč'
  const finance=[['Plán startovného · '+cash(sum),'Potvrzeno '+confirmed.length+' · neurčená sazba '+unknown+' · úhrady nejsou součástí plánu.'],...confirmed.map(x=>['Startovné · '+x.label,amount(x)==null?'K dohodě':amount(x)===0?'Osvobozeno':cash(amount(x))])]
- return {rev:last?.rev||0,rate,rows:active,history:history06,blank,states,rosters,rules,lodgingModes,plan,finance}
+ return {rev:last?.rev||0,rate,providers,rows:active,history:history06,blank,states,rosters,rules,lodgingModes,plan,finance}
 }
 export async function save06(db,actor,hash,b){
  const teams=(await db.prepare('SELECT team,label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
  const p=await register06(db,teams)
  if(b.rev!==p.rev)return 409
- let rate=p.rate,items=p.rows
+ let rate=p.rate,items=p.rows,providers=p.providers
  const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
- if(b.rate!==undefined){
+ if(b.action==='saveLodging'){
+  const list=b.providers,allocation=b.allocation
+  if(!Array.isArray(list)||list.length>60||!Array.isArray(allocation))return 400
+  const names=new Set()
+  providers=[]
+  for(const entry of list){
+   if(!Array.isArray(entry)||entry.length!==2)return 400
+   const [name,capacity]=entry
+   if(typeof name!=='string'||!name||name!==name.trim()||name.length>100||/[\x00-\x1f]/.test(name)||
+      !integer(capacity,9999)||!capacity)return 400
+   const key=name.normalize('NFC').toLowerCase().replace(/\s+/g,' ')
+   if(names.has(key))return 422
+   names.add(key);providers.push([name,capacity])
+  }
+  const eligible=new Map(items.filter(inScope).map(x=>[x.id,x]))
+  const used=providers.map(()=>0)
+  for(const slot of allocation){
+   if(!Array.isArray(slot)||slot.length!==4)return 400
+   const [id,index,lock,unlock]=slot,t=eligible.get(id)
+   if(!t)return 409
+   if(typeof lock!=='boolean'||typeof unlock!=='boolean'||(index!==-1&&!integer(index,list.length-1)))return 400
+   const hotel=index===-1?'':providers[index][0]
+   if(t.locked&&!unlock&&(!lock||hotel!==t.hotel))return 409
+   if(lock&&!hotel)return 400
+   if(hotel){
+    if(!t.beds)return 400
+    used[index]+=t.beds
+    if(used[index]>providers[index][1])return 422
+   }
+   t.hotel=hotel;t.locked=lock;eligible.delete(id)
+  }
+  if(eligible.size)return 409
+ }else if(b.rate!==undefined){
   if(!integer(b.rate,1000000)||!b.rate)return 400
   rate=b.rate
  }else{
@@ -81,6 +114,8 @@ export async function save06(db,actor,hash,b){
   }
   const prev=items.find(t=>t.id===x.id)
   if(x.id&&!prev)return 409
+  if(x.locked!==(prev?.locked??false))return 400
+  if(prev?.locked&&(x.hotel!==prev.hotel||x.lodging!==prev.lodging||x.beds!==prev.beds||x.status!==prev.status))return 409
   if(x.id.startsWith('reg:')&&(x.label!==prev.label||x.status!==prev.status))return 409
   if(typeof x.lodging!=='string'||!Object.hasOwn(lodgingModes,x.lodging))return 400
   if([x.status,x.roster,x.rule].some(k=>typeof k!=='string'))return 400
@@ -94,13 +129,19 @@ export async function save06(db,actor,hash,b){
   if(prev)Object.assign(prev,x)
   else {if(items.length>=120)return 400;items.push({...x,id:crypto.randomUUID()})}
  }
+ if(b.action!=='saveLodging'){
+  for(const [name,cap] of providers){
+   const assigned=items.filter(x=>inScope(x)&&x.hotel===name)
+   if(assigned.some(x=>!x.beds)||assigned.reduce((n,x)=>n+x.beds,0)>cap)return 422
+  }
+ }
  await setupTeams06(db)
  const result=await db.prepare(`INSERT INTO velin_teams06(rev,stamp,author,body)
  SELECT ?,unixepoch(),?,? WHERE (SELECT COALESCE(MAX(rev),0) FROM velin_teams06)=?
  AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND phase IN ('open','draft'))
  AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles r ON r.account=u.id
  WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch() AND u.active=1 AND r.year=2027 AND r.role IN ('admin','organizer'))`)
- .bind(p.rev+1,actor.id,JSON.stringify({rate,items}),p.rev,hash,actor.id).run()
+ .bind(p.rev+1,actor.id,JSON.stringify({rate,items,providers}),p.rev,hash,actor.id).run()
  return result.meta.changes?200:409
 }
 

@@ -36,6 +36,12 @@ function teams06({el,call,node,button,end06,sync}){
   if(confirmed.length)node(box,'small','Potvrzené týmy · '+overview('beds','lůžka')+' · '+overview('meals','jídla')+' · mimo rozpočet')
   const bar=node(box,'div');bar.className='ops'
   if(write){
+   button(bar,'Ubytování a kapacity',()=>{
+    editing=true;box.hidden=true;status.textContent=''
+    const token=epoch
+    lodging06({host,p,account:current.account,node,button,call,sync,end06,active:()=>epoch===token,
+     done:msg=>{draw(msg);host.scrollIntoView({block:'start'})}})
+   })
    button(bar,'+ Přidat tým',()=>edit({...p.blank,id:'',label:''})).className='red'
    button(bar,'Sazba za tým · '+money(p.rate),()=>edit(null))
   }else node(bar,'strong','Pouze ke čtení')
@@ -56,7 +62,7 @@ function teams06({el,call,node,button,end06,sync}){
     node(row,'h3',t.label)
     if(t.club)node(row,'small',t.club)
     node(row,'p','Soupiska · '+p.rosters[t.roster]+' · hráči '+(t.players??'—'))
-    node(row,'small',p.lodgingModes[t.lodging]+(t.hotel?' · '+t.hotel:''))
+    node(row,'small',(t.locked?'🔒 ':'')+p.lodgingModes[t.lodging]+(t.hotel?' · '+t.hotel:''))
     node(row,'small','Lůžka '+(t.beds??'—')+' · jídla '+(t.meals??'—'))
     const fee={standard:money(p.rate),waived:'Osvobozeno',unknown:'K dohodě',custom:money(t.fee??0)}
     node(row,'small','Startovné · '+fee[t.feeMode])
@@ -132,6 +138,10 @@ function teams06({el,call,node,button,end06,sync}){
     field('lodging','Zajištění ubytování',p.lodgingModes)
     field('hotel','Ubytovatel · interní')
     field('beds','Počet lůžek',null,999);field('meals','Počet jídel',null,999)
+    if(t.locked){
+     for(const k of ['hotel','beds','lodging','status'])form.elements[k].disabled=true
+     node(group,'small','Ubytování je zamčené. Nejdřív ho odemkni v části Ubytování a kapacity.')
+    }
     node(group,'small','Ubytování i stravu hradí tým. Počty slouží jen pro přehled a do rozpočtu se nezapočítají. Neznámé počty nech prázdné.')
     section('Startovné a fakturace')
     mode=field('feeMode','Startovné',{standard:'Výchozí · '+money(p.rate),custom:'Vlastní sazba',waived:'Osvobozeno · 0 Kč',unknown:'K dohodě'})
@@ -182,7 +192,7 @@ function teams06({el,call,node,button,end06,sync}){
      if(epoch!==token)return
      if([401,403].includes(code)){end06();return}
      cancel.disabled=false;save.disabled=code===409
-     error.textContent=({409:'Evidence se změnila. Zruš úpravu a obnov přehled.',422:'Název nebo historický tým už je v evidenci.',400:'Zkontroluj název, částky a počty.'})[code]||'Uložení se nepodařilo ověřit. Obnov přehled.'
+     error.textContent=({409:'Evidence se změnila. Zruš úpravu a obnov přehled.',422:'Zkontroluj duplicitu týmu a kapacitu ubytovatele včetně počtu lůžek.',400:'Zkontroluj název, částky a počty.'})[code]||'Uložení se nepodařilo ověřit. Obnov přehled.'
     }
    }
   }
