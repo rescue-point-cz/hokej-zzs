@@ -252,3 +252,16 @@
  #roomsPaper06 article{break-inside:avoid}
  #roomsPaper06 *{color:black!important;background:white!important}
 }
+
+#shared #economy06{border:1px solid #416384;border-top:3px solid #ffdc81;border-radius:12px;padding:8px clamp(10px,2vw,20px);background:#0b2138;overflow-wrap:anywhere}
+#shared #economy06 summary{color:#ffdc81}
+#economy06 :is(.amounts06,.models06,.fields06){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;margin:12px 0}
+#economy06 :is(.amount06,article){padding:14px;border:1px solid #365874;background:#112e49;border-radius:10px}
+#economy06 .amount06 strong{display:block;color:#9ef9d4;font-size:clamp(20px,2vw,26px)}
+#economy06 .cashLine06{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 0;border-bottom:1px solid #385877}
+#economy06 :is(.warn06,[role=alert]){color:#ffbf88!important}
+#economy06 [role=status]{color:#8bf6d6}
+#economy06 h3{margin:18px 0 8px}
+#economy06 .fields06 label{align-content:start}
+#economy06 .fields06 :is(input,select){width:100%;margin:0}
+#shared #economy06 button[aria-pressed=true]{background:#bd103b;color:white;border-color:#ff658a}

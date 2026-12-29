@@ -29,6 +29,12 @@ export async function onRequest({request:r,env}){
    if(!bulk&&b?.action!=='saveLodging'&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==(b.action==='assignMany'))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(['saveFinance','removeFinance'].includes(b.action)){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev',b.action==='saveFinance'?'entry':'id'))return reply(400)
+    const result=await save06(db,actor,await cookieHash(r),b)
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='saveLodging'){
     if(!manager||b.account!==actor.id)return reply(403)
     if(!exact('account','rev','providers','allocation'))return reply(400)

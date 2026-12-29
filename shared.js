@@ -32,6 +32,7 @@ function spinning06(b,on){
  }
 }
 const registry=teams06({el,call,node,button,end06,sync})
+const economics=financePanel06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
@@ -641,6 +642,7 @@ function resumeView(){
 function clear(keep=false){
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
+ economics.reset()
  registry.reset()
  consult06.reset()
  window.HokejDialog?.dismiss()
@@ -1107,6 +1109,7 @@ async function sendComment(t){
 function render(){
  if(!data||editing)return
  identify()
+ economics.show(data)
  registry.show(data)
  consult06.show(data)
  if(data.roles.includes('consultant')){panel.hidden=true;renderedDay=pragueDay();return}

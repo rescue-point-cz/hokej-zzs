@@ -1,13 +1,3 @@
-// The demo lives in velin-b3a.js. Export only the fields displayed for approval.
-function plan06(){
- const m=budget()
- const pair=t=>'Plán '+money(t.estimate)+'  ·  Skutečnost '+money(t.actual)
- return [
-  [], // Scheduled tasks and instructions are projected by the server.
-  [], // Team details and expected fees are projected without private contacts.
-  m.groups.slice(1).flatMap(([group,items])=>items.filter(t=>!t.skip).map(t=>[group+' · '+t.name,pair(t)]))
- ]
-}
 function consultation06({el,call,node,button,end06,updated06,spinning06}){
  const host=document.createElement('details')
  host.id='consult06';host.hidden=true
@@ -96,7 +86,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   if(admin){
    const bar=node(pane,'div');bar.className='ops'
    if(!preview){
-    button(bar,'Připravit náhled z tohoto zařízení',()=>request({action:'preview',local:plan06()}))
+    button(bar,'Připravit náhled ke kontrole',()=>request({action:'preview',local:[[],[],[]]}))
     if(plan)button(bar,'Stáhnout ze sdílení',async()=>{
      const token=seq,rev=current.rev
      if(await HokejDialog.ask({scope:'Velín · TEST',title:'Skrýt sdílené podklady?',text:'Po obnovení již nebudou dostupné. Připomínky zůstanou uložené.',ok:'Skrýt'})&&token===seq)request({action:'withdraw',rev})
@@ -110,7 +100,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    }
   }
   node(pane,'h3',preview?'Náhled před sdílením':plan?'Verze '+current.rev+' · '+stamp(current.stamp):'Zatím bez sdíleného plánu')
-  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy a plán startovného vycházejí ze sdílené evidence. Ostatní finanční položky pocházejí z tohoto zařízení. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
+  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy i ekonomika vycházejí ze sdílené evidence. Interní poznámky, kontakty a simulace se nesdílejí. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
   const options=plan?[0,1,2,3,4]:[]
   if(!preview)options.push(5)

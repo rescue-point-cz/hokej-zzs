@@ -1,3 +1,4 @@
+import {economy06,changeLedger} from './economy06.mjs'
 // Archive keys and documented appearances from the four HOKEJ ZZS rosters.
 // No season-specific terms, participation or contacts carry over.
 export const history06=[
@@ -27,7 +28,7 @@ const inScope=t=>t.status==='confirmed'&&['assigned','resort'].includes(t.lodgin
 export async function register06(db,teams){
  const installed=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_teams06'").first()
  const last=installed?await db.prepare('SELECT rev,body FROM velin_teams06 ORDER BY rev DESC LIMIT 1').first():null
- const {items,rate,providers=[]}=last?JSON.parse(last.body):{items:[],rate:18000}
+ const {items,rate,providers=[],ledger=[]}=last?JSON.parse(last.body):{items:[],rate:18000}
  const rows=items.map(x=>({...accommodation,...x}))
  // Registration IDs control account access. Never change them via planning.
  for(const t of teams){
@@ -37,7 +38,8 @@ export async function register06(db,teams){
    // A later registration replaces a uniquely matching planning placeholder.
    const candidates=rows.filter(x=>!x.id.startsWith('reg:')&&norm(x.label)===norm(t.label))
    if(candidates.length===1&&teams.filter(r=>norm(r.label)===norm(t.label)).length===1){
-    row=candidates[0];row.id=id
+    row=candidates[0];for(const e of ledger)if(e.team===row.id)e.team=id
+    row.id=id
    }
   }
   if(!row){
@@ -48,22 +50,25 @@ export async function register06(db,teams){
   row.label=t.label;row.status=regStatus(t)
  }
  const active=rows.filter(x=>!x.id.startsWith('reg:')||teams.some(t=>'reg:'+t.team===x.id))
- const confirmed=active.filter(x=>x.status==='confirmed')
- const amount=x=>x.feeMode==='standard'?rate:x.feeMode==='waived'?0:x.fee
- const sum=confirmed.reduce((n,x)=>n+(amount(x)??0),0)
- const unknown=confirmed.filter(x=>amount(x)==null).length
  const plan=active.map(x=>[x.label,[states[x.status],x.kind==='extra'?'Doplňkový · bez postupu a cen · '+rules[x.rule]:'Řádný','Soupiska · '+rosters[x.roster],'Ubytování · '+lodgingModes[x.lodging],...['Hráči','Lůžka','Jídla'].map((s,i)=>s+' '+([x.players,x.beds,x.meals][i]??'—'))].join(' · ')])
- const cash=n=>n.toLocaleString('cs-CZ')+' Kč'
- const finance=[['Plán startovného · '+cash(sum),'Potvrzeno '+confirmed.length+' · neurčená sazba '+unknown+' · úhrady nejsou součástí plánu.'],...confirmed.map(x=>['Startovné · '+x.label,amount(x)==null?'K dohodě':amount(x)===0?'Osvobozeno':cash(amount(x))])]
- return {rev:last?.rev||0,rate,providers,rows:active,history:history06,blank,states,rosters,rules,lodgingModes,plan,finance}
+ const {report:finance,summary:economy}=economy06(active,rate,ledger)
+ return {rev:last?.rev||0,rate,providers,rows:active,ledger,economy,history:history06,blank,states,rosters,rules,lodgingModes,plan,finance}
 }
 export async function save06(db,actor,hash,b){
  const teams=(await db.prepare('SELECT team,label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
  const p=await register06(db,teams)
  if(b.rev!==p.rev)return 409
+ const ledger=p.ledger
  let rate=p.rate,items=p.rows,providers=p.providers
  const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
- if(b.action==='saveLodging'){
+ if(b.action==='saveFinance'){
+  const code=changeLedger(ledger,items,b)
+  if(code!==200)return code
+ }else if(b.action==='removeFinance'){
+  const index=ledger.findIndex(e=>e.id===b.id)
+  if(index<0)return 409
+  ledger.splice(index,1)
+ }else if(b.action==='saveLodging'){
   const list=b.providers,allocation=b.allocation
   if(!Array.isArray(list)||list.length>60||!Array.isArray(allocation))return 400
   const names=new Set()
@@ -110,6 +115,7 @@ export async function save06(db,actor,hash,b){
    if(!reg||!planned||reg.history&&reg.history!==x.history)return 409
    if(Object.keys(blank).some(k=>!['status','history'].includes(k)&&reg[k]!==blank[k]))return 409
    items=items.filter(t=>t!==planned)
+   for(const e of ledger)if(e.team===x.id)e.team=reg.id
    x.id=reg.id;x.label=reg.label;x.status=reg.status
   }
   const prev=items.find(t=>t.id===x.id)
@@ -129,7 +135,7 @@ export async function save06(db,actor,hash,b){
   if(prev)Object.assign(prev,x)
   else {if(items.length>=120)return 400;items.push({...x,id:crypto.randomUUID()})}
  }
- if(b.action!=='saveLodging'){
+ if(b.action==='saveTeam'){
   for(const [name,cap] of providers){
    const assigned=items.filter(x=>inScope(x)&&x.hotel===name)
    if(assigned.some(x=>!x.beds)||assigned.reduce((n,x)=>n+x.beds,0)>cap)return 422
@@ -141,7 +147,7 @@ export async function save06(db,actor,hash,b){
  AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND phase IN ('open','draft'))
  AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles r ON r.account=u.id
  WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch() AND u.active=1 AND r.year=2027 AND r.role IN ('admin','organizer'))`)
- .bind(p.rev+1,actor.id,JSON.stringify({rate,items,providers}),p.rev,hash,actor.id).run()
+ .bind(p.rev+1,actor.id,JSON.stringify({rate,items,providers,ledger}),p.rev,hash,actor.id).run()
  return result.meta.changes?200:409
 }
 

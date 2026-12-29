@@ -46,8 +46,7 @@ export async function onRequest({request:r,env}){
    const timeline=[...duties].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||a.label.localeCompare(b.label,'cs'))
     .map(t=>[t.label,[heading(t),t.instructions,t.goal&&'Cíl · '+t.goal,t.tip&&'Tip · '+t.tip].filter(Boolean).join('\n')])
    const register=await register06(db,teams)
-   const extra=b.action==='preview'?b.local[2]:b.local[2].slice(register.finance.length)
-   const snapshot=[timeline,register.plan,[...register.finance,...extra],teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,heading(t)])]
+   const snapshot=[timeline,register.plan,register.finance,teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,heading(t)])]
    if(!snapshot.every(rows))return reply(400)
    if(b.action==='preview')return reply(200,{account:id,rev,plan:snapshot,teamRev:register.rev})
    if((b.teamRev??0)!==register.rev)return reply(409)
