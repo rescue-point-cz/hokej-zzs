@@ -200,3 +200,12 @@
 #consult06 [role=status]{color:#ffdc95}
 #consult06[aria-busy=true] button{pointer-events:none;opacity:.65}
 @media(max-width:600px){#consult06{padding:10px}#consult06 .nav06{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#consult06 .nav06 button{font-size:14px;padding:6px}#shared #newRole{max-width:100%;min-width:0;width:100%}}
+
+/* Velín 06b */
+#shared button[data-original]{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:progress;opacity:1;color:#e8faff}
+#shared button[data-original]::before{content:"";width:13px;height:13px;border:2px solid #82ddff;border-right-color:transparent;border-radius:50%;animation:velinRefresh .75s linear infinite}
+@keyframes velinRefresh{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#shared button[data-original]::before{animation:none}}
+#shared #accountStatus06,#shared #consult06 p[role=status]{color:#8ce4ff;font-size:14px}
+#shared #accountStatus06.warn,#shared #consult06 p[role=status].warn{color:#ffdc81}
+#shared #accountStatus06:empty{display:none}

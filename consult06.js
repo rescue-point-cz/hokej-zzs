@@ -11,7 +11,7 @@ function plan06(){
    ...m.groups.flatMap(([group,items])=>items.filter(t=>!t.skip).map(t=>[group+' · '+t.name,pair(t)]))]
  ]
 }
-function consultation06({el,call,node,button}){
+function consultation06({el,call,node,button,end06,updated06,spinning06}){
  const host=document.createElement('details')
  host.id='consult06';host.hidden=true
  el('syncPanel').before(host)
@@ -26,16 +26,16 @@ function consultation06({el,call,node,button}){
  }
  const endpoint='/api/velin/consult'
  const stamp=n=>new Date(n*1000).toLocaleString('cs-CZ',{timeZone:'Europe/Prague'})
- let admin,account,sessionKey,seq=0,current,area=0,preview,error,summary,pane,loading=false
+ let refreshButton,admin,account,sessionKey,seq=0,current,area=0,preview,error,summary,pane,loading=false
  function reset(){
-  seq++;host.hidden=true;host.open=false;host.replaceChildren()
+  seq++;host.removeAttribute("aria-busy");host.hidden=true;host.open=false;host.replaceChildren()
   sessionKey=account=current=preview=error=summary=pane=null;loading=false;area=0
   el('syncToggle').hidden=false
  }
  async function request(body){
   if(loading||!account)return
   const token=++seq
-  loading=true;error.textContent='Načítám…';host.setAttribute('aria-busy','true')
+  loading=true;spinning06(refreshButton,true);error.classList.remove('warn');error.textContent=body?'Načítám…':'Obnovuji…';host.setAttribute('aria-busy','true')
   try{
    const result=await call(body?{...body,account}:null,endpoint)
    if(seq!==token)return
@@ -50,12 +50,14 @@ function consultation06({el,call,node,button}){
     if(body?.action==='note'||body?.action==='state')area=5
    }
    render()
-   error.textContent=body&&body.action!=='preview'?'Uloženo.':''
+   error.textContent=body&&body.action!=='preview'?'Uloženo.':body?'':updated06()
+   return true
   }catch(e){
    if(seq!==token)return
-   if([401,403].includes(e)){reset();el('syncRefresh').click();return}
-   error.textContent=e===409?'Verze se změnila. Zkopíruj si rozepsaný text a obnov přehled.':e===400?'Zkontroluj obsah a délku podkladů.':'Přenos se nezdařil. Ověř stav obnovením přehledu.'
-  }finally{if(seq===token){loading=false;host.removeAttribute('aria-busy')}}
+   if([401,403].includes(e)){end06();return}
+   error.classList.add('warn')
+   error.textContent=!body?'Obnovení se nezdařilo. Zkontroluj připojení a zkus to znovu.':e===409?'Verze se změnila. Zkopíruj si rozepsaný text a obnov přehled.':e===400?'Zkontroluj obsah a délku podkladů.':'Přenos se nezdařil. Ověř stav obnovením přehledu.'
+  }finally{if(seq===token){loading=false;spinning06(refreshButton,false);host.removeAttribute('aria-busy')}}
  }
  function show(user){
   const key=user.account+'|'+user.expires+'|'+user.roles.join(',')
@@ -68,7 +70,7 @@ function consultation06({el,call,node,button}){
   el('syncToggle').hidden=!admin
   summary=node(host,'summary',admin?'Spolupořadatel · Podklady a připomínky':'Spolupořadatel · ZZS JMK')
   const bar=node(host,'div');bar.className='ops'
-  button(bar,'Obnovit přehled',()=>freeToSwitch()&&request())
+  refreshButton=button(bar,'Obnovit přehled',refresh)
   error=node(host,'p');error.setAttribute('role','status')
   pane=node(host,'div')
   request()
@@ -142,5 +144,6 @@ function consultation06({el,call,node,button}){
    node(row,'h4',name);node(row,'p',detail);respond(row,i)
   })
  }
- return {show,reset}
+ function refresh(){return freeToSwitch()&&request()}
+ return {show,reset,refresh}
 }

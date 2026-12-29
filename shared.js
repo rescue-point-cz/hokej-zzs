@@ -12,7 +12,25 @@ function node(parent,tag,text=''){
 function button(parent,text,fn){
  const b=node(parent,'button',text);b.type='button';b.onclick=fn;return b
 }
-const consult06=consultation06({el,call,node,button})
+const refreshTop=el('syncRefresh'), refreshUsers=el('refreshAccounts'), usersStatus=el('accountStatus06')
+const ended06='Přihlášení skončilo nebo byl přístup odebrán. Přihlas se znovu, případně kontaktuj správce.'
+function end06(){
+ sequence++;busy=false;issued=null;notice='';clear();setupLogin();message(ended06,true)
+}
+function updated06(){
+ return 'Aktualizováno v '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+}
+function spinning06(b,on){
+ if(on){
+  if(b.disabled)return
+  b.dataset.original=b.textContent;b.textContent='Obnovuji…'
+  b.disabled=true;b.setAttribute('aria-busy','true')
+ }else if(b.dataset.original){
+  b.textContent=b.dataset.original;delete b.dataset.original
+  b.disabled=false;b.removeAttribute('aria-busy')
+ }
+}
+const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
 let expiresTimer,issued=null,authBusy=false
@@ -143,6 +161,7 @@ function hideAccounts(){
  el('accountList').replaceChildren();team.replaceChildren()
 }
 function identify(){
+ refreshTop.hidden=false
  signed.hidden=false
  login.hidden=true
  accounts.hidden=!data.roles.includes('admin')
@@ -240,7 +259,37 @@ function drawAccounts(){
  if(!list.children.length)node(list,'p','Tomuto výběru neodpovídá žádný účet.')
 }
 el('findAccount').oninput=el('stateFilter').onchange=drawAccounts
-el('refreshAccounts').onclick=async()=>{await sync();if(data)await auth('accounts')}
+async function manual06(users=false){
+ const target=users?refreshUsers:refreshTop
+ if(target.disabled)return
+ const report=(text,warn=false)=>{
+  message(text,warn)
+  if(users){usersStatus.textContent=text;usersStatus.classList.toggle('warn',warn)}
+ }
+ if(editing||busy||authBusy){
+  report(editing?'Nejdřív dokonči úpravu úkolu.':'Právě probíhá aktualizace. Zkus to za chvíli.',true);return
+ }
+ notice='';spinning06(target,true);report('Obnovuji…')
+ try{
+  if(!await sync()){
+   if(!refreshTop.hidden&&!document.hidden)report('Obnovení se nezdařilo. Zkontroluj připojení a zkus to znovu.',true)
+   return
+  }
+  if(users){
+   if(!data?.roles.includes('admin')||!await auth('accounts')){
+    if(!refreshTop.hidden)report('Obnovení účtů se nezdařilo. '+note.textContent,true)
+    return
+   }
+  }else if(data?.roles.includes('consultant')){
+   if(!await consult06.refresh()){
+    if(!refreshTop.hidden)message('Přehled se neobnovil. Zkontroluj zprávu u přehledu.',true)
+    return
+   }
+  }
+  if(data&&!refreshTop.hidden)report(updated06())
+ }finally{spinning06(target,false)}
+}
+refreshUsers.onclick=()=>manual06(true)
 function showAccounts(rows,restore=null){
  rowsCache=rows
  manage.hidden=false
@@ -259,6 +308,7 @@ function showAccounts(rows,restore=null){
  return loadWebContact(rows,restore)
 }
 function setupLogin(){
+ refreshTop.hidden=true
  login.hidden=false
  el('authName').readOnly=!!invitation
  if(invitation)el('authName').value=invitation.account
@@ -288,7 +338,7 @@ async function preview(){
   if(e===410){
    invitation=null;setupLogin();el('authName').value=link.account
    message('Odkaz už neplatí. Pokud sis heslo nastavil, přihlas se. Jinak požádej pořadatele o novou pozvánku.',true)
-  }else message('Pozvánku se nepodařilo ověřit. Zkus za chvíli Obnovit.',true)
+  }else message('Pozvánku se nepodařilo ověřit. Otevři za chvíli pozvánku znovu.',true)
  }
 }
 function parseLink(value){
@@ -345,7 +395,7 @@ async function auth(action,fields={}){
    manage.hidden=true;el('newName').value='';role.selectedIndex=0;el('review').checked=false;role.onchange()
    message(result.key?'Klíč je připravený.':'Pozvánka je připravená k předání.');return
   }
-  if(result.accounts){showAccounts(result.accounts);message('Účty načteny.');return}
+  if(result.accounts){showAccounts(result.accounts);message('Účty načteny.');return true}
   if(exit){if(invitation)await preview();else{setupLogin();message('Odhlášeno.')}return}
   if(result.renamed||result.disabled||result.unlocked||result.approved){
    authBusy=false
@@ -356,6 +406,7 @@ async function auth(action,fields={}){
   authBusy=false;await sync()
  }catch(e){
   if(seq!==sequence)return
+  if(e===401&&action==='accounts'){end06();return}
   if(e===401||exit){clear();setupLogin();if(action==='login')el('authName').value=fields.account}
   if(e===410){
    invitation=null;setupLogin()
@@ -586,6 +637,8 @@ function resumeView(){
  if(v.accountsView)void restoreAccounts(v)
 }
 function clear(keep=false){
+ refreshTop.hidden=true;usersStatus.textContent=''
+ spinning06(refreshTop,false);spinning06(refreshUsers,false)
  consult06.reset()
  window.HokejDialog?.dismiss()
  if(!keep)resetWorkspace()
@@ -1121,6 +1174,7 @@ async function call(body,path='/api/velin/2027'){
 }
 async function sync(body){
  if(root.hidden||busy||editing||document.hidden||authBusy)return
+ const wasSignedIn=!refreshTop.hidden||!!paused
  const seq=++sequence
  busy=true
  if(body){notice='';message('Ukládám…')}
@@ -1161,10 +1215,12 @@ async function sync(body){
 
   if(invitation?.account===fresh.account)invitation=null
   if(invitation){message('Jsi přihlášen jako '+fresh.account+'. Pro použití pozvánky se nejprve odhlas.',true);return}
-  message([notice,'Aktualizováno '+new Date().toLocaleTimeString('cs-CZ')].filter(Boolean).join(' · '),notice.startsWith('Změna'))
+  message([notice,updated06()].filter(Boolean).join(' · '),notice.startsWith('Změna'))
+  return true
  }catch(e){
   if(seq!==sequence)return
   if([401,403,404].includes(e)){
+   if(wasSignedIn&&e!==404&&!invitation){end06();return}
    clear();notice=''
    if(e!==401)issued=null
    if(e===401){if(invitation){await preview();return}setupLogin();if(issued?.key)reveal();else issued=null}
@@ -1207,7 +1263,7 @@ function fromLink(){
 }
 addEventListener('hashchange',fromLink)
 const initial=fromLink()
-el('syncRefresh').onclick=()=>{notice='';sync()}
+refreshTop.onclick=()=>manual06()
 init.onclick=()=>sync({action:'initialize'})
 search.oninput=el('taskOrder').onchange=scope.onchange=el('groupFilter').onchange=render
 addEventListener('online',()=>sync())

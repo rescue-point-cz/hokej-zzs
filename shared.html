@@ -1,5 +1,5 @@
 <section id="shared" class="wrap" aria-label="Sdílené povinnosti">
- <div class="row heading"><h2>Společné úkoly</h2><button id="syncRefresh">Obnovit</button></div>
+ <div class="row heading"><h2>Společné úkoly</h2><button id="syncRefresh" hidden>Obnovit</button></div>
  <p id="syncNote" role="status">Ověřuji přístup…</p>
  <form id="authForm" hidden method="post">
   <h3 id="welcome">Přihlášení do Velínu</h3>
@@ -43,7 +43,7 @@
   </details>
   <div class="syncBar"><input id="findAccount" type="search" placeholder="Hledej podle účtu, týmu nebo role" aria-label="Hledat účet">
   <select id="stateFilter" aria-label="Stav účtu"><option value="">Všechny stavy</option><option value="review">Ke schválení</option><option value="active">Aktivní</option><option value="pending">Pozváni</option><option value="expired">Prošlé pozvánky</option><option value="blocked">Blokovaní</option><option value="locked">Dočasně uzamčení</option><option value="inactive">Bez přístupu</option></select>
-  <button id="refreshAccounts">Obnovit účty</button></div>
+  <button id="refreshAccounts">Obnovit účty</button><span id="accountStatus06" role="status"></span></div>
   <div id="accountList"></div>
  </div>
  </details>
