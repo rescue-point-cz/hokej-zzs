@@ -1,3 +1,4 @@
+import {ready} from '../../../db/consult06.mjs'
 import {initialize,list,advance,assign,assignMany,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
@@ -17,7 +18,10 @@ export async function onRequest({request:r,env}){
   const actor=await session(db,r)
   if(!actor)return reply(401)
   const roles=(await db.prepare('SELECT role FROM velin_roles WHERE account=? AND year=?').bind(actor.id,year).all()).results
-  if(!roles.length)return reply(403)
+  if(!roles.length){
+   if(r.method!=='GET'||!await ready(db)||!await db.prepare('SELECT 1 FROM velin_consult06 WHERE account=? AND year=2027').bind(actor.id).first())return reply(403)
+   roles.push({role:'consultant'})
+  }
   const manager=roles.some(x=>['admin','organizer'].includes(x.role))
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
@@ -75,6 +79,6 @@ export async function onRequest({request:r,env}){
   // Only for the TEST client. Separate from the bearer token and database lookup hash.
   const workspace=r.headers.get('X-Velin-Workspace')==='05d'
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
-  return reply(200,{...workspace,account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
+  return reply(200,{...workspace,account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:roles[0].role==='consultant'?[]:await list(...args)})
  }catch{return reply(503)}
 }

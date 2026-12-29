@@ -12,7 +12,8 @@ function node(parent,tag,text=''){
 function button(parent,text,fn){
  const b=node(parent,'button',text);b.type='button';b.onclick=fn;return b
 }
-const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport'}
+const consult06=consultation06({el,call,node,button})
+const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
 let expiresTimer,issued=null,authBusy=false
 let webEpoch=0, readOrganizerDraft=null, returningAccounts=null
@@ -134,7 +135,7 @@ function hideAccounts(){
  rowsCache=[]
  el('accountSummary').textContent=el('findAccount').value=el('stateFilter').value=el('pasteLink').value=el('secretTitle').textContent=''
  el('addUser').open=false
- el('review').checked=false
+ role.selectedIndex=0;el('review').checked=false;role.onchange()
  el('authName').value=''
  clearTimeout(expiresTimer)
  login.hidden=signed.hidden=manage.hidden=el('secretBox').hidden=true
@@ -341,7 +342,7 @@ async function auth(action,fields={}){
   if(document.hidden&&!result.key&&!result.invite)return
   if(result.key||result.invite){
    issued={...result,name:fields.account};reveal()
-   manage.hidden=true;el('newName').value='';el('review').checked=false
+   manage.hidden=true;el('newName').value='';role.selectedIndex=0;el('review').checked=false;role.onchange()
    message(result.key?'Klíč je připravený.':'Pozvánka je připravená k předání.');return
   }
   if(result.accounts){showAccounts(result.accounts);message('Účty načteny.');return}
@@ -385,7 +386,10 @@ for(const id of ['logout','logoutAll'])el(id).onclick=()=>auth(id)
 accounts.onclick=()=>{if(manage.hidden)return auth('accounts');resetWebContact();manage.hidden=true}
 const role=el('newRole')
 for(const [id,title] of Object.entries(roles))if(id!=='admin')role.add(new Option(title,id))
-role.onchange=()=>{team.hidden=role.value!=='leader';team.required=!team.hidden}
+role.onchange=()=>{team.hidden=role.value!=='leader';team.required=!team.hidden
+ el('review').disabled=role.value==='consultant'
+ if(el('review').disabled)el('review').checked=true
+}
 team.onchange=()=>{
  if(!team.value||el('newName').value)return
  const slug=team.value.toLowerCase().normalize('NFD').replace(/[^a-z0-9_-]/g,'').slice(0,24)
@@ -582,6 +586,7 @@ function resumeView(){
  if(v.accountsView)void restoreAccounts(v)
 }
 function clear(keep=false){
+ consult06.reset()
  window.HokejDialog?.dismiss()
  if(!keep)resetWorkspace()
  haveY=false
@@ -1046,6 +1051,8 @@ async function sendComment(t){
 function render(){
  if(!data||editing)return
  identify()
+ consult06.show(data)
+ if(data.roles.includes('consultant')){panel.hidden=true;renderedDay=pragueDay();return}
  const {items,manager,tournament:t,teams}=data
  const writable=['open','draft'].includes(t.phase)
  panel.hidden=false;init.hidden=!manager||!writable
@@ -1210,7 +1217,7 @@ document.addEventListener('visibilitychange',()=>{
  else if(!authBusy)sync()
 })
 addEventListener('pageshow',()=>sync())
-setInterval(()=>{if(!document.hidden&&(!panel.hidden||paused)&&!editing&&!authBusy)sync()},30000)
+setInterval(()=>{if(!document.hidden&&(!panel.hidden||paused||data?.roles.includes("consultant"))&&!editing&&!authBusy)sync()},30000)
 watchWorkspace(!initial)
 return initial
 })()

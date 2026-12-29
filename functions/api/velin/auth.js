@@ -1,3 +1,4 @@
+import {ready,setup} from '../../../db/consult06.mjs'
 import {cookieHash,cookieName,digest,host,payload,random,session} from '../../../db/session.mjs'
 const lifetime=1800
 const reply=(status,data={error:status},token)=>Response.json(data,{status,headers:{
@@ -23,7 +24,8 @@ export async function onRequest({request:r,env}){
  const exact=(...keys)=>Object.keys(b).length===keys.length+1&&keys.every(k=>Object.hasOwn(b,k))
  const db=env.HOKEJ_TEST
  try{
-  const sql=(q,...v)=>db.prepare(q).bind(...v)
+  let extended=false
+  const sql=(q,...v)=>db.prepare(extended?q.replaceAll('velin_roles','velin_access06'):q).bind(...v)
   const old=await cookieHash(r)
   if(b.action==='logout'&&exact()){
    if(old)await sql('DELETE FROM velin_sessions WHERE digest=?',old).run()
@@ -33,6 +35,7 @@ export async function onRequest({request:r,env}){
    const row=await sql('SELECT salt FROM velin_config WHERE id=1').first()
    return reply(200,{salt:row.salt})
   }
+  if(['preview','join','login','activate'].includes(b.action))extended=await ready(db)
   if(b.action==='preview'&&exact('account','invite')){
    if(limited(r.headers.get('CF-Connecting-IP')))return reply(429)
    if(!accountName(b.account)||typeof b.invite!=='string'||!/^[a-f0-9]{64}$/.test(b.invite))return reply(410)
@@ -100,6 +103,7 @@ export async function onRequest({request:r,env}){
    JOIN velin_sessions s ON s.account=u.id WHERE s.digest=? AND s.expires_at>unixepoch()
    AND u.active=1 AND a.role='admin' AND a.year=2027)`
   if(!await sql('SELECT 1 WHERE '+admin,old).first())return reply(403)
+  extended=await ready(db)
   if(b.action==='accounts'&&exact()){
    const accounts=(await sql(`SELECT a.account,a.role,a.team,u.active,n.name,
     CASE WHEN k.login IS NOT NULL AND k.review=1 THEN 'review' WHEN k.login IS NOT NULL THEN 'active' WHEN k.until_at>unixepoch() THEN 'pending' WHEN k.invite IS NOT NULL THEN 'expired' ELSE 'inactive' END AS state,k.until_at,CASE WHEN k.review=1 AND k.login IS NOT NULL THEN k.revision END AS revision,
@@ -141,13 +145,18 @@ export async function onRequest({request:r,env}){
    return unlocked.meta.changes===1?reply(200,{unlocked:true}):reply(409)
   }
   if(b.action==='invite'&&(exact('account','role','team')||exact('account','role','team','review')&&typeof b.review==='boolean')){
-   if(!['organizer','crew','sport','finance','leader'].includes(b.role))return reply(400)
+   if(!['organizer','crew','sport','finance','leader','consultant'].includes(b.role))return reply(400)
    if(b.role==='leader'){
     if(typeof b.team!=='string'||!await sql("SELECT 1 FROM registrations WHERE year=2027 AND team=? AND status='confirmed'",b.team).first())return reply(400)
    }else if(b.team!==null)return reply(400)
+   if(b.role==='consultant'){
+    if(!extended)await setup(db)
+    b.review=true
+   }
    const sub='local:'+crypto.randomUUID()
    const [created]=await db.batch([
     sql(`INSERT INTO users(id,subject) SELECT ?,? WHERE ${admin} ON CONFLICT(id) DO NOTHING`,id,sub,old),
+    b.role==='consultant'?sql('INSERT INTO velin_consult06(account,year) SELECT ?,2027 WHERE changes()=1',id):
     b.role==='crew'?sql('INSERT INTO velin_crew SELECT ?,2027 WHERE changes()=1',id):
     sql('INSERT INTO role_assignments(account,year,role,team) SELECT ?,2027,?,? WHERE changes()=1',id,b.role,b.team),
     sql('INSERT INTO velin_keys(account,invite,until_at,review,review_policy) SELECT ?,?,unixepoch()+86400,?,? WHERE changes()=1',id,hashed,Number(b.review===true),Number(b.review===true)),audit])

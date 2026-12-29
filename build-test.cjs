@@ -40,7 +40,7 @@ write('velin-2027.html',velin
 write('shared.css',read('shared.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* WEB 05e TEST | organizer: '+contactSetup+' */\n'+read('shared.js'))
+write('shared.js','/* VELÍN 06 TEST | organizer: '+contactSetup+' */\n'+read('consult06.js')+'\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;

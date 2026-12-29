@@ -186,3 +186,17 @@
 #shared #webContact05 form[hidden]{display:none}
 #shared #webContact05 form button[type=submit]{background:#ffd05c;color:#061a30;font-weight:bold}
 #shared #webContact05 h4{margin:16px 0 2px}
+
+#consult06{margin:14px 0;padding:16px;background:linear-gradient(125deg,#102c47,#07192c);border:1px solid #345774;border-top:3px solid #7ae9c3;border-radius:14px;color:#e5f4ff;overflow-wrap:anywhere}
+#consult06 summary{cursor:pointer;color:#a6f5dc;font-weight:bold;padding:10px 0;font-size:19px}
+#consult06 :is(p,small){color:#c6dcec;line-height:1.55;white-space:pre-line;margin:6px 0 12px}
+#consult06 .nav06{display:flex;flex-wrap:wrap;gap:6px;border-block:1px solid #345774;padding:12px 0;margin:12px 0}
+#consult06 button,#consult06 select{min-height:44px;max-width:100%;white-space:normal;margin:3px 0}
+#consult06 [aria-pressed=true]{background:#ce103c;color:white;border-color:#ff597b}
+#consult06 article{padding:14px 16px;margin:10px 0;background:#112f4b;border-radius:10px;border-left:3px solid #6fcdec}
+#consult06 h4{margin:4px 0;color:#fff;font-size:17px}
+#consult06 strong{color:#92efcb}
+#consult06 textarea{width:100%;display:block;background:#061b30;color:white;padding:10px;font:16px/1.5 Arial;border:1px solid #6495b9;border-radius:8px;margin:6px 0}
+#consult06 [role=status]{color:#ffdc95}
+#consult06[aria-busy=true] button{pointer-events:none;opacity:.65}
+@media(max-width:600px){#consult06{padding:10px}#consult06 .nav06{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#consult06 .nav06 button{font-size:14px;padding:6px}#shared #newRole{max-width:100%;min-width:0;width:100%}}
