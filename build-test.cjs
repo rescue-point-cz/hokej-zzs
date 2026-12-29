@@ -37,7 +37,10 @@ write('velin-2027.html',velin
  .replace('<main id="prehled">','<div class="wrap" style="padding-block:12px"><button id="syncToggle" class="red">Společné úkoly</button></div><main id="prehled">')
  .replace('</body>',read('shared.html').replace('<section ','<section hidden ')+'<script src="/shared.js"></script></body>')
  .replace('</head>','<link rel="stylesheet" href="/shared.css"></head>'))
-for(const f of ['shared.js','shared.css'])write(f,read(f))
+write('shared.css',read('shared.css'))
+// Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
+const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
+write('shared.js','/* WEB 05b TEST | organizer: '+contactSetup+' */\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
