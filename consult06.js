@@ -4,9 +4,8 @@ function plan06(){
  const pair=t=>'Plán '+money(t.estimate)+'  ·  Skutečnost '+money(t.actual)
  return [
   [], // Scheduled tasks and instructions are projected by the server.
-  data.teams.map(t=>[t.name,[t.yes?'Potvrzeno':'Čeká','Soupiska – '+states[t.roster],'Hráči '+t.players,'Lůžka '+t.beds,'Jídla '+t.food,t.paid?'Uhrazeno':'Neuhrazeno'].join(' · ')]),
-  [['Startovné za tým · '+money(data.fee),m.note],...m.totals.map(([name,t])=>[name,pair({estimate:t.plans?t.estimate:null,actual:t.paid?t.actual:null})]),
-   ...m.groups.flatMap(([group,items])=>items.filter(t=>!t.skip).map(t=>[group+' · '+t.name,pair(t)]))]
+  [], // Team details and expected fees are projected without private contacts.
+  m.groups.slice(1).flatMap(([group,items])=>items.filter(t=>!t.skip).map(t=>[group+' · '+t.name,pair(t)]))
  ]
 }
 function consultation06({el,call,node,button,end06,updated06,spinning06}){
@@ -105,13 +104,13 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    }else{
     button(bar,'Zpřístupnit konzultantům',async()=>{
      const token=seq,p=preview
-     if(await HokejDialog.ask({scope:'Velín · TEST',title:'Sdílet plán včetně financí?',text:'Tuto verzi uvidí všichni schválení konzultanti ročníku 2027. Zkontroluj také texty návodů a finančních položek. Pozvánka se neodešle.',ok:'Sdílet verzi'})&&token===seq)request({action:'publish',rev:p.rev,local:p.plan.slice(0,3),shared:p.plan.slice(3)})
+     if(await HokejDialog.ask({scope:'Velín · TEST',title:'Sdílet plán včetně financí?',text:'Tuto verzi uvidí všichni schválení konzultanti ročníku 2027. Zkontroluj také texty návodů a finančních položek. Pozvánka se neodešle.',ok:'Sdílet verzi'})&&token===seq)request({action:'publish',rev:p.rev,teamRev:p.teamRev,local:p.plan.slice(0,3),shared:p.plan.slice(3)})
     }).className='red'
     button(bar,'Zrušit náhled',()=>{preview=null;render()})
    }
   }
   node(pane,'h3',preview?'Náhled před sdílením':plan?'Verze '+current.rev+' · '+stamp(current.stamp):'Zatím bez sdíleného plánu')
-  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy v plánu a finance pocházejí z tohoto zařízení. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
+  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy a plán startovného vycházejí ze sdílené evidence. Ostatní finanční položky pocházejí z tohoto zařízení. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
   const options=plan?[0,1,2,3,4]:[]
   if(!preview)options.push(5)

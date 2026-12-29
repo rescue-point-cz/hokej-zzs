@@ -31,6 +31,7 @@ function spinning06(b,on){
   b.disabled=false;b.removeAttribute('aria-busy')
  }
 }
+const registry=teams06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
@@ -640,6 +641,7 @@ function resumeView(){
 function clear(keep=false){
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
+ registry.reset()
  consult06.reset()
  window.HokejDialog?.dismiss()
  if(!keep)resetWorkspace()
@@ -1105,12 +1107,13 @@ async function sendComment(t){
 function render(){
  if(!data||editing)return
  identify()
+ registry.show(data)
  consult06.show(data)
  if(data.roles.includes('consultant')){panel.hidden=true;renderedDay=pragueDay();return}
  const {items,manager,tournament:t,teams}=data
  const writable=['open','draft'].includes(t.phase)
  panel.hidden=false;init.hidden=!manager||!writable
- el('syncEvent').textContent=[t.year,t.arena,t.city,manager?teams.filter(x=>x.status==='confirmed').length+' potvrzených týmů':'',writable?'':'Pouze pro čtení'].filter(Boolean).join(' · ')
+ el('syncEvent').textContent=[t.year,t.arena,t.city,manager?teams.filter(x=>x.status==='confirmed').length+' potvrzených přihlášek':'',writable?'':'Pouze pro čtení'].filter(Boolean).join(' · ')
  renderedDay=pragueDay()
  const selected=groupMenu()
  const q=fold(search.value)

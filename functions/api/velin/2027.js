@@ -1,3 +1,4 @@
+import {register06,save06} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
 import {initialize,list,advance,assign,assignMany,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
@@ -27,6 +28,12 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'){
    if(!b||typeof b.action!=='string'||bulk!==(b.action==='assignMany'))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='saveTeam'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev','row')&&!exact('account','rev','rate')&&!exact('account','rev','row','link'))return reply(400)
+    const result=await save06(db,actor,await cookieHash(r),b)
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='initialize'&&exact()){
     if(!manager)return reply(403)
     return reply(200,{added:await initialize(...args)})
@@ -74,11 +81,11 @@ export async function onRequest({request:r,env}){
   if(!tournament)return reply(404)
   const people=manager?(await db.prepare(`SELECT DISTINCT u.id,a.role,n.name FROM users u JOIN velin_roles a ON a.account=u.id LEFT JOIN velin_names n ON n.account=u.id AND n.year=a.year
     WHERE a.year=? AND u.active=1 AND a.role<>'leader' ORDER BY u.id`).bind(year).all()).results:[]
-  const teams=manager?(await db.prepare(`SELECT team,label,status FROM registrations WHERE year=? ORDER BY label`).bind(year).all()).results:[]
+  const teams=manager?(await db.prepare(`SELECT team,label,status FROM registrations WHERE year=? ORDER BY label,team`).bind(year).all()).results:[]
   const name=await db.prepare('SELECT name FROM velin_names WHERE year=? AND account=?').bind(year,actor.id).first().then(row=>row?.name??null)
   // Only for the TEST client. Separate from the bearer token and database lookup hash.
   const workspace=r.headers.get('X-Velin-Workspace')==='05d'
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
-  return reply(200,{...workspace,account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:roles[0].role==='consultant'?[]:await list(...args)})
+  return reply(200,{...workspace,...(manager?{teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:roles[0].role==='consultant'?[]:await list(...args)})
  }catch{return reply(503)}
 }

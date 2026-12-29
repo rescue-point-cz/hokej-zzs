@@ -1,3 +1,4 @@
+import {register06,setupTeams06} from '../../../db/teams06.mjs'
 import {host,session,payload,cookieHash} from '../../../db/session.mjs'
 import {ready,setup} from '../../../db/consult06.mjs'
 const reply=(status,data=status<300?{ok:true}:{error:status})=>Response.json(data,{status,headers:{
@@ -33,7 +34,7 @@ export async function onRequest({request:r,env}){
   const current='(SELECT COALESCE(MAX(rev),0) FROM velin_plan06)=?'
   if(b.action==='preview'||b.action==='publish'){
    if(!Array.isArray(b.local)||b.local.length!==3||!b.local.every(rows))return reply(400)
-   const teams=(await db.prepare('SELECT label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
+   const teams=(await db.prepare('SELECT team,label,status FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
    const duties=(await db.prepare(`SELECT t.label,t.area,d.state,reg.label AS club,p.instructions,p.goal,p.tip,
     COALESCE(d.due,date(v.starts,'-'||p.days||' days')) AS due
     FROM duties d JOIN duty_templates t ON d.template=t.id JOIN tournaments v ON v.year=d.year
@@ -44,11 +45,17 @@ export async function onRequest({request:r,env}){
    const heading=t=>[t.club,t.area,t.due||'Bez termínu',labels[t.state]||t.state].filter(Boolean).join(' · ')
    const timeline=[...duties].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||a.label.localeCompare(b.label,'cs'))
     .map(t=>[t.label,[heading(t),t.instructions,t.goal&&'Cíl · '+t.goal,t.tip&&'Tip · '+t.tip].filter(Boolean).join('\n')])
-   const snapshot=[timeline,b.local[1],b.local[2],teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,heading(t)])]
-   if(b.action==='preview')return reply(200,{account:id,rev,plan:snapshot})
-   if(JSON.stringify(timeline)!==JSON.stringify(b.local[0])||b.rev!==rev||JSON.stringify(snapshot.slice(3))!==JSON.stringify(b.shared))return reply(409)
+   const register=await register06(db,teams)
+   const extra=b.action==='preview'?b.local[2]:b.local[2].slice(register.finance.length)
+   const snapshot=[timeline,register.plan,[...register.finance,...extra],teams.map(t=>[t.label,labels[t.status]||t.status]),duties.map(t=>[t.label,heading(t)])]
+   if(!snapshot.every(rows))return reply(400)
+   if(b.action==='preview')return reply(200,{account:id,rev,plan:snapshot,teamRev:register.rev})
+   if((b.teamRev??0)!==register.rev)return reply(409)
+   if(JSON.stringify(snapshot.slice(0,3))!==JSON.stringify(b.local)||b.rev!==rev||JSON.stringify(snapshot.slice(3))!==JSON.stringify(b.shared))return reply(409)
    if(!installed)await setup(db)
-   const saved=await sql(`INSERT INTO velin_plan06(rev,stamp,author,body) SELECT ?,unixepoch(),?,? WHERE ${guard} AND ${current}`,rev+1,id,JSON.stringify(snapshot),hash,id,rev).run()
+   await setupTeams06(db)
+   const saved=await sql(`INSERT INTO velin_plan06(rev,stamp,author,body) SELECT ?,unixepoch(),?,? WHERE ${guard} AND ${current}
+    AND (SELECT COALESCE(MAX(rev),0) FROM velin_teams06)=?`,rev+1,id,JSON.stringify(snapshot),hash,id,rev,register.rev).run()
    return reply(saved.meta.changes?201:409)
   }
   if(!installed)return reply(409)

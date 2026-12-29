@@ -220,3 +220,17 @@
 #shared #accountStatus06,#shared #consult06 p[role=status]{color:#8ce4ff;font-size:14px}
 #shared #accountStatus06.warn,#shared #consult06 p[role=status].warn{color:#ffdc81}
 #shared #accountStatus06:empty{display:none}
+
+#shared #teams06{border:1px solid #416384;border-top:3px solid #81ebd4;border-radius:12px;padding:8px clamp(10px,2vw,20px);background:#0b2138;overflow-wrap:anywhere;scroll-margin-top:85px}
+#teams06 :is(.cards06,.fields06,.stats06){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;margin:12px 0}
+#teams06 .stats06{grid-template-columns:repeat(4,1fr)}
+#teams06 :is(.stats06>div,article){padding:12px;border-radius:10px;background:#13304c;border:1px solid #355676}
+#teams06 .stats06 strong{display:block;color:#9ef9d4;font-size:clamp(18px,2vw,26px)}
+#teams06 article[data-state=confirmed]{border-left:4px solid #80e7bd}
+#teams06 article h3,#teams06 article p{margin:8px 0}
+#teams06 article button{margin-top:12px;width:100%}
+#teams06 :is(.extra06,[role=alert]){color:#ffdc81}
+#teams06 [role=status]{color:#8bf6d6}
+#teams06 :is(input,select){width:100%}
+#teams06 .ops :is(input,select){flex:1 1 200px}
+@media(max-width:720px){#teams06 .stats06{grid-template-columns:repeat(2,minmax(0,1fr))}}
