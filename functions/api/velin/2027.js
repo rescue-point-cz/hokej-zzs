@@ -4,7 +4,7 @@ const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
  'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Vary':'Cookie','X-Robots-Tag':'noindex'
 }})
-import {session,payload} from '../../../db/session.mjs'
+import {session,payload,cookieHash,digest} from '../../../db/session.mjs'
 export {digest} from '../../../db/session.mjs'
 export async function onRequest({request:r,env}){
  if(r.url!==origin+'/api/velin/2027'||env.VELIN_SYNC!=='enabled')return reply(404)
@@ -72,6 +72,9 @@ export async function onRequest({request:r,env}){
     WHERE a.year=? AND u.active=1 AND a.role<>'leader' ORDER BY u.id`).bind(year).all()).results:[]
   const teams=manager?(await db.prepare(`SELECT team,label,status FROM registrations WHERE year=? ORDER BY label`).bind(year).all()).results:[]
   const name=await db.prepare('SELECT name FROM velin_names WHERE year=? AND account=?').bind(year,actor.id).first().then(row=>row?.name??null)
-  return reply(200,{account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
+  // Only for the TEST client. Separate from the bearer token and database lookup hash.
+  const workspace=r.headers.get('X-Velin-Workspace')==='05d'
+   ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
+  return reply(200,{...workspace,account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:await list(...args)})
  }catch{return reply(503)}
 }

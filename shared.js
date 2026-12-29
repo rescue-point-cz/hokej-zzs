@@ -27,7 +27,7 @@ async function loadWebContact(rows,restore=null){
  const epoch=webEpoch,year=2027,path='/api/velin/organizer'
  let info
  try{info=await call({action:'list',year},path)}
- catch(e){if(epoch===webEpoch)returningAccounts=null;if(epoch===webEpoch&&e!==403)message('Veřejný kontakt teď nelze načíst. Zkus obnovit účty.',true);return}
+ catch(e){if(epoch===webEpoch){returningAccounts=null;if(e===403)eraseWorkspace()}if(epoch===webEpoch&&e!==403)message('Veřejný kontakt teď nelze načíst. Zkus obnovit účty.',true);return}
  if(epoch!==webEpoch)return
  returningAccounts=null
  if(document.hidden||manage.hidden||!data?.roles.includes('admin')||info.year!==year||data.expires*1000<=Date.now())return
@@ -60,8 +60,8 @@ async function loadWebContact(rows,restore=null){
  }
  function choice(id,label,person){
   const line=node(choices,'label'),radio=node(line,'input')
-  radio.type='radio';radio.name='web05leader'
-  radio.checked=!!current&&current.leader===id
+  radio.type='radio';radio.value=JSON.stringify(id);radio.name='web05leader'
+  radio.checked=(!prior||prior.revision!==revision)&&!!current&&current.leader===id
   node(line,'span',label)
   const select=()=>{
    if(selected===id&&!form.hidden)return
@@ -86,14 +86,18 @@ async function loadWebContact(rows,restore=null){
   choice(a.account,(a.name||a.account)+' · '+(club?.label||a.team),a.name)
  }
  choice(null,'Jiný pořadatel mimo vedoucí týmů','')
- if(prior&&form.hidden)node(box,'p','Kontakt nebo výběr vedoucích se změnil. Zkontroluj aktuální stav.')
+ if(prior&&form.hidden){
+  for(const input of choices.querySelectorAll('input'))input.checked=!!current&&input.value===JSON.stringify(current.leader)
+  node(box,'p','Kontakt nebo výběr vedoucích se změnil. Zkontroluj aktuální stav.')
+ }
  if(restore&&typeof window!=='undefined')window.scrollTo({top:restore.y,behavior:'instant'})
- button(form,'Zrušit',()=>{form.hidden=true;selected=undefined;loadWebContact(rows)})
+ button(form,'Zrušit',()=>{eraseWorkspace();form.hidden=true;selected=undefined;loadWebContact(rows)})
  form.onsubmit=async e=>{
   e.preventDefault()
   if(epoch!==webEpoch||save.disabled||selected===undefined)return
   const draft={action:'publish',year,revision:current?.revision||0,leader:selected,name:name.value.trim(),phone:phone.value.trim(),email:email.value.trim(),confirmed:true}
   if(!confirm('Zveřejnit tento kontakt pro ročník '+year+' v TESTU?\n\n'+[draft.name,draft.phone,draft.email].join('\n')+'\n\nPotvrzuji, že údaje lze zveřejnit.'))return
+  eraseWorkspace()
   for(const field of box.querySelectorAll('input,button'))field.disabled=true
   try{
    await call(draft,path)
@@ -108,6 +112,7 @@ async function loadWebContact(rows,restore=null){
    for(const field of box.querySelectorAll('input,button'))field.disabled=false
   }
  }
+ void checkpoint()
 }
 
 function hideAccounts(){
@@ -176,6 +181,7 @@ function drawAccounts(){
   node(row,'span',stateNames[state])
   node(row,'h4',a.name||a.account)
   if(a.name)node(row,'small','Přihlášení · '+a.account)
+  row.dataset.key=JSON.stringify([a.account,a.role,a.team])
   const detailsName=node(row,'details')
   node(detailsName,'summary','Zobrazované jméno')
   const form=node(detailsName,'form');form.className='ops'
@@ -227,6 +233,13 @@ function showAccounts(rows,restore=null){
  for(const t of data.teams.filter(t=>t.status==='confirmed'))team.add(new Option(t.label,t.team))
  role.onchange()
  drawAccounts()
+ if(restore){
+  el('addUser').open=!!restore.inviteOpen
+  for(const row of el('accountList').querySelectorAll('article')){
+   const state=restore.expanded?.find(a=>a[0]===row.dataset.key)
+   if(state)row.querySelectorAll('details').forEach((d,i)=>d.open=!!state[i+1])
+  }
+ }
  return loadWebContact(rows,restore)
 }
 function setupLogin(){
@@ -293,6 +306,7 @@ async function auth(action,fields={}){
  const seq=++sequence
  authBusy=true
  if(exit){issued=null;clear()}
+ else if(['login','activate','join'].includes(action))resetWorkspace()
  message('Ověřuji…')
  try{
   if(typeof fields.password==='string'){
@@ -334,7 +348,7 @@ async function auth(action,fields={}){
   if(e===409&&action==='join'){message('Na tomto zařízení je někdo přihlášený. Odhlas ho a znovu otevři pozvánku.',true);return}
   message(exit?'Odhlášení se nepodařilo potvrdit. Obnov připojení a zkus to znovu.':
    ({400:'Zkontroluj jméno, roli a tým.',401:'Přístup se nepodařilo ověřit. Zkontroluj jméno a heslo. Po osmi chybných pokusech počkej pět minut.',403:'Chybí oprávnění.',409:'Účet už existuje nebo ho nelze změnit.',429:'Příliš mnoho pokusů. Počkej minutu.'})[e]||'Akci se nepodařilo potvrdit. Při ztrátě kódu si vyžádej novou pozvánku.',true)
- }finally{authBusy=false}
+ }finally{authBusy=false;void checkpoint()}
 }
 function enter(action){
  const code=el('authCode').value.trim()
@@ -366,7 +380,87 @@ el('inviteForm').onsubmit=e=>{
  e.preventDefault()
  return auth('invite',{account:el('newName').value.trim(),role:role.value,review:!!el('review').checked,team:role.value==='leader'?team.value:null})
 }
-// Tab-local and short-lived. Never retain account management, credentials or task lists.
+// WEB 05d. One encrypted snapshot per tab. Never persist credentials, invitations,
+// account lists or server responses. The key is available only in the active session.
+const slot='velin:2027:05d'
+let key=null,keySession=null,generation=0,opening=false,haveY=false
+function eraseWorkspace(){
+ generation++
+ try{sessionStorage.removeItem(slot);sessionStorage.removeItem(slot+':y')}catch{}
+}
+function resetWorkspace(){
+ key=keySession=null;opening=false;eraseWorkspace()
+}
+function stored(){
+ try{
+  const raw=sessionStorage.getItem(slot)
+  if(!raw)return null
+  const record=JSON.parse(raw)
+  if(record.until>Date.now()&&raw.length<1000000)return record
+ }catch{}
+ eraseWorkspace()
+ return null
+}
+function rememberY(){
+ if(!haveY||!data||root.hidden||panel.hidden||document.hidden)return
+ try{sessionStorage.setItem(slot+':y',String(window.scrollY))}catch{}
+}
+async function checkpoint(){
+ if(!key||!data||document.hidden||opening||issued||authBusy||invitation||root.hidden||panel.hidden)return
+ const v=captureView()
+ if(!v||v.expires*1000<=Date.now())return
+ const id=++generation
+ try{
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const bytes=new TextEncoder().encode(JSON.stringify({...v,drafts:[...v.drafts]}))
+  const sealed=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes))
+  if(generation!==id)return
+  let text=''
+  for(let i=0;i<sealed.length;i+=8192)text+=String.fromCharCode(...sealed.subarray(i,i+8192))
+  sessionStorage.setItem(slot,JSON.stringify({until:v.expires*1000,iv:[...iv],body:btoa(text)}))
+  haveY=true;rememberY()
+ }catch{
+  if(id===generation){eraseWorkspace();message('Koncept se nepodařilo uchovat pro návrat na stránku.',true)}
+ }
+}
+async function unlockWorkspace(fresh,secret,seq){
+ const record=stored()
+ try{
+  if(!/^[a-f0-9]{64}$/.test(secret))throw Error()
+  const bytes=Uint8Array.from(secret.match(/../g),s=>parseInt(s,16))
+  const k=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
+  if(seq!==sequence)return
+  key=k;keySession=secret
+  if(!record||invitation||paused)return
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(record.iv)},k,
+   Uint8Array.from(atob(record.body),c=>c.charCodeAt(0)))
+  if(seq!==sequence)return
+  const v=JSON.parse(new TextDecoder().decode(plain))
+  if(!sameAccess(v,fresh)||v.expires*1000<=Date.now())throw Error()
+  v.drafts=new Map(v.drafts)
+  const y=sessionStorage.getItem(slot+':y')
+  if(y!==null&&Number.isFinite(+y))v.y=Math.max(0,+y)
+  paused=v
+ }catch{
+  if(seq===sequence)eraseWorkspace()
+ }
+}
+function watchWorkspace(auto){
+ const later=()=>queueMicrotask(checkpoint)
+ for(const name of ['input','change','click'])root.addEventListener(name,later)
+ root.addEventListener('toggle',later,true)
+ addEventListener('scroll',rememberY,{passive:true})
+ addEventListener('pagehide',()=>{
+  if(data){sequence++;busy=false;pauseView()}
+  // A page in the back/forward cache must also recheck the newest snapshot.
+  if(stored()){forgetView();key=keySession=null;opening=true}
+ })
+ if(auto&&!invitation&&!location.hash&&stored()){
+  opening=true
+  show(true)
+ }
+}
+
 let paused=null, pauseTimer
 function forgetView(){
  paused=null
@@ -380,7 +474,9 @@ function sameAccess(a,b){
 function rememberAccounts(){
  if(returningAccounts)return returningAccounts
  if(manage.hidden||!data?.roles.includes('admin'))return null
- return {query:el('findAccount').value,filter:el('stateFilter').value,draft:readOrganizerDraft?.()||null}
+ const expanded=[...el('accountList').querySelectorAll('article')].map(row=>
+  [row.dataset.key,...[...row.querySelectorAll('details')].map(d=>d.open)]).filter(row=>row.slice(1).some(Boolean))
+ return {expanded,inviteOpen:el('addUser').open,query:el('findAccount').value,filter:el('stateFilter').value,draft:readOrganizerDraft?.()||null}
 }
 async function restoreAccounts(v){
  const saved=v.accountsView
@@ -398,9 +494,10 @@ async function restoreAccounts(v){
   if(epoch===webEpoch)message('Správu účtů nelze obnovit. Otevři ji znovu.',true)
  }finally{
   if(returningAccounts===saved)returningAccounts=null
+  if(epoch===webEpoch&&!document.hidden)void checkpoint()
  }
 }
-function pauseView(){
+function captureView(){
  const form=editing?list.querySelector('form'):null
  const id=form?.closest('article')?.dataset.id
  const task=id&&data.items.find(d=>d.id===id)
@@ -415,11 +512,15 @@ function pauseView(){
   draft:task?{id,version:task.version,who:form.querySelector('select')?.value,
    group:form.querySelector('input')?.value,reason:form.querySelector('textarea')?.value}:null
  }:null
+ return view
+}
+function pauseView(){
+ const view=captureView()
  const pending=view||(!data&&!authBusy?paused:null)
- clear()
+ clear(true)
  if(pending&&pending.expires*1000>Date.now()){
   paused=pending
-  pauseTimer=setTimeout(forgetView,pending.expires*1000-Date.now())
+  pauseTimer=setTimeout(()=>{forgetView();resetWorkspace()},pending.expires*1000-Date.now())
  }
 }
 function resumeView(){
@@ -465,7 +566,9 @@ function resumeView(){
  if(typeof window!=='undefined')window.scrollTo({top:v.y,behavior:'instant'})
  if(v.accountsView)void restoreAccounts(v)
 }
-function clear(){
+function clear(keep=false){
+ if(!keep)resetWorkspace()
+ haveY=false
  forgetThreads()
  forgetView()
  closeBulk()
@@ -983,6 +1086,7 @@ async function call(body,path='/api/velin/2027'){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
  try{
   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
+    ...(!body?{headers:{'X-Velin-Workspace':'05d'}}:{}),
     ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(body.action==='assignMany'?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw res.status
   return await res.json()
@@ -1007,13 +1111,23 @@ async function sync(body){
   }
   const fresh=await call()
   if(seq!==sequence)return
+  const secret=fresh.workspaceKey
+  delete fresh.workspaceKey
+  if(fresh.expires*1000<=Date.now())throw 401
+  if(keySession&&keySession!==secret){issued=null;clear()}
   if(body||renderedDay!==pragueDay()||JSON.stringify(data)!==JSON.stringify(fresh)){
    if(paused&&!sameAccess(paused,fresh))issued=null
    if(data&&!sameAccess({account:data.account,manager:data.manager,roles:JSON.stringify([...data.roles].sort()),year:data.tournament.year,expires:data.expires},fresh)){
     issued=null;clear()
    }
+   if(!key||opening){
+    await unlockWorkspace(fresh,secret,seq)
+    if(seq!==sequence)return
+    opening=false
+   }
    data=fresh
    resumeView()
+   if(!returningAccounts)void checkpoint()
    if(issued?.invite&&data.roles.includes("admin"))reveal()
   }else if(thread)loadThread(thread)
 
@@ -1044,7 +1158,10 @@ function show(on){
  document.querySelectorAll('header nav a[href^="#"]').forEach(a=>a.hidden=on)
  document.querySelector('header .test').textContent=on?'TEST · Společné úkoly':'TEST · Ukázková data'
  toggle.textContent=on?'← Místní ukázka':'Společné úkoly'
- notice='';clear()
+ // A deliberate switch to the demo keeps the encrypted shared workspace.
+ if(!on&&data){rememberY();key=keySession=null;opening=!!stored()}
+ if(on&&!invitation&&stored())opening=true
+ notice='';clear(opening)
  if(on){message('Ověřuji přístup…');return sync()}
 }
 toggle.onclick=()=>{invitation=null;return show(root.hidden)}
@@ -1052,6 +1169,7 @@ function fromLink(){
  if(typeof location==='undefined'||!location.hash.startsWith('#pozvanka='))return
  const value=location.hash
  history.replaceState(null,'',location.pathname)
+ resetWorkspace()
  invitation=null
  if(!parseLink('https://hokej-app-test.habza.cz/velin-2027'+value)){
   show(true)?.then(()=>message('Odkaz je neúplný. Otevři celou pozvánku od pořadatele.',true))
@@ -1072,5 +1190,6 @@ document.addEventListener('visibilitychange',()=>{
 })
 addEventListener('pageshow',()=>sync())
 setInterval(()=>{if(!document.hidden&&(!panel.hidden||paused)&&!editing&&!authBusy)sync()},30000)
+watchWorkspace(!initial)
 return initial
 })()
