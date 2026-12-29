@@ -43,7 +43,7 @@ body.work07{background:#061221;padding-left:230px}
 #dash07 .top07 svg:last-child,#dash07 .line07 svg:last-child{width:16px;color:#9eb6ce}
 #dash07 .num07{font:700 34px var(--sport);margin:6px 0 2px}
 #dash07 .num07 span{font-size:21px;color:var(--mut)}
-#dash07 progress{width:100%;height:5px;display:block;margin-top:12px;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#233e56}
+#dash07 progress{flex:0 0 5px;width:100%;height:5px;display:block;margin-top:12px;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#233e56}
 #dash07 progress::-webkit-progress-bar{background:#233e56}
 #dash07 progress::-webkit-progress-value{background:var(--tone)}
 #dash07 progress::-moz-progress-bar{background:var(--tone)}
