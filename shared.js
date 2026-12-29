@@ -15,7 +15,85 @@ function button(parent,text,fn){
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport'}
 const login=el('authForm'),manage=el('manage'),signed=el('signed'),accounts=el('accounts'),team=el('newTeam')
 let expiresTimer,issued=null,authBusy=false
+let webEpoch=0
+function resetWebContact(){
+ webEpoch++
+ el('webContact05')?.remove()
+}
+async function loadWebContact(rows){
+ resetWebContact()
+ const epoch=webEpoch,year=2027,path='/api/velin/organizer'
+ let info
+ try{info=await call({action:'list',year},path)}
+ catch(e){if(epoch===webEpoch&&e!==403)message('Veřejný kontakt teď nelze načíst. Zkus obnovit účty.',true);return}
+ if(epoch!==webEpoch||manage.hidden||!data?.roles.includes('admin')||info.year!==year)return
+ const box=document.createElement('section')
+ box.id='webContact05'
+ el('accountList').before(box)
+ const current=info.current
+ node(box,'h3','Pořadatel turnaje · '+year)
+ node(box,'p',current?'Na webu je '+current.name+' · '+current.phone+' · '+current.email:'Na webu je výchozí kontakt pro rok 2027.')
+ node(box,'small','Vyber jednoho vedoucího. Změní se pouze kontakt v Organizaci turnaje a v pokynech pro týmy.')
+ const choices=node(box,'div'),form=node(box,'form')
+ form.hidden=true
+ const heading=node(form,'h4')
+ function field(title,type,max){
+  const label=node(form,'label',title),input=node(label,'input')
+  input.type=type;input.maxLength=max;input.required=true;input.autocomplete='off'
+  return input
+ }
+ const name=field('Jméno pro web','text',80),phone=field('Veřejný telefon s předvolbou','tel',24),email=field('Veřejný e-mail','email',150)
+ phone.placeholder='+420 123 456 789'
+ const status=node(form,'p')
+ status.setAttribute('role','status')
+ const save=node(form,'button','Zkontrolovat a zveřejnit')
+ save.type='submit'
+ let selected
+ function choice(id,label,person){
+  const line=node(choices,'label'),radio=node(line,'input')
+  radio.type='radio';radio.name='web05leader'
+  radio.checked=!!current&&current.leader===id
+  node(line,'span',label)
+  radio.onclick=()=>{
+   selected=id
+   const old=id===null?(current?.leader===null?current:null):info.contacts.find(x=>x.leader===id)
+   name.value=person||old?.name||''
+   phone.value=old?.phone||'';email.value=old?.email||''
+   form.hidden=false;heading.textContent=label;status.textContent=''
+  }
+ }
+ const seen=new Set()
+ for(const a of rows){
+  if(a.role!=='leader'||seen.has(a.account)||!info.leaders.includes(a.account))continue
+  seen.add(a.account)
+  const club=data.teams.find(t=>t.team===a.team)
+  choice(a.account,(a.name||a.account)+' · '+(club?.label||a.team),a.name)
+ }
+ choice(null,'Jiný pořadatel mimo vedoucí týmů','')
+ button(form,'Zrušit',()=>{form.hidden=true;selected=undefined;loadWebContact(rows)})
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(epoch!==webEpoch||save.disabled||selected===undefined)return
+  const draft={action:'publish',year,revision:current?.revision||0,leader:selected,name:name.value.trim(),phone:phone.value.trim(),email:email.value.trim(),confirmed:true}
+  if(!confirm('Zveřejnit tento kontakt pro ročník '+year+' v TESTU?\n\n'+[draft.name,draft.phone,draft.email].join('\n')+'\n\nPotvrzuji, že údaje lze zveřejnit.'))return
+  for(const field of box.querySelectorAll('input,button'))field.disabled=true
+  try{
+   await call(draft,path)
+   if(epoch!==webEpoch)return
+   message('Kontakt byl uložen. Na webu se zobrazí po načtení stránky.')
+   await loadWebContact(rows)
+  }catch(err){
+   if(epoch!==webEpoch)return
+   if(err===403){resetWebContact();message('Změna není povolena.',true);return}
+   if(err===409){message('Údaje se změnily. Obnov účty a zkontroluj výběr.',true);return}
+   status.textContent=err===400?'Zkontroluj jméno, e-mail a telefon včetně + a předvolby.':'Uložení nelze potvrdit. Obnov účty a ověř kontakt.'
+   for(const field of box.querySelectorAll('input,button'))field.disabled=false
+  }
+ }
+}
+
 function hideAccounts(){
+ resetWebContact()
  signed.open=false
  rowsCache=[]
  el('accountSummary').textContent=el('findAccount').value=el('stateFilter').value=el('pasteLink').value=el('secretTitle').textContent=''
@@ -131,6 +209,7 @@ function showAccounts(rows){
  for(const t of data.teams.filter(t=>t.status==='confirmed'))team.add(new Option(t.label,t.team))
  role.onchange()
  drawAccounts()
+ loadWebContact(rows)
 }
 function setupLogin(){
  login.hidden=false
@@ -256,7 +335,7 @@ login.onsubmit=async e=>{
 }
 el('activate').onclick=()=>{if(login.reportValidity())return enter('activate')}
 for(const id of ['logout','logoutAll'])el(id).onclick=()=>auth(id)
-accounts.onclick=()=>manage.hidden?auth('accounts'):manage.hidden=true
+accounts.onclick=()=>{if(manage.hidden)return auth('accounts');resetWebContact();manage.hidden=true}
 const role=el('newRole')
 for(const [id,title] of Object.entries(roles))if(id!=='admin')role.add(new Option(title,id))
 role.onchange=()=>{team.hidden=role.value!=='leader';team.required=!team.hidden}

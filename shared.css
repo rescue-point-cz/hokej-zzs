@@ -176,3 +176,13 @@
  #shared .meterLine:has(#myDuties) progress{grid-column:span 4;width:100%}
  #shared .meterLine:has(#myDuties) button{padding:4px;white-space:normal;min-height:44px}
 }
+#shared #webContact05{padding:16px;margin-block:16px;background:#071e36;border:1px solid #416583;border-radius:12px;border-top:3px solid #ff4863;overflow-wrap:anywhere}
+#shared #webContact05 h3{margin:0;color:#91e4ff}
+#shared #webContact05>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:7px;margin-top:12px}
+#shared #webContact05>div label{display:flex;align-items:center;padding:9px;min-height:44px;background:#112f4c;cursor:pointer;border:1px solid #386080;border-radius:8px}
+#shared #webContact05>div label:has(:checked){border-color:#ffcc51;color:#ffda76}
+#shared #webContact05 input[type=radio]{flex:none;width:20px;min-height:20px;height:20px;accent-color:#ffc845}
+#shared #webContact05 form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#shared #webContact05 form[hidden]{display:none}
+#shared #webContact05 form button[type=submit]{background:#ffd05c;color:#061a30;font-weight:bold}
+#shared #webContact05 h4{margin:16px 0 2px}
