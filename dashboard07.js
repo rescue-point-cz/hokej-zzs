@@ -75,7 +75,16 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   names[9]='Správa účtů'
   if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
   const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
+  const related=div(box,'routes07')
+  const routes={3:[4,5],4:[3,5],5:[3,4],6:[7],7:[6]}
+  let painted=-1
   function highlight(){
+   if(painted!==section){
+    painted=section;related.replaceChildren()
+    for(const n of routes[section]||[]){
+     if(links.includes(n))button(related,names[n]+' →',()=>go(n))
+    }
+   }
    root.dataset.page=section
    heading.hidden=section===0
    heading.textContent=names[section]

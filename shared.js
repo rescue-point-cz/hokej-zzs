@@ -644,6 +644,7 @@ function clear(keep=false){
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
  dashboard.reset()
+ months07.replaceChildren()
  economics.reset()
  registry.reset()
  consult06.reset()
@@ -683,6 +684,30 @@ function edit(row,d,resuming=false){
  if(!resuming)who.focus()
 }
 const fold=s=>(s||'').trim().normalize('NFC').toLocaleLowerCase('cs')
+// Search tolerates omitted accents. Keep group and identity keys unchanged.
+const taskText=s=>fold(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+const clearFilters=button(el('taskFilters'),'Zrušit filtry',()=>{
+ if(editing||!data)return
+ selectedPerson='';search.value=scope.value=el('groupFilter').value=''
+ render();search.focus()
+})
+clearFilters.id='clear07'
+const tools07=node(panel,'div');tools07.id='tools07'
+list.before(tools07)
+const count07=el('syncCount')
+tools07.append(count07)
+const months07=node(tools07,'select')
+months07.setAttribute('aria-label','Přejít na měsíc')
+months07.onchange=()=>{
+ const target=list.querySelectorAll('.month06d')[months07.selectedIndex-1]
+ if(!target)return
+ months07.selectedIndex=0
+ target.focus({preventScroll:true});target.scrollIntoView({block:'start'})
+}
+button(tools07,'↑ Filtry',()=>{
+ el('progressSummary').scrollIntoView({block:'start'})
+ search.focus({preventScroll:true})
+})
 function person(id,withId=false){
  const name=data.people.find(p=>p.id===id)?.name
  return name?(withId?name+' ('+id+')':name):id
@@ -1143,10 +1168,11 @@ function render(){
  renderedDay=pragueDay()
  dashboard.show(data,renderedDay)
  const selected=groupMenu()
- const q=fold(search.value)
+ const q=taskText(search.value)
+ clearFilters.hidden=!(selectedPerson||selected||q||scope.value)
  peopleOverview()
  const base=items.filter(d=>(!selectedPerson||ownerKey(d)===selectedPerson)&&(!selected||selected===groupKey(d))&&
- [d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ').toLocaleLowerCase('cs').includes(q))
+ taskText([d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ')).includes(q))
  const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
  el('time06d').setAttribute('aria-pressed',String(timeline06d))
  el('list06d').setAttribute('aria-pressed',String(!timeline06d))
@@ -1158,7 +1184,9 @@ function render(){
  drawBulk(rows,manager&&writable)
  groupOverview(selected)
  shortcuts(rows,base)
- el('syncCount').textContent='Zobrazeno '+rows.length+' z '+items.length+' · Celkem ověřeno '+items.filter(d=>d.state==='verified').length
+ count07.textContent='Úkoly · '+rows.length+' z '+items.length
+ months07.replaceChildren(new Option('Na měsíc…',''))
+ months07.hidden=!timeline06d||!rows.length
  thread=null
  if(!rows.some(d=>d.id===openDuty))openDuty=''
  for(const [id,draft] of drafts){
@@ -1177,14 +1205,20 @@ function render(){
    if(month!==month06d){
     month06d=month
     const caption=/^\d{4}-(0[1-9]|1[012])$/.test(month)?new Date(month+'-01T12:00:00Z').toLocaleDateString('cs-CZ',{month:'long',year:'numeric',timeZone:'UTC'}):'Bez termínu'
-    node(list,'h3',caption).className='month06d'
+    const marker=node(list,'h3',caption)
+    marker.className='month06d';marker.tabIndex=-1
+    months07.add(new Option(caption,month||'undated'))
    }
   }
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=dutyTitle(node(row,'div'),d)
-  node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible),d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
-  const flag=deadline(d)
-  if(flag)node(info,'small',flag==='late'?'Po termínu · '+(-days(d))+' d':flag==='today'?'Termín dnes':'Zbývá '+days(d)+' d').className=flag
+  node(info,'span',labels[d.state]||d.state).className='state07'
+  const meta=node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible)].filter(Boolean).join(' · '))
+  const flag=deadline(d),delta=days(d)
+  const date=d.due?.split('-').reverse().join('. ')||'Bez termínu'
+  const note=flag==='late'?'Po termínu · '+(-delta)+' d':flag==='today'?'Termín dnes':flag==='soon'?'Za '+delta+' d':''
+  row.dataset.deadline=flag
+  node(meta,'span',date+(note?'  ·  '+note:'')).className='due07 '+flag
   if(d.return_reason)node(info,'small','Důvod vrácení · '+d.return_reason).className='reason'
   if(!writable||d.team!==null&&(t.phase!=='open'||d.teamStatus!=='confirmed'))continue
   const ops=node(row,'div');ops.className='ops'

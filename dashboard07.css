@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07b · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07c · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -130,3 +130,60 @@ body.work07{padding-left:0}
 .work07 #shared :is(#syncPanel,#teams06,#economy06,#consult06) button{border-radius:8px}
 .work07 #dash07 .side07>*{flex-shrink:0}
 @media print{.work07 #dash07{display:none}}
+@media screen{
+#shared :is(#syncPanel,#teams06,#economy06,#consult06,#manage,#authForm) :is(input:not([type=checkbox]),textarea,select){
+ box-sizing:border-box;min-width:0;max-width:100%;border:1px solid #476781;border-radius:9px;background:#071a2d;color:#eef8ff;padding:10px;font:16px/1.35 Arial
+}
+#shared input::placeholder,#shared textarea::placeholder{color:#93afc4}
+#shared :is(button,input,summary,select,textarea,a):focus-visible{outline:2px solid #83e3ff;outline-offset:2px}
+#shared :is(#syncPanel,#teams06,#economy06,#consult06,#manage,#authForm) button{border-radius:9px;min-height:44px;line-height:1.2;overflow-wrap:anywhere;white-space:normal}
+#shared :is(.meterLine,.view06d,.nav06,.ops) button[aria-pressed=true]{background:#c9103e;border-color:#ff6581;color:white}
+#shared :is(.meterLine,.view06d,.nav06,.ops) button:disabled{opacity:.55}
+#dash07 .routes07:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 12px}
+#dash07 .routes07 button{padding:0 14px;color:#99dfff;border:1px solid #385a76}
+#shared #syncPanel .meterLine{gap:8px}
+#shared #syncPanel .meterLine button{padding:7px 10px}
+#shared #taskFilters{gap:8px;margin-block:12px}
+#shared #taskFilters #syncSearch{flex:1 1 270px}
+#shared #clear07{color:#a7e8ff}
+#shared #tools07{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;background:#0d2136;border-bottom:1px solid #34516a;padding:6px 0;margin-top:8px}
+#shared #tools07 button{padding:6px 12px;color:#a8e7ff}
+#shared #syncCount{margin:0 auto 0 0;color:#b1cce3;font:bold 14px/1.35 Arial}
+#shared #syncList :is(.month06d,summary,button,input,textarea,select){scroll-margin-top:82px}
+#shared #syncList .syncItem{background:#102940;border-color:#294861;border-left:3px solid var(--tone07);padding:10px 16px;gap:8px 16px;margin:9px 0;--tone07:#96ccff}
+#shared #syncList [data-state=verified]{--tone07:#82ebcd}
+#shared #syncList [data-state=submitted]{--tone07:#ffdb78}
+#shared #syncList [data-state=returned]{--tone07:#ffb585}
+#shared #syncList [data-state=accepted]{--tone07:#cebaff}
+#shared #syncList [data-state=skipped]{--tone07:#b3c5d5}
+#shared #syncList .syncItem[data-deadline=late]{border-left-color:#ff7f94}
+#shared #syncList .syncItem[data-deadline=today]{border-left-color:#ffdb78}
+#shared #syncList .syncItem:has(input:checked){background:#13404d;border-color:#80e7bd}
+#shared #syncList .dutyDetail>summary{line-height:1.65}
+#shared #syncList .state07{display:inline-block;font:bold 12px/1.4 Arial;background:#071b2e;color:var(--tone07);padding:3px 9px;border-radius:12px;margin-left:10px;vertical-align:middle}
+#shared #syncList .dutyDetail>summary small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;font:14px/1.45 Arial;color:#b6cde2;margin-top:3px}
+#shared #syncList .due07{font-weight:bold;font-variant-numeric:tabular-nums}
+#shared #syncList .month06d{color:#91dfff;font-size:21px;margin:22px 0 8px}
+#shared #syncList .syncItem .ops{margin:0}
+#shared #syncList .syncItem .ops button{min-width:84px}
+#shared #syncList .syncItem>div:first-child{min-width:0}
+#shared #syncList .syncItem .ops:empty{display:none}
+}
+@media screen and (max-width:760px){
+#shared #syncList .syncItem{padding:10px;gap:7px}
+#shared #syncList .syncItem>.ops{width:100%}
+#shared #syncList .syncItem>.ops button{flex:1}
+#shared #syncPanel .meterLine button{flex:1 1 42%;font-size:14px}
+#shared #syncPanel .meterLine progress{flex-basis:30%}
+#shared #taskFilters #syncSearch{flex-basis:100%}
+#shared #taskFilters select{width:auto;flex:1 1 130px}
+#shared #syncList .due07{width:100%}
+#shared #tools07{gap:4px}
+#shared #tools07 select{padding:5px;width:36%}
+#shared #tools07 button{padding:5px 8px}
+#shared #syncCount{font-size:13px}
+#shared #syncList .state07{margin-left:5px}
+#dash07 .side07{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+#dash07 .bottom07 button{min-height:56px}
+}
+@media screen and (max-height:480px){#shared #tools07{position:static}}
