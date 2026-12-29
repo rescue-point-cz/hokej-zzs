@@ -1,5 +1,12 @@
 function teams06({el,call,node,button,end06,sync}){
  const host=el('teams06'),money=n=>n.toLocaleString('cs-CZ')+' Kč'
+ // Short editable planning labels, never billing identities.
+ const clubs={
+  ustecky:'ZZS Ústeckého kraje',zlinsky:'ZZS Zlínského kraje','zlin-b':'ZZS Zlínského kraje',
+  moravskoslezsky:'ZZS Moravskoslezského kraje',jihomoravsky:'ZZS Jihomoravského kraje',
+  olomoucky:'ZZS Olomouckého kraje',jihocesky:'ZZS Jihočeského kraje',
+  pardubicky:'ZZS Pardubického kraje',vysocina:'ZZS Kraje Vysočina',praha:'ZZS hl. m. Prahy'
+ }
  let current,editing=false,query='',filter='',epoch=0
  function reset(){
   epoch++;current=null;editing=false;query=filter=''
@@ -22,6 +29,11 @@ function teams06({el,call,node,button,end06,sync}){
    const card=node(list,'div');node(card,'small',name);node(card,'strong',n)
   }
   node(box,'small',p.finance[0][1]+' Započítávají se pouze známé sazby potvrzených týmů.')
+  function overview(key,label){
+   const known=confirmed.filter(t=>t[key]!=null)
+   return label+' '+(known.length?known.reduce((n,t)=>n+t[key],0):'—')+' (zadáno '+known.length+'/'+confirmed.length+')'
+  }
+  if(confirmed.length)node(box,'small','Potvrzené týmy · '+overview('beds','lůžka')+' · '+overview('meals','jídla')+' · mimo rozpočet')
   const bar=node(box,'div');bar.className='ops'
   if(write){
    button(bar,'+ Přidat tým',()=>edit({...p.blank,id:'',label:''})).className='red'
@@ -44,6 +56,8 @@ function teams06({el,call,node,button,end06,sync}){
     node(row,'h3',t.label)
     if(t.club)node(row,'small',t.club)
     node(row,'p','Soupiska · '+p.rosters[t.roster]+' · hráči '+(t.players??'—'))
+    node(row,'small',p.lodgingModes[t.lodging]+(t.hotel?' · '+t.hotel:''))
+    node(row,'small','Lůžka '+(t.beds??'—')+' · jídla '+(t.meals??'—'))
     const fee={standard:money(p.rate),waived:'Osvobozeno',unknown:'K dohodě',custom:money(t.fee??0)}
     node(row,'small','Startovné · '+fee[t.feeMode])
     if(t.kind==='extra')node(row,'small','Doplňkový · '+p.rules[t.rule]).className='extra06'
@@ -67,12 +81,17 @@ function teams06({el,call,node,button,end06,sync}){
    const token=epoch,account=current.account
    const form=node(host,'form')
    node(form,'h3',t?t.label||'Nový tým':'Výchozí startovné')
-   const grid=node(form,'div');grid.className='fields06'
+   let group=form,grid=form
+   function section(title){
+    group=node(form,'fieldset')
+    node(group,'legend',title)
+    grid=node(group,'div');grid.className='fields06'
+   }
    function field(k,name,opt,max){
     const l=node(grid,'label',name),i=node(l,opt?'select':'input');i.name=k
     if(opt)for(const [v,s] of Object.entries(opt))i.add(new Option(s,v))
     else if(max){i.type='number';i.min=0;i.max=max;i.step=1}
-    else i.maxLength=({contact:120,billing:180})[k]||80
+    else i.maxLength=({hotel:100,contact:120,billing:180})[k]||80
     i.value=t?t[k]??'':p.rate
     return i
    }
@@ -82,22 +101,45 @@ function teams06({el,call,node,button,end06,sync}){
     node(form,'small','Změna se týká jen týmů s výchozí sazbou.')
    }else{
     const linked=t.id.startsWith('reg:')
+    section('Identifikace týmu')
+    const history=field('history','Historický tým',{'':'Bez propojení',...Object.fromEntries(p.history.filter(h=>!p.rows.some(x=>x.id!==t.id&&x.history===h.key)).map(h=>[h.key,h.label]))})
     const name=field('label','Název týmu');name.required=true;name.readOnly=linked
-    field('club','Záchranka / organizace')
-    field('history','Historický tým',{'':'Bez propojení',...Object.fromEntries(p.history.filter(h=>!p.rows.some(x=>x.id!==t.id&&x.history===h.key)).map(h=>[h.key,h.label]))})
+    const club=field('club','Záchranka / organizace')
+    // Track provenance per field. Never overwrite manual input or a registration.
+    let autoName=!linked&&(!name.value||(!t.id&&!!t.history)),autoClub=!club.value
+    name.oninput=()=>{autoName=!name.value.trim()}
+    club.oninput=()=>{autoClub=!club.value.trim()}
+    const guidance=node(group,'small')
+    history.onchange=()=>{
+     const h=p.history.find(x=>x.key===history.value)
+     if(autoName&&!linked)name.value=h?.label||''
+     if(autoClub)club.value=clubs[h?.key]||''
+     guidance.textContent=linked?'Název a účast určuje přihláška.':h&&!club.value?'Organizaci doplň podle skutečnosti.':'Pro týmy stejné ZZS rozliš název, například Zlín A a Zlín B.'
+    }
+    history.onchange()
+    section('Účast a soupiska')
     field('status','Účast',p.states).disabled=linked
     if(t.id&&!linked){
      const available=p.rows.filter(r=>r.id.startsWith('reg:')&&!r.history&&Object.keys(p.blank).every(k=>k==='status'||r[k]===p.blank[k]))
      if(available.length)link=field('link','Sloučit s dosud nedoplněnou přihláškou · převezme její název a účast',{'':'Neslučovat',...Object.fromEntries(available.map(r=>[r.id,r.label]))})
     }
     field('roster','Soupiska',p.rosters)
-    field('players','Hráči',null,999);field('beds','Lůžka',null,999);field('meals','Jídla',null,999)
+    field('players','Hráči',null,999)
     kind=field('kind','Typ pro rok 2027',{regular:'Řádný',extra:'Doplňkový'})
     rule=field('rule','Zápasy pro postup',p.rules)
+    const hint=node(group,'small','Výsledky zapisujeme. Doplňkový tým nepostupuje, nezíská titul ani individuální ceny. Volba je podkladem pro pravidla ročníku.')
+    section('Ubytování a stravování')
+    field('lodging','Zajištění ubytování',p.lodgingModes)
+    field('hotel','Ubytovatel · interní')
+    field('beds','Počet lůžek',null,999);field('meals','Počet jídel',null,999)
+    node(group,'small','Ubytování i stravu hradí tým. Počty slouží jen pro přehled a do rozpočtu se nezapočítají. Neznámé počty nech prázdné.')
+    section('Startovné a fakturace')
     mode=field('feeMode','Startovné',{standard:'Výchozí · '+money(p.rate),custom:'Vlastní sazba',waived:'Osvobozeno · 0 Kč',unknown:'K dohodě'})
     fee=field('fee','Částka za tým (Kč)',null,1000000);fee.min=1
-    field('lead','Vedoucí · interní');field('contact','Kontakt · interní');field('billing','Fakturační poznámka · interní')
-    const hint=node(form,'small','Výsledky zapisujeme. Doplňkový tým nepostupuje, nezíská titul ani individuální ceny. Volba je podkladem pro pravidla ročníku.')
+    field('billing','Fakturační poznámka · interní')
+    section('Kontaktní osoba')
+    field('lead','Vedoucí · interní');field('contact','Kontakt · interní')
+
     mode.onchange=kind.onchange=()=>{
      rule.parentElement.hidden=hint.hidden=kind.value!=='extra'
      fee.parentElement.hidden=fee.disabled=mode.value!=='custom';fee.required=!fee.disabled
@@ -106,13 +148,13 @@ function teams06({el,call,node,button,end06,sync}){
      if(!t.id&&kind.value==='extra'&&mode.value==='standard')mode.value='unknown'
      mode.onchange()
     }
-    node(form,'small',linked?'Název a účast určuje přihláška.':'Plán nezakládá přihlášku ani přístup. Pro týmy stejné ZZS rozliš název, například Zlín A a Zlín B.')
+    node(form,'small','Uložení plánu nezakládá přihlášku ani přístup a neodesílá pozvánku.')
    }
    const error=node(form,'p');error.setAttribute('role','alert')
    const actions=node(form,'div');actions.className='ops'
    const save=node(actions,'button','Uložit');save.className='red';save.type='submit'
    const cancel=button(actions,'Zrušit',()=>draw())
-   form.scrollIntoView({block:'nearest'})
+   host.scrollIntoView({block:'start'})
    form.onsubmit=async e=>{
     e.preventDefault()
     if(save.disabled)return
@@ -120,7 +162,7 @@ function teams06({el,call,node,button,end06,sync}){
     if(!t)body.rate=Number(form.elements.rate.value)
     else{
      const row={...t}
-     for(const i of grid.querySelectorAll('input,select'))row[i.name]=i.type==='number'?(i.value===''?null:Number(i.value)):i.value.trim()
+     for(const i of form.querySelectorAll('input,select'))row[i.name]=i.type==='number'?(i.value===''?null:Number(i.value)):i.value.trim()
      if(kind.value==='regular')row.rule='pending'
      if(mode.value!=='custom')row.fee=null
      if(link?.value)body.link=link.value

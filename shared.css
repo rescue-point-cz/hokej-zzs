@@ -234,3 +234,9 @@
 #teams06 :is(input,select){width:100%}
 #teams06 .ops :is(input,select){flex:1 1 200px}
 @media(max-width:720px){#teams06 .stats06{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#teams06 fieldset{min-width:0;margin:18px 0;padding:4px 14px 14px;border:1px solid #385c7b;border-radius:10px;background:#102942}
+#teams06 legend{padding:0 6px;color:#90f3d9;font-weight:700}
+#teams06 fieldset .fields06{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+#teams06 fieldset label{align-content:start}
+#teams06 fieldset :is(input,select){margin:0}
+@media(max-width:480px){#teams06 fieldset{padding:4px 9px 10px}}
