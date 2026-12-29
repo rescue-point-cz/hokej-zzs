@@ -304,7 +304,7 @@ const offset=t=>t.days?t.days+(t.days===1?' den předem':t.days<5?' dny předem'
 function el(root,tag,text='',cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=text;root.append(e);return e}
 function button(root,title,action,cls=''){let b=el(root,'button',title,cls);b.type='button';b.onclick=action;return b}
 function save(financeOnly=false){
- try{localStorage.setItem(key,JSON.stringify(data));available=true;$('saved').textContent='✓ Uloženo v tomto prohlížeči'}catch{available=false}
+ try{localStorage.setItem(key,JSON.stringify(data));available=true;$('saved').textContent='✓ Uloženo v tomto prohlížeči'}catch{available=false;HokejDialog.error('Změny se nepodařilo uložit v tomto prohlížeči.')}
  if(financeOnly===true){
   if(!available)$('saved').textContent='Změny se neukládají. Úložiště není dostupné.'
   economics()
@@ -323,13 +323,14 @@ function edit(title,arr,item,fields,parse){
  const form=el(modal(title),'form','','form')
  fields(form)
  const actions=el(form,'div','','row')
- if(arr.includes(item)&&(arr===data.teams||item.custom))button(actions,'Odebrat',()=>{if(confirm('Odebrat tuto položku z ukázky?')){arr.splice(arr.indexOf(item),1);$('detail').close();save()}})
+ if(arr.includes(item)&&(arr===data.teams||item.custom))button(actions,'Odebrat',async()=>{
+  if(await HokejDialog.ask({title:'Odebrat položku?',text:item.name,scope:'Místní ukázka',ok:'Odebrat',color:'red'})&&arr.includes(item)&&form.isConnected){arr.splice(arr.indexOf(item),1);$('detail').close();save()}})
  el(actions,'button','Uložit','red').type='submit'
  form.onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form));for(const k in f)f[k]=f[k].trim()
- if(!f.name)return alert('Doplň název.')
+ if(!f.name)return HokejDialog.error('Doplň název.')
  const next=parse(f);if(!next)return
  Object.assign(item,next);if(!arr.includes(item))arr.push(item)
- $('detail').close();save()}
+ $('detail').close();save();if(available)HokejDialog.notify('Změny v ukázce jsou uložené.')}
 }
 const states=['Chybí','Ke kontrole','Schválená']
 function team(t={name:'',code:'',color:'375b91',players:0,beds:0,food:0,roster:0}){
@@ -344,8 +345,8 @@ function team(t={name:'',code:'',color:'375b91',players:0,beds:0,food:0,roster:0
   el(f,'p','Zkušební údaje pro přehled. Bez jmen hráčů a bankovních údajů.','hint')
  },f=>{
   const code=f.code.toUpperCase()
-  if(!code||data.teams.some(x=>x!==t&&(x.code===code||x.name.toLowerCase()===f.name.toLowerCase())))return alert('Zadej jedinečný název a zkratku.')
-  if(+f.roster===2&&+f.players===0)return alert('Schválená soupiska musí mít alespoň jednoho hráče.')
+  if(!code||data.teams.some(x=>x!==t&&(x.code===code||x.name.toLowerCase()===f.name.toLowerCase())))return HokejDialog.error('Zadej jedinečný název a zkratku.')
+  if(+f.roster===2&&+f.players===0)return HokejDialog.error('Schválená soupiska musí mít alespoň jednoho hráče.')
   filter=0
   return {...f,fee:cents(f.fee),code,yes:!!+f.yes,paid:!!+f.paid,roster:+f.roster,players:+f.players,beds:+f.beds,food:+f.food}
  })
@@ -422,7 +423,7 @@ function task(t={custom:true,name:'',days:30,owner:'Pořadatel',how:'',goal:'',d
   }
   area('Vlastní tip pro další ročník (nepovinné)','ownTip',500).placeholder='Co se osvědčilo? Bez osobních údajů.'
  },f=>{
-  if(!f.owner)return alert('Doplň roli.')
+  if(!f.owner)return HokejDialog.error('Doplň roli.')
   if(!data.tasks.includes(t)){scope=0;$('search').value=''}
   return {...f,days:+f.days,stage:+f.stage,done:f.stage==='3',skip:f.stage==='4',estimate:cents(f.estimate),actual:cents(f.actual)}
  })
@@ -519,7 +520,7 @@ function entry(t={name:'',kind:0,custom:true}){
   el(f,'p','Startovné i náklady z úkolů se přebírají automaticky. Tady zapisuj jen další položky.','hint')
  },f=>{
   const estimate=cents(f.estimate),actual=cents(f.actual)
-  if(estimate==null&&actual==null)return alert('Doplň alespoň jednu částku.')
+  if(estimate==null&&actual==null)return HokejDialog.error('Doplň alespoň jednu částku.')
   return {name:f.name,kind:+f.kind,estimate,actual}
  })
 }
@@ -615,7 +616,8 @@ $('new').onclick=()=>team()
 $('addTask').onclick=()=>task()
 $('search').oninput=plan
 $('all').onclick=()=>{$('search').value='';scope=0;plan();location.hash='osa';$('osa').scrollIntoView()}
-$('reset').onclick=()=>{if(confirm('Vrátit ukázkové týmy, úkoly, rozpočet i termíny? Vlastní úpravy tohoto TESTu se zruší.')){data=seed();$('search').value='';filter=scope=0;save()}}
+$('reset').onclick=async()=>{
+ if(await HokejDialog.ask({title:'Obnovit ukázková data?',text:'Týmy, úkoly, rozpočet a termíny se vrátí do původního stavu. Vlastní úpravy ukázky se ztratí.',scope:'Velín · TEST',ok:'Obnovit ukázku',color:'red'})){data=seed();$('search').value='';filter=scope=0;save()}}
 function mark(){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash===(location.hash||'#prehled')))}
 window.addEventListener('hashchange',mark)
 let currentDay=today()

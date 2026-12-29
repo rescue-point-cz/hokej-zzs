@@ -96,12 +96,19 @@ async function loadWebContact(rows,restore=null){
   e.preventDefault()
   if(epoch!==webEpoch||save.disabled||selected===undefined)return
   const draft={action:'publish',year,revision:current?.revision||0,leader:selected,name:name.value.trim(),phone:phone.value.trim(),email:email.value.trim(),confirmed:true}
-  if(!confirm('Zveřejnit tento kontakt pro ročník '+year+' v TESTU?\n\n'+[draft.name,draft.phone,draft.email].join('\n')+'\n\nPotvrzuji, že údaje lze zveřejnit.'))return
+  const approved=await HokejDialog.ask({
+   scope:'Velín · '+year+' · TEST',title:'Zveřejnit kontakt pořadatele?',
+   text:'Kontakt se zobrazí na testovacím webu v sekci Organizace turnaje a v pokynech pro týmy.',
+   rows:[['Jméno',draft.name],['Telefon',draft.phone],['E-mail',draft.email]],
+   consent:'Potvrzuji, že údaje lze zveřejnit.',ok:'Zveřejnit kontakt'
+  })
+  if(!approved||epoch!==webEpoch||save.disabled||!data||document.hidden||data.expires*1000<=Date.now())return
   eraseWorkspace()
   for(const field of box.querySelectorAll('input,button'))field.disabled=true
   try{
    await call(draft,path)
    if(epoch!==webEpoch)return
+   HokejDialog.notify('Kontakt pořadatele byl zveřejněn v TESTU.')
    message('Kontakt byl uložen. Na webu se zobrazí po načtení stránky.')
    await loadWebContact(rows)
   }catch(err){
@@ -209,15 +216,17 @@ function drawAccounts(){
   if(state==='review'){
    const check=a.revision.slice(0,6).toUpperCase()
    node(row,'small','Ověř s příjemcem označení '+check+' přes známý kontakt.')
-   button(ops,'Potvrdit účet',()=>{
-    if(confirm('Příjemce '+a.account+' potvrdil '+check+' přes ověřený kontakt? Přidělit přístup pro roli '+roles[a.role]+'?'))return auth('approve',{account:a.account,revision:a.revision})
+   button(ops,'Potvrdit účet',async()=>{
+    const epoch=webEpoch
+    if(await HokejDialog.ask({scope:'Správa účtů · TEST',title:'Povolit přístup?',ok:'Potvrdit účet',text:'Příjemce '+a.account+' potvrdil '+check+' přes ověřený kontakt? Přidělit přístup pro roli '+roles[a.role]+'?'})&&epoch===webEpoch&&row.isConnected&&data?.expires*1000>Date.now())return auth('approve',{account:a.account,revision:a.revision})
    })
   }
   if(state==='locked')button(ops,'Odemknout',()=>auth('unlock',{account:a.account}))
   for(const action of a.active?['reset','disable']:['reset']){
    const label=action==='reset'?(a.active?'Nová pozvánka':'Obnovit a pozvat'):'Zablokovat'
-   button(ops,label,()=>{
-    if(confirm(label+' pro '+a.account+'? Dosavadní heslo, pozvánka a všechna přihlášení přestanou platit.'+(action==='disable'?' Nedokončené úkoly se uvolní.':'')))return auth(action,{account:a.account})
+   button(ops,label,async()=>{
+    const epoch=webEpoch
+    if(await HokejDialog.ask({scope:'Správa účtů · TEST',title:label+'?',ok:label,color:'red',text:label+' pro '+a.account+'? Dosavadní heslo, pozvánka a všechna přihlášení přestanou platit.'+(action==='disable'?' Nedokončené úkoly se uvolní.':'')})&&epoch===webEpoch&&row.isConnected&&data?.expires*1000>Date.now())return auth(action,{account:a.account})
    })
   }
  }
@@ -567,6 +576,7 @@ function resumeView(){
  if(v.accountsView)void restoreAccounts(v)
 }
 function clear(keep=false){
+ window.HokejDialog?.dismiss()
  if(!keep)resetWorkspace()
  haveY=false
  forgetThreads()
@@ -871,7 +881,11 @@ el('bulkSave').onclick=async()=>{
  const reassign=changes.filter(d=>account&&d.responsible&&account!==d.responsible).length
  if(reassign)lines.push('Úkoly převedené od jiného řešitele: '+reassign)
  if(changes.length<=6)lines.push(...changes.map(d=>'• '+d.label))
- if(!confirm(lines.join('\n')))return
+ const source=data
+ if(!await HokejDialog.ask({title:'Hromadné přiřazení',text:lines.join('\n'),scope:'Velín · TEST',ok:'Potvrdit změny'}))return
+ if(!data||source!==data||busy||editing||authBusy||bulk.hidden||data.expires*1000<=Date.now()){
+  message('Úkoly se mezitím změnily. Zkontroluj výběr.',true);return
+ }
  const items=changes.map(d=>[d.id,d.version])
  closeBulk();pick.disabled=true;render()
  try{await sync({action:'assignMany',items,account,group})}
@@ -1103,6 +1117,7 @@ async function sync(body){
     const result=await call(body)
     if(seq!==sequence)return
     notice=body.action==='assignMany'?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
+    HokejDialog.notify(notice)
    }catch(e){
     if(seq!==sequence)return
     if(e!==409)throw e

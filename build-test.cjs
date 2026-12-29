@@ -40,7 +40,7 @@ write('velin-2027.html',velin
 write('shared.css',read('shared.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* WEB 05b TEST | organizer: '+contactSetup+' */\n'+read('shared.js'))
+write('shared.js','/* WEB 05e TEST | organizer: '+contactSetup+' */\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
@@ -63,13 +63,13 @@ nav a.app-test:focus-visible{outline:2px solid white;outline-offset:3px}
  header img{max-width:42vw}
 }
 `)
-const files=['hokej-hero.jpg','hokej-banner.jpg','hokej-banner-mobil.jpg','icon-192.png','icon-512.png','apple-touch-icon.png','velin-b3a.js']
+const files=['dialog05e.js','dialog05e.css','hokej-hero.jpg','hokej-banner.jpg','hokej-banner-mobil.jpg','icon-192.png','icon-512.png','apple-touch-icon.png','velin-b3a.js']
 for(const f of files)fs.copyFileSync(f,out+f)
 const version=require('node:crypto').createHash('sha256')
 for(const f of fs.readdirSync(out).sort())if(!['sw.js','_headers'].includes(f))version.update(fs.readFileSync(out+f))
 write('sw.js',read('sw.js').replace('hokej-zzs-v3-20261011','hokej-test-'+version.digest('hex').slice(0,12))
  .replace("startsWith('hokej-zzs-')","startsWith('hokej-test-')")
- .replace("'./index.html',","'./', './velin.webmanifest', './app-180.png', './app-192.png', './app-512.png', './velin-180.png', './velin-192.png', './velin-512.png', './velin-2027', './velin-b3a.js', './shared.js', './shared.css', './velin-print.css?v=2',")
+ .replace("'./index.html',","'./', './velin.webmanifest', './app-180.png', './app-192.png', './app-512.png', './velin-180.png', './velin-192.png', './velin-512.png', './velin-2027', './velin-b3a.js', './shared.js', './shared.css', './dialog05e.js', './dialog05e.css', './velin-print.css?v=2',")
  .replace("url.origin !== self.location.origin","url.origin !== self.location.origin || !['/','/velin-2027','/velin-b3a.js','/velin-print.css','/manifest.webmanifest',...ASSETS.map(a=>new URL(a,self.location.href).pathname)].includes(url.pathname)")
  .replace("cache.put('./index.html', response.clone())","cache.put(url.pathname, response.clone())")
  .replace("cache.match('./index.html')","cache.match(url.pathname)"))
