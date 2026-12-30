@@ -1,0 +1,155 @@
+// Node 24: node tests/velin-07i.mjs
+// All requests go directly to the Workers handlers with an in-memory SQLite fixture.
+// No live bindings, real accounts, invitation flow or outgoing requests.
+import {DatabaseSync} from 'node:sqlite'
+import {onRequest as api} from '../functions/api/velin/2027.js'
+import {onRequest as auth} from '../functions/api/velin/auth.js'
+import {setup} from '../db/consult06.mjs'
+import {digest,host} from '../db/session.mjs'
+import assert from 'node:assert/strict'
+const sql=new DatabaseSync(':memory:')
+globalThis.fetch=async()=>{throw Error('Network disabled for rehearsal')}
+const db={
+ prepare(q){
+  const stmt=sql.prepare(q)
+  let params=[]
+  return {
+   bind(...args){
+    params=q.includes('?1')?[Object.fromEntries(args.map((a,i)=>['?'+(i+1),a]))]:args
+    return this
+   },
+   async first(){return stmt.get(...params)},
+   all(){return {results:stmt.all(...params)}},
+   run(){return stmt.columns().length?this.all():{meta:stmt.run(...params)}}
+  }
+ },
+ batch(statements){
+  sql.exec('BEGIN')
+  try{
+   const result=statements.map(s=>s.run())
+   sql.exec('COMMIT')
+   return result
+  }catch(error){
+   sql.exec('ROLLBACK')
+   throw error
+  }
+ }
+}
+sql.exec(`CREATE TABLE users(id primary key,subject,active);CREATE TABLE velin_keys(account,login,review,revision,retry_after,failures);
+CREATE TABLE velin_roles(account,year,role,team);CREATE TABLE velin_sessions(account,digest,expires_at);CREATE TABLE velin_names(account,year,name);
+CREATE TABLE tournaments(year,edition,venue,starts,ends,phase);INSERT INTO tournaments VALUES(2027,18,1,'2027-04-19','2027-04-21','open');CREATE TABLE venues(id,city,arena);INSERT INTO venues VALUES(1,'Test','Test');
+CREATE TABLE registrations(team,label,status,year);INSERT INTO registrations VALUES('A','Test A','confirmed',2027),('B','Test B','confirmed',2027),('C','Test C','pending',2027);
+CREATE TABLE duties(id,year,template,state DEFAULT 'open',version DEFAULT 1,responsible,team,workgroup,return_reason,checked_by,due);
+CREATE TABLE duty_templates(id,label,area,parent,audience);CREATE TABLE task_templates(id,days,instructions,goal,tip);
+CREATE TABLE duty_journal(year,duty,action,actor,author,body,request_id,unique(year,duty,actor,request_id));CREATE TABLE audit_log(year,actor,action,object_id);
+`)
+sql.exec('CREATE VIEW role_assignments AS SELECT * FROM velin_roles')
+await setup(db)
+for(let i=1;i<=61;i++){
+sql.prepare("INSERT INTO duty_templates VALUES(?,?,'Sport',NULL,'crew')").run(i,'Test '+i)
+sql.prepare("INSERT INTO duties(id,year,template) VALUES(?,2027,?)").run(String(i).padStart(32,'0'),i)}
+
+// Simulated login and application requests.
+let n=0
+const cookies={},code='d'.repeat(64)
+async function send(a,b,status=200,login=false){
+const req=new Request(host+'/api/velin/'+(login?'auth':'2027'),{method:b?'POST':'GET',headers:{"X-Velin-Bulk":["fillGroups","groupAssign","assignMany"].includes(b?.action)?"1":"0",origin:host,cookie:cookies[a]||'','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
+const r=await (login?auth:api)({request:req,env:{VELIN_SYNC:'enabled',HOKEJ_TEST:db}})
+assert.equal(r.status,status,a+' '+b?.action+' #'+n+' actual '+r.status);n++
+if(login&&b.action==='login'&&status===200)cookies[a]=r.headers.get('set-cookie').split(';')[0]
+return r.json()}
+await send('none',null,401)
+for(let a of ['admin','crew','consultant']){
+sql.prepare('INSERT INTO users VALUES(?,?,1)').run(a,a)
+sql.prepare("INSERT INTO velin_keys VALUES(?,?,0,'test',0,0)").run(a,await digest('login:'+code))
+if(a==='consultant')sql.exec("INSERT INTO velin_consult06 VALUES('consultant',2027)")
+else sql.prepare('INSERT INTO velin_roles VALUES(?,2027,?,NULL)').run(a,a)
+await send(a,{action:'login',account:a,code:'b'.repeat(64)},401,true)
+await send(a,{action:'login',account:a,code},200,true)}
+const admin=(b,s)=>send('admin',b,s), crew=(b,s)=>send('crew',b,s)
+import {onRequest as consult} from '../functions/api/velin/consult.js'
+async function share(a,b,status=200){
+ const request=new Request(host+'/api/velin/consult',{headers:{cookie:cookies[a],origin:host,'content-type':'application/json'},method:b?'POST':'GET',body:b?JSON.stringify({...b,account:a}):undefined})
+ const r=await consult({request,env:{VELIN_SYNC:'enabled',HOKEJ_TEST:db}})
+ assert.equal(r.status,status,a+' '+b?.action+' #'+n+' actual '+r.status);n++
+ return r.json()
+}
+
+// Staff metadata, group assignment and the review cycle.
+const group='Hlavní pořadatel'
+sql.prepare("UPDATE duties SET workgroup=? WHERE template<=5").run(group)
+const before=()=>JSON.stringify(sql.prepare('SELECT * FROM duties ORDER BY id').all())
+const snapshot=before()
+const profile={action:'saveStaff',account:'admin',target:'crew',job:'Vedoucí příprav',phone:'+420 111 111 111',email:'private@example.test',rev:0}
+await admin(profile)
+await admin(profile,409)
+await admin({action:'saveGroup',account:'admin',original:group,name:group,lead:'crew',members:['admin'],rev:0})
+assert.equal(before(),snapshot)
+const view=await admin()
+assert.equal(view.items.length,61)
+assert.equal(view.staff07[0].email,profile.email)
+assert.equal(view.profiles[0].lead,'crew')
+const batch={action:'groupAssign',mode:'lead',target:'crew',account:'admin',rev:1,items:view.items.filter(t=>t.workgroup===group).map(t=>[t.id,t.version,t.workgroup])}
+assert.equal(batch.items.length,5)
+await admin(batch)
+await admin(batch,409)
+const assigned=await crew()
+assert.equal(assigned.items.length,5)
+assert(!assigned.staff07)
+const {id}=assigned.items[0]
+for(const t of assigned.items)await crew({action:'accepted',id:t.id,version:t.version})
+await crew({action:'comment',id,version:3,account:'crew',body:'PRIVATE-JOURNAL',requestId:'d'.repeat(32)})
+await crew({action:'submitted',id,version:3})
+await crew({action:'verified',id,version:4},403)
+await admin({action:'returned',id,version:4,reason:'PRIVATE-REASON'})
+await crew({action:'accepted',id,version:5})
+await crew({action:'submitted',id,version:6})
+await admin({action:'verified',id,version:7})
+assert.equal((await admin()).items.find(t=>t.id===id).state,'verified')
+assert.equal(sql.prepare('SELECT COUNT(*) n FROM duties WHERE version=1').get().n,56)
+
+// Two teams share a hotel. A financial change invalidates an earlier preview.
+const afterTasks=before()
+const rows=view.teamPlan.rows
+for(let rev=0;rev<2;rev++)await admin({action:'saveTeam',account:'admin',rev,row:{...rows[rev],beds:10,players:15,lodging:'assigned',contact:'PRIVATE-CONTACT',billing:'PRIVATE-BILLING'}})
+const lodging={action:'saveLodging',rev:2,account:'admin',providers:[['Hotel',19]],allocation:[['reg:A',0,true,false],['reg:B',0,false,false]]}
+await admin(lodging,422)
+lodging.providers[0][1]=20
+await admin(lodging)
+const preview=()=>share('admin',{action:'preview',local:[[],[],[]]})
+const publish=(v,status)=>share('admin',{action:'publish',teamRev:v.teamRev,rev:v.rev,local:v.plan.slice(0,3),shared:v.plan.slice(3)},status)
+const stale=await preview()
+const entry={id:'',kind:'expense',task:id,party:'host',team:'',date:'',label:'Led',plan:5000000,actual:5500000,note:'PRIVATE-LEDGER'}
+await admin({action:'saveFinance',account:'admin',entry,rev:3})
+const plan=(await admin()).teamPlan
+assert.equal(plan.rows.filter(t=>t.hotel==='Hotel').length,2)
+assert.equal(plan.economy.actual.expense,5500000)
+await publish(stale,409)
+assert.equal((await share('consultant')).plan,null)
+const v=await preview()
+assert.equal(v.plan[0].length,61)
+assert(v.plan[2].length>0)
+
+// Consultant visibility, discussion, chronicle, withdrawal and logout.
+const privateFields=/PRIVATE-|private@example|111 111 111|Vedoucí příprav/
+assert.doesNotMatch(JSON.stringify(v),privateFields)
+assert.equal(v.plan[2].some(row=>row[0].includes('Led')),true)
+await publish(v,201)
+assert.deepEqual((await share('consultant')).plan,v.plan)
+assert.doesNotMatch(JSON.stringify(await send('consultant')),privateFields)
+await send('consultant',profile,403)
+await share('crew',null,403)
+await share('consultant',{action:'note',rev:1,section:2,index:0,body:'Kontrola částky',request:crypto.randomUUID()},201)
+const [thread]=(await share('admin')).notes
+await share('admin',{action:'reply',id:thread.id,version:1,body:'Ověřeno'})
+await share('admin',{action:'decision',id:thread.id,version:2,body:'Souhlasí'})
+await share('consultant',{action:'lesson',rev:1,thread:thread.id,event:3,year:2027,area:'Finance',title:'Led',tip:'Ověřit částku',problem:'',success:'',solution:'',venue:'Test',request:crypto.randomUUID()})
+const book={action:'book',rev:1}
+assert.equal((await share('admin',book)).lessons.length,1)
+await share('admin',{action:'withdraw',rev:1})
+assert.equal((await share('consultant')).plan,null)
+await share('consultant',book,409)
+assert.equal(before(),afterTasks)
+await send('admin',{action:'logoutAll'},200,true)
+await admin(null,401)
+console.log(n,'requests passed on isolated SQLite')
