@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 08b · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 08c · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -458,3 +458,15 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .summary08 b{font-size:15px}
 }
 }
+#teams06 button.trial08,.trialView08 .edit08{color:#ffdf80;border:1px solid #bd9e52;background:#112c43}
+.trialView08 .top07{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.trialView08 .label07{flex:auto;font-size:18px}
+.trialView08 .yes08{color:#86eac8}
+.trialView08 .needs08,.trialView08 dt,.trialView08 .bodyG3>strong{color:#ffdf80}
+.trialView08 .summary08,.trialView08 dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.trialView08 .summary08>div{background:#081b2e;border-radius:10px;padding:12px}
+.trialView08 b,.trialView08 small{display:block;overflow-wrap:anywhere}
+.trialView08 b{margin:6px 0;font-size:18px}
+.trialView08 dd{margin:0;overflow-wrap:anywhere}
+.trialView08 dt,.trialView08 dd{border-top:1px solid #31516a;padding-top:7px}
+@media(max-width:600px){.trialView08 .summary08{grid-template-columns:1fr}.trialView08 .footG3 button:last-child{flex-basis:100%}}

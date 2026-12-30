@@ -51,7 +51,7 @@ async function prepareLeader(r){
  el('newName').focus()
  HokejDialog.notify('Formulář je předvyplněný. Pozvánka nebyla vytvořena.')
 }
-const registry=teams06({prepareLeader,el,call,node,button,end06,sync})
+const registry=teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync})
 const economics=financePanel06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
@@ -1266,7 +1266,58 @@ function controlCenter07(box,go){
   finally{paper.remove();pdf.disabled=false}
  }
 }
-function leaderPanel08(box,source){
+// The model exists only in this dialog flow. No account switch or registration ID.
+function rehearse08(){
+ if(!data?.manager||!data.teamPlan||editing||authBusy)return
+ const account=data.account
+ const team={code:'TST',label:'HC Ledoví medvědi',contacts:{captain:'Alex Test',captainContact:'alex@example.test',alternate:'',alternateContact:''},
+  lodgingModes:{...data.teamPlan.lodgingModes},lodging:'unknown',beds:null,players:16,meals:null,
+  roster:'Čeká na soupisku',fee:{due:800000,paid:300000,status:'Částečně uhrazeno'}}
+ let saved=false
+ function preview(organizer=false){
+  if(!data?.manager||data.account!==account)return
+  const d=node(document.body,'dialog');d.className='groupDialog07 trialView08'
+  d.setAttribute('aria-labelledby','trialTitle08')
+  const head=node(d,'div');head.className='headG3'
+  const title=node(head,'div')
+  node(title,'small','GENERÁLKA · TEST')
+  node(title,'h2',organizer?'Pohled pořadatele':'Můj tým · vedoucí').id='trialTitle08'
+  function close(){
+   d.close();d.remove();document.documentElement.classList.remove('hz5locked')
+   dismissGroup07=checkLeader08=()=>{}
+  }
+  dismissGroup07=close
+  checkLeader08=()=>{if(!data?.manager||data.account!==account)close()}
+  d.oncancel=e=>{e.preventDefault();close()}
+  button(head,'×',close).setAttribute('aria-label','Ukončit generálku')
+  const body=node(d,'div');body.className='bodyG3'
+  node(body,'p','Fiktivní tým. Nic se neodesílá. Zavřením nebo opuštěním stránky se zkouška smaže.')
+  if(organizer){
+   node(body,'strong',saved?'Změny od vedoucího · modelový náhled':'Výchozí údaje · zatím bez změn')
+   const c=team.contacts,dl=node(body,'dl')
+   for(const [key,value] of [['Tým',team.label],['Vedoucí',c.captain],['Spojení na vedoucího',c.captainContact],['Zástupce',c.alternate],['Spojení na zástupce',c.alternateContact],['Počet hráčů',team.players],['Ubytování',team.lodgingModes[team.lodging]],['Lůžka',team.beds],['Jídla celkem',team.meals]]){
+    node(dl,'dt',key);node(dl,'dd',value==null||value===''?'Neuvedeno':value)
+   }
+  }else{
+   node(body,'strong',saved?'Změny jsou v modelu. Zkontroluj je jako pořadatel.':'Zkus doplnit zástupce, ubytování a počet jídel.')
+   leaderPanel08(body,{myTeams:[team],tournament:{phase:'open'}},()=>{
+    if(busy||authBusy||editing)return
+    close()
+    editLeader08(team,values=>{
+     if(values){Object.assign(team,values);saved=true}
+     preview()
+    })
+   })
+  }
+  const foot=node(d,'div');foot.className='footG3'
+  button(foot,'Ukončit',close)
+  if(saved)button(foot,'Začít znovu',()=>{close();rehearse08()})
+  button(foot,organizer?'Zpět k týmu':'Pohled pořadatele',()=>{close();preview(!organizer)})
+  d.showModal();document.documentElement.classList.add('hz5locked')
+ }
+ preview()
+}
+function leaderPanel08(box,source,modelEdit){
  const host=node(box,'section');host.className='leader08'
  if(!source.myTeams.length){
   node(host,'p','K účtu není přiřazena potvrzená přihláška. Obrať se na pořadatele.').className='panel07'
@@ -1278,7 +1329,7 @@ function leaderPanel08(box,source){
   const top=node(card,'div');top.className='top07'
   node(top,'strong',t.code+' · '+t.label).className='label07 grow07'
   node(top,'small','Účast potvrzena').className='yes08'
-  if(source.tournament.phase==='open')button(top,'Upravit údaje',()=>editLeader08(t)).className='edit08'
+  if(source.tournament.phase==='open')button(top,'Upravit údaje',modelEdit||(()=>editLeader08(t))).className='edit08'
   else node(top,'small','Pouze pro čtení')
   const grid=node(card,'div');grid.className='summary08'
   const c=t.contacts
@@ -1302,24 +1353,25 @@ function leaderPanel08(box,source){
  }
 }
 let checkLeader08=()=>{}
-function editLeader08(t){
+function editLeader08(t,model){
  if(!data||editing||busy||authBusy)return
  const account=data.account
  let revision=t.rev
  const dialog=node(document.body,'dialog');dialog.className='groupDialog07 form08'
  dialog.setAttribute('aria-labelledby','titleTeam08')
  const head=node(dialog,'div');head.className='headG3'
- const label=node(head,'div');node(label,'small','MŮJ TÝM · 2027 · TEST')
+ const label=node(head,'div');node(label,'small',model?'GENERÁLKA · TEST':'MŮJ TÝM · 2027 · TEST')
  node(label,'h2',t.label).id='titleTeam08'
  function close(){
   checkLeader08=()=>{}
   dialog.close();dialog.remove();document.documentElement.classList.remove('hz5locked');dismissGroup07=()=>{}
  }
  dismissGroup07=close
- const cancel=button(head,'×',close);cancel.setAttribute('aria-label','Zavřít')
- dialog.oncancel=e=>{e.preventDefault();if(!save.disabled)close()}
+ const back=()=>{close();if(model)model()}
+ const cancel=button(head,'×',back);cancel.setAttribute('aria-label','Zavřít')
+ dialog.oncancel=e=>{e.preventDefault();if(!save.disabled)back()}
  const body=node(dialog,'div');body.className='bodyG3'
- node(body,'p','V TESTU používej smyšlené údaje. Kontakty uvidí vedení tvého týmu a pořadatelé.')
+ node(body,'p',model?'Používej smyšlené údaje. Změny zůstanou jen v generálce. Křížkem se vrátíš bez změn.':'V TESTU používej smyšlené údaje. Kontakty uvidí vedení tvého týmu a pořadatelé.')
  const fields=node(body,'fieldset')
  const inputs={}
  function field(key,title,value,options){
@@ -1352,15 +1404,17 @@ function editLeader08(t){
  node(body,'p','Neznámé počty nech prázdné. Při vlastním zajištění ubytování se pořadateli nahlásí 0 lůžek.')
  const foot=node(dialog,'div');foot.className='footG3'
  const status=node(foot,'span');status.setAttribute('role','status')
- const save=button(foot,'Uložit údaje',async()=>{
+ const save=button(foot,model?'Uložit do modelu':'Uložit údaje',async()=>{
   for(const input of Object.values(inputs))if(!input.reportValidity())return
   if(busy||authBusy||data?.account!==account){status.textContent='Počkej na obnovení dat.';return}
   const contacts={}
   for(const k of Object.keys(t.contacts))contacts[k]=inputs[k].value.trim()
   const number=k=>inputs[k].value===''?null:Number(inputs[k].value)
+  const values={contacts,lodging:lodging.value,beds:number('beds'),players:number('players'),meals:number('meals')}
+  if(model){close();model(values);return}
   save.disabled=cancel.disabled=fields.disabled=true
   try{
-   await call({action:'saveMyTeam',account,id:t.id,rev:revision,contacts,lodging:lodging.value,beds:number('beds'),players:number('players'),meals:number('meals')})
+   await call({action:'saveMyTeam',account,id:t.id,rev:revision,...values})
    if(!dialog.isConnected)return
    close();await sync();HokejDialog.notify('Údaje týmu uloženy')
   }catch(e){
@@ -1370,6 +1424,7 @@ function editLeader08(t){
   }finally{save.disabled=cancel.disabled=fields.disabled=false}
  })
  checkLeader08=()=>{
+  if(model){if(!data?.manager||data.account!==account)close();return}
   const latest=data.myTeams?.find(x=>x.id===t.id)
   if(!latest||data.account!==account||data.tournament.phase!=='open'){close();return}
   if(latest.rev===revision||fields.disabled)return

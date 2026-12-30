@@ -1,4 +1,4 @@
-function teams06({prepareLeader,el,call,node,button,end06,sync}){
+function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
  const host=el('teams06'),money=n=>n.toLocaleString('cs-CZ')+' Kč'
  // Short editable planning labels, never billing identities.
  const clubs={
@@ -69,6 +69,7 @@ function teams06({prepareLeader,el,call,node,button,end06,sync}){
    button(bar,'+ Přidat tým',()=>edit({...p.blank,id:'',label:''})).className='red'
    button(bar,'Sazba za tým · '+money(p.rate),()=>edit(null))
   }else node(bar,'strong','Pouze ke čtení')
+  button(bar,"Vyzkoušet jako vedoucí",rehearse08).className="trial08"
   const tools=node(box,'div');tools.className='ops'
   const search=node(tools,'input');search.type='search';search.placeholder='Hledat tým, ZZS nebo vedoucího';search.setAttribute('aria-label',search.placeholder);search.value=query
   const select=node(tools,'select');select.setAttribute('aria-label','Filtr účasti')
