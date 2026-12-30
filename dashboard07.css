@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11d · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11e · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -713,3 +713,6 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
  #dash07 .stats11d .table11c th{white-space:normal}
  #dash07 .stats11d .table11c td{padding:9px 3px}
 }
+#dash07 .desk11 .relay11{margin-top:12px;padding-top:12px;border-top:1px solid #335571}
+#dash07 .relay11 a{color:#9fe0ff;border:1px solid #497396;border-radius:8px;font:bold 14px Arial;padding:13px 12px;text-decoration:none}
+#dash07 .relay11 a:hover{background:#204a66}

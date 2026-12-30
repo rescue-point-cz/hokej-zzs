@@ -18,7 +18,7 @@ function homeIcon(key,name,start,filename){
 }
 const appHead=homeIcon('app','Hokej APP','/','manifest.webmanifest')
 const velinHead=homeIcon('velin','Hokej VELÍN','/velin-2027','velin.webmanifest')
-const entry='<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:10px 0 15px;font-weight:bold"><a style="color:#8ce4ff;padding:12px 0" href="'+web+'/">← Web turnaje</a><a href="/velin-2027" style="border-radius:8px;color:white;background:#cc0738;padding:13px 15px;text-decoration:none">Velín pořadatele · TEST ›</a></div>'
+const entry='<a href="/zive-2027" style="display:block;color:#ffdc81;padding:12px;font-weight:bold">Živé výsledky · TEST ›</a><div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:10px 0 15px;font-weight:bold"><a style="color:#8ce4ff;padding:12px 0" href="'+web+'/">← Web turnaje</a><a href="/velin-2027" style="border-radius:8px;color:white;background:#cc0738;padding:13px 15px;text-decoration:none">Velín pořadatele · TEST ›</a></div>'
 const html=read('index.html').replace('<title>HOKEJ ZZS – Oficiální aplikace turnaje','<meta name="robots" content="noindex,nofollow"><title>HOKEJ ZZS · TEST')
  .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g,'')
  .replace(/<meta name="apple-mobile-web-app-title"[^>]*>/,appHead)
@@ -42,7 +42,7 @@ write('velin-2027.html',velin
 write('shared.css',read('shared.css')+'\n'+read('dashboard07.css')+'\n'+read('stage10c.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* VELÍN 11d TEST | organizer: '+contactSetup+' */\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('rehearsal10e.mjs').replace('export function','function')+'\n'+read('protocol10d.js')+'\n'+read('stage10c.js')+'\n'+read('db/score11.mjs').replaceAll('export function','function')+'\n'+read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/stats11.mjs').replaceAll('export function','function')+'\n'+read('desk11.js')+'\n'+read('matches10.js')+'\n'+read('roster09c.mjs').replace('export function','function')+'\n'+read('print07.js')+'\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('dashboard07.js')+'\n'+read('db/workgroups07.mjs').replace('export const','const')+'\n'+read('shared.js'))
+write('shared.js','/* VELÍN 11e TEST | organizer: '+contactSetup+' */\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('rehearsal10e.mjs').replace('export function','function')+'\n'+read('protocol10d.js')+'\n'+read('stage10c.js')+'\n'+read('db/score11.mjs').replaceAll('export function','function')+'\n'+read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/stats11.mjs').replaceAll('export function','function')+'\n'+read('db/audience11.mjs').replace(/^import .*\n/,'').replace('export function','function')+'\n'+read('desk11.js')+'\n'+read('matches10.js')+'\n'+read('roster09c.mjs').replace('export function','function')+'\n'+read('print07.js')+'\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('dashboard07.js')+'\n'+read('db/workgroups07.mjs').replace('export const','const')+'\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
@@ -67,6 +67,8 @@ nav a.app-test:focus-visible{outline:2px solid white;outline-offset:3px}
 `)
 const files=['dialog05e.js','dialog05e.css','hokej-hero.jpg','hokej-banner.jpg','hokej-banner-mobil.jpg','icon-192.png','icon-512.png','apple-touch-icon.png','velin-b3a.js']
 for(const f of files)fs.copyFileSync(f,out+f)
+write('zive-2027.html',read('audience11.html'))
+write('arena11.js',read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/audience11.mjs').replace(/^import .*\n/,'').replace('export function','function')+'\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('arena11.js'))
 const version=require('node:crypto').createHash('sha256')
 for(const f of fs.readdirSync(out).sort())if(!['sw.js','_headers'].includes(f))version.update(fs.readFileSync(out+f))
 write('sw.js',read('sw.js').replace('hokej-zzs-v3-20261011','hokej-test-'+version.digest('hex').slice(0,12))

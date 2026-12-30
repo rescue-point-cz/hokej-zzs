@@ -33,6 +33,52 @@ function desk11({box,data,invalidate,node,button,call,model}){
   add({kind:'penalty',side:sides[g.no%2],time:'09:10',player:7,minutes:2,reason:'Hákování'})
   return {...result,events,squads:demoSquads(g)}
  }
+ let stream,streamKey
+ function closeStream(){
+  if(!stream)return
+  stream.postMessage({view:null});stream.close();stream=null
+ }
+ function screens(top){
+  const row=part(top,'row11 relay11')
+  function link(text,url){
+   const el=node(row,'a',text)
+   el.target='_blank';el.rel='noopener noreferrer';el.href=url
+  }
+  if(sim){
+   if(!window.BroadcastChannel){node(row,'small','Pro živou generálku použij prohlížeč s podporou sdílení mezi kartami.');return}
+   if(!stream){
+    streamKey=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+    const channel=stream=new BroadcastChannel('velin11-'+streamKey)
+    channel.onmessage=e=>{
+     if(e.data!=='read')return
+     if(!host.isConnected||!sim||data.expires*1000<=Date.now()){closeStream();return}
+     channel.postMessage({view:audience11(sim)})
+    }
+   }
+   stream.postMessage({view:audience11(sim)})
+   link('Diváci · generálka','/zive-2027#model='+streamKey)
+   link('Hala · generálka','/zive-2027?hala=1#model='+streamKey)
+   node(row,'small','Model se přenáší jen mezi kartami stejného prohlížeče.')
+   return
+  }
+  closeStream()
+  link('Pro diváky','/zive-2027')
+  link('Obrazovka v hale','/zive-2027?hala=1')
+  if(!actual){link('Ukázka přenosu','/zive-2027#ukazka');return}
+  node(row,'small',data.live11?'Přenos v TESTU zapnutý':'Přenos v TESTU vypnutý')
+  if(admin){
+   const enabled=!data.live11
+   const toggle=button(row,enabled?'Zapnout přenos':'Vypnout přenos',async()=>{
+    if(busy||!await HokejDialog.ask({title:enabled?'Zapnout přenos v TESTU?':'Vypnout přenos v TESTU?',scope:'HOKEJ ZZS · TEST',text:enabled?'Každý s odkazem uvidí názvy týmů, plán, výsledky, potvrzené časy gólů a tabulky. Jména hráčů ani interní údaje se nezobrazí.':'Přenos se skryje při další aktualizaci.',ok:enabled?'Zapnout':'Vypnout',cancel:'Zrušit'})||!row.isConnected||busy)return
+    toggle.disabled=true
+    try{
+     const reply=await call({action:'broadcast11',rev:actual.rev,enabled,account:data.account})
+     data.live11=reply.enabled
+     if(row.isConnected)render()
+    }catch{invalidate();node(row,'small','Změnu nelze ověřit. Obnov přehled.')}
+   })
+  }
+ }
  function reset(){filter11='';live11=false;tables=false;day=0;selected=1;error='';render()}
  function render(){
   clearInterval(tickId)
@@ -47,6 +93,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    sim=null;reset()
   })
   node(top,'small',sim?'Zkouška zůstane jen tady. Ukončením nebo obnovením stránky se smaže.':!s?'Pro zápis přihlášených týmů nejprve potvrď a uzamkni rozpis v Losovacím centru. Zatím můžeš vyzkoušet modelový zápis.':'Každou změnu ukládáme do TESTU. První zahájené utkání trvale zablokuje odemčení tohoto rozpisu.')
+  screens(top)
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
   const chart=standings11(s.games,s.records,s.extras)
