@@ -33,7 +33,7 @@
   d.setAttribute('aria-labelledby','hz5title')
   d.setAttribute('aria-describedby','hz5body')
   const head=add(d,'div','hz5head')
-  const wide=article&&!ok&&!consent
+  const wide=article&&!consent
   if(wide)d.classList.add('hz5article')
   icon(head,wide&&shield?'shield':color)
   const heading=wide?add(head,'div','hz5heading'):head

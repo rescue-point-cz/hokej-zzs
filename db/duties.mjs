@@ -1,3 +1,4 @@
+import {workgroups07} from './workgroups07.mjs'
 // Server-only. subject must be supplied by a verified session, never by request data.
 const admin = `EXISTS(SELECT 1 FROM users u JOIN velin_roles a ON a.account=u.id
  WHERE u.subject=?1 AND u.active=1 AND a.year=?2 AND a.role IN ('organizer','admin'))`
@@ -132,4 +133,26 @@ export async function commentDuty(db,subject,year,id,version,body,requestId){
  return !!await db.prepare(`SELECT 1 FROM duties d JOIN duty_journal j ON j.duty=d.id AND j.year=d.year
  JOIN users u ON u.id=j.actor AND u.subject=?1 WHERE ${visibleDuty} AND j.request_id=?4 AND j.body=?5`)
  .bind(subject,year,id,requestId,body).first()
+}
+
+// Classify only. Never change task state, owner or review fields.
+export async function fillGroups(db,subject,year,items){
+ const selection=JSON.stringify(items)
+ const stmt=db.prepare(`WITH picked AS MATERIALIZED (
+  SELECT json_extract(value,'$[0]') id,json_extract(value,'$[1]') version,json_extract(value,'$[2]') proposed FROM json_each(?3)
+ ), catalog AS (
+  SELECT json_extract(value,'$[0]') area,json_extract(value,'$[1]') name FROM json_each(?4)
+ ), eligible AS MATERIALIZED (
+  SELECT d.id,c.name FROM duties d JOIN picked p ON d.id=p.id AND d.version=p.version
+  JOIN duty_templates t ON t.id=d.template JOIN catalog c ON t.area=c.area AND c.name=p.proposed
+  WHERE d.year=?2 AND d.team IS NULL AND COALESCE(d.workgroup,'')=''
+ )
+ UPDATE duties SET workgroup=(SELECT name FROM eligible WHERE eligible.id=duties.id),version=version+1
+ WHERE year=?2 AND ${admin} AND ${editable} AND id IN (SELECT id FROM eligible)
+ AND (SELECT count(*) FROM eligible)=json_array_length(?3)`).bind(subject,year,selection,JSON.stringify(workgroups07))
+ const audit=db.prepare(`INSERT INTO audit_log(year,actor,action,object_id)
+ SELECT ?2,u.id,'duties.assign',json_extract(j.value,'$[0]') FROM users u,json_each(?3) j
+ WHERE u.subject=?1 AND changes()=json_array_length(?3)`).bind(subject,year,selection)
+ const [result]=await db.batch([stmt,audit])
+ return result.meta.changes
 }

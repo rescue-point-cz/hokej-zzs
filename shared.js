@@ -634,7 +634,7 @@ function resumeView(){
   if(writable&&data.manager&&row&&task?.version===d.version&&d.reason===undefined&&eligible(task)&&(!d.who||target||d.who===task.responsible)){
    edit(row,task,true)
    row.querySelector('form select').value=d.who
-   row.querySelector('form input').value=d.group
+   const field=row.querySelector('form input');field.value=d.group;groupPicker(field,task)
   }else if(writable&&data.manager&&row&&task?.version===d.version&&d.reason!==undefined&&task.state==='submitted'&&
     (task.team===null||(data.tournament.phase==='open'&&task.teamStatus==='confirmed'))){
    returnForm(row,task,true)
@@ -677,8 +677,8 @@ function edit(row,d,resuming=false){
  if(d.responsible&&![...who.options].some(o=>o.value===d.responsible))who.add(new Option('Neaktivní účet',d.responsible))
  who.value=d.responsible||''
  const group=node(form,'input');group.placeholder='Pracovní skupina';group.setAttribute('aria-label',group.placeholder)
- group.setAttribute('list','groupChoices')
- group.maxLength=80;group.value=d.workgroup||''
+
+ group.maxLength=80;group.value=d.workgroup||'';groupPicker(group,d)
  node(form,'button','Uložit').type='submit'
  button(form,'Zrušit',()=>{editing=false;render();sync()})
  form.onsubmit=e=>{
@@ -716,10 +716,45 @@ function person(id,withId=false){
  const name=data.people.find(p=>p.id===id)?.name
  return name?(withId?name+' ('+id+')':name):id
 }
+const catalog07=new Map(workgroups07)
+const icons07=['👑','💰','🛏️','🏒','📋','🌐','🛡️','⚙️','⏱️','📊','🏟️','📸','🎙️']
+const groupIcons=new Map(workgroups07.map(([,name],i)=>[fold(name),icons07[i]]))
+function suggestion(d){
+ return d.team===null&&!d.workgroup?catalog07.get(d.area):null
+}
+function groupPicker(input,task){
+ const single=!!task
+ let select=input.previousElementSibling
+ if(!select?.classList.contains('picker07')){
+  select=document.createElement('select');select.className='picker07'
+  select.setAttribute('aria-label',single?'Pracovní skupina':'Společná pracovní skupina')
+  input.before(select)
+  input.removeAttribute('list');input.setAttribute('aria-label','Název vlastní skupiny')
+  input.placeholder='Název vlastní skupiny';input.pattern='.*\\S.*'
+ }
+ const custom=!input.hidden&&select.value==='new'
+ select.replaceChildren(new Option(single?'Bez skupiny':'Ponechat skupinu',''))
+ const proposed=single&&suggestion(task)
+ for(const name of groups())select.add(new Option(name+(name===proposed?' · návrh':''),'g:'+fold(name)))
+ select.add(new Option('＋ Vlastní skupina','new'))
+ select.value=custom?'new':input.value?'g:'+fold(input.value):''
+ if(select.selectedIndex<0)select.value='new'
+ input.hidden=select.value!=='new'
+ input.required=single&&!input.hidden
+ select.onchange=()=>{
+  input.hidden=select.value!=='new'
+  input.required=single&&!input.hidden
+  input.value=groups().find(name=>'g:'+fold(name)===select.value)||''
+  if(!input.hidden)input.focus()
+  if(!single)updateBulk()
+  void checkpoint()
+ }
+}
 function groups(){
  const unique=new Map()
  for(const d of data.items)if(d.workgroup)unique.set(fold(d.workgroup),d.workgroup)
- return [...unique.values()].sort((a,b)=>a.localeCompare(b,'cs'))
+ const names=[...unique.values()].filter(g=>!groupIcons.has(fold(g))).sort((a,b)=>a.localeCompare(b,'cs'))
+ return [...catalog07.values(),...names]
 }
 function groupMenu(){
  const select=el('groupFilter'),choices=el('groupChoices'),previous=select.value
@@ -817,12 +852,40 @@ function shortcuts(rows,base){
   if(count)badge.className=key
  }
 }
+const groupTools=node(el('groupOverview'),'div');groupTools.className='groupTools07'
+const groupInfo=node(groupTools,'span')
+const fillButton=button(groupTools,'Doplnit výchozí skupiny',async()=>{
+ if(!data?.manager||busy||editing||authBusy||!bulk.hidden||!['open','draft'].includes(data.tournament.phase))return
+ const source=data
+ const tasks=source.items.filter(suggestion)
+ if(!tasks.length||tasks.length>100)return
+ const rows=[]
+ for(const name of catalog07.values()){
+  const names=tasks.filter(d=>suggestion(d)===name).map(d=>d.label)
+  if(names.length)rows.push([name+' ('+names.length+')',names.join('\n')])
+ }
+ const ok=await HokejDialog.ask({article:true,title:'Doplnit výchozí skupiny?',scope:'Velín · TEST · Náhled',
+  text:'Doplní se pouze skupina u '+tasks.length+' úkolů podle jejich oblasti, včetně případných ověřených úkolů. Výběr zahrnuje celý ročník bez ohledu na filtry. Stavy, řešitelé a již zadané skupiny zůstanou beze změny.',
+  rows,ok:'Uložit ('+tasks.length+')',cancel:'Zrušit'})
+ if(!ok)return
+ if(data!==source||busy||editing||authBusy||!bulk.hidden||source.expires*1000<=Date.now()){
+  message('Podklady se změnily. Otevři náhled znovu.',true);return
+ }
+ const items=tasks.map(d=>[d.id,d.version,suggestion(d)])
+ await sync({action:'fillGroups',account:source.account,items})
+})
 const groupKey=d=>d.workgroup?'g:'+fold(d.workgroup):'none'
 function groupOverview(selected){
  const cards=el('groupCards'),overview=el('groupOverview')
  cards.replaceChildren()
  overview.hidden=el('groupFilter').hidden
  if(overview.hidden)return
+ const writable=data.manager&&['draft','open'].includes(data.tournament.phase)
+ groupTools.hidden=!writable
+ const proposals=data.items.filter(suggestion)
+ const count=proposals.length
+ groupInfo.textContent=!bulk.hidden?'Před doplněním zavři hromadné přiřazení.':count>100?'Příliš mnoho návrhů. Použij hromadné přiřazení.':count?'Návrhy pro úkoly bez skupiny · '+count+' · Před uložením uvidíš náhled.':'Žádné výchozí skupiny k doplnění.'
+ fillButton.disabled=!count||count>100||!bulk.hidden
  const byGroup=new Map()
  for(const d of data.items){
   const key=groupKey(d)
@@ -831,7 +894,7 @@ function groupOverview(selected){
  }
  for(const option of el('groupFilter').options){
   const key=option.value
-  if(!byGroup.has(key))continue
+  if(!key)continue
   const card=button(cards,'',()=>{
    if(!data||editing)return
    search.value=scope.value=''
@@ -842,8 +905,14 @@ function groupOverview(selected){
   })
   card.dataset.group=key
   card.setAttribute('aria-pressed',String(selected===key))
-  node(card,'span',option.text)
-  progress(card,byGroup.get(key))
+  const title=node(card,'span');title.className='groupTitle07'
+  node(title,'i',key==='none'?'📥':groupIcons.get(fold(option.text))||'👥').setAttribute('aria-hidden','true')
+  node(title,'b',option.text+' ('+(byGroup.get(key)?.length||0)+')')
+  const rows=byGroup.get(key)||[]
+  progress(card,rows)
+  const suggested=writable&&proposals.filter(d=>suggestion(d)===option.text).length
+  if(suggested)node(card,'em','Navrženo +'+suggested)
+  card.disabled=!rows.length&&selected!==key
  }
 }
 let selectedPerson=''
@@ -933,7 +1002,7 @@ closeBulk()
 function closeBulk(){
  chosen.clear();available=[]
  bulk.hidden=true;pick.setAttribute('aria-expanded','false')
- bulkWho.replaceChildren();bulkGroup.value=''
+ bulkWho.replaceChildren();bulkGroup.value='';bulk.querySelector('.picker07')?.remove()
  el('bulkWarning').textContent=el('bulkInfo').textContent=''
 }
 function eligible(d){
@@ -956,7 +1025,7 @@ function updateBulk(){
  all.checked=!!tasks.length&&tasks.length===available.length
  all.indeterminate=!!tasks.length&&!all.checked
  all.disabled=!available.length||available.length>100
- const issue=!allowed?'Vybraný člověk nemůže převzít všechny označené úkoly. Vyber jiného řešitele nebo uprav výběr.':
+ const issue=bulk.querySelector('.picker07')?.value==='new'&&!group?'Doplň název vlastní skupiny.':!allowed?'Vybraný člověk nemůže převzít všechny označené úkoly. Vyber jiného řešitele nebo uprav výběr.':
   available.length>100?'Označ nejvýše 100 úkolů nebo zpřesni filtr.':''
  el('bulkInfo').textContent='Vybráno '+tasks.length+' z '+available.length+' dostupných · Ke změně '+changes.length+(issue?' · '+issue:'')
  el('bulkSave').disabled=!changes.length||!allowed||tasks.length>100
@@ -965,6 +1034,7 @@ function drawBulk(rows,enabled){
  pick.hidden=!enabled
  if(!enabled){closeBulk();return}
  if(bulk.hidden)return
+ groupPicker(bulkGroup,null)
  available=rows.filter(eligible)
  const previous=bulkWho.value
  bulkWho.replaceChildren()
@@ -994,7 +1064,7 @@ bulkGroup.oninput=bulkWho.onchange=updateBulk
 el('bulkSave').onclick=async()=>{
  if(!data?.manager||busy||editing||authBusy||bulk.hidden)return
  const {account,group,tasks,changes,allowed}=bulkPlan()
- if(!allowed||!changes.length||tasks.length>100)return
+ if(!allowed||!changes.length||tasks.length>100||el('bulkSave').disabled)return
  const reset=changes.filter(d=>account&&account!==d.responsible&&d.state!=='open').length
  const lines=['Změnit úkoly ('+changes.length+' z '+tasks.length+' vybraných)?',
   'Řešitel: '+(account?person(account,true):'beze změny'),'Skupina: '+(group||'beze změny')]
@@ -1217,7 +1287,7 @@ function render(restored){
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=dutyTitle(node(row,'div'),d)
   node(info,'span',labels[d.state]||d.state).className='state07'
-  const meta=node(info,'small',[d.teamLabel||d.area,d.workgroup,person(d.responsible)].filter(Boolean).join(' · '))
+  const meta=node(info,'small',[d.teamLabel||d.area,d.workgroup===d.area?null:d.workgroup,person(d.responsible)].filter(Boolean).join(' · '))
   const flag=deadline(d),delta=days(d)
   const date=d.due?.split('-').reverse().join('. ')||'Bez termínu'
   const note=flag==='late'?'Po termínu · '+(-delta)+' d':flag==='today'?'Termín dnes':flag==='soon'?'Za '+delta+' d':''
@@ -1251,7 +1321,7 @@ async function call(body,path='/api/velin/2027'){
  try{
   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
     ...(!body?{headers:{'X-Velin-Workspace':'05d'}}:{}),
-    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(body.action==='assignMany'?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(['assignMany','fillGroups'].includes(body.action)?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw res.status
   return await res.json()
  }finally{clearTimeout(timer)}
@@ -1267,7 +1337,7 @@ async function sync(body,entering=false){
    try{
     const result=await call(body)
     if(seq!==sequence)return
-    notice=body.action==='assignMany'?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
+    notice=['assignMany','fillGroups'].includes(body.action)?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
     HokejDialog.notify(notice)
    }catch(e){
     if(seq!==sequence)return

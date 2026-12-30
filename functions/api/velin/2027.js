@@ -1,6 +1,6 @@
 import {register06,save06} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
-import {initialize,list,advance,assign,assignMany,dutyDetail,commentDuty} from '../../../db/duties.mjs'
+import {initialize,list,advance,assign,assignMany,fillGroups,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
@@ -27,7 +27,7 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'){
    const b=await payload(r,bulk?24576:manager?65536:2048)
    if(!bulk&&b?.action!=='saveLodging'&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
-   if(!b||typeof b.action!=='string'||bulk!==(b.action==='assignMany'))return reply(400)
+   if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
    if(['saveFinance','removeFinance'].includes(b.action)){
     if(!manager||b.account!==actor.id)return reply(403)
@@ -50,6 +50,16 @@ export async function onRequest({request:r,env}){
    if(b.action==='initialize'&&exact()){
     if(!manager)return reply(403)
     return reply(200,{added:await initialize(...args)})
+   }
+   if(b.action==='fillGroups'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    const {items}=b
+    if(!exact('items','account')||!Array.isArray(items)||!items.length||items.length>100||
+       items.some(x=>!Array.isArray(x)||x.length!==3||typeof x[0]!=='string'||!x[0]||x[0].length>128||
+        !Number.isSafeInteger(x[1])||x[1]<1||typeof x[2]!=='string'||x[2].length>80)||
+       new Set(items.map(x=>x[0])).size!==items.length)return reply(400)
+    const saved=await fillGroups(...args,items)
+    return saved===items.length?reply(200,{saved}):reply(409)
    }
    if(b.action==='assignMany'){
     if(!manager)return reply(403)
