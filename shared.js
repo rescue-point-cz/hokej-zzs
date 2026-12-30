@@ -1279,6 +1279,115 @@ function sheetButton09(box,t,manager,model){
  })
  btn.className='open09'
 }
+function selectHistory09({d,body,foot,clubs,key,list,finish}){
+ const panel=node(d,'div');panel.className='bodyG3 history09'
+ const controls=node(d,'div');controls.className='footG3 historyFoot09'
+ body.hidden=foot.hidden=true;d.classList.add('picking09')
+ const filter=node(panel,'div');filter.className='filters09'
+ const club=node(node(filter,'label','Historický tým'),'select')
+ club.add(new Option('Vyber tým',''))
+ for(const c of clubs)club.add(new Option(c.label,c.key))
+ club.value=clubs.some(c=>c.key===key)?key:''
+ const year=node(node(filter,'label','Ročník'),'select')
+ const search=node(node(filter,'label','Hledat hráče'),'input')
+ search.type='search';search.placeholder='Jméno / č.';search.autocomplete='off'
+ const hint=node(panel,'small')
+ const toggle=button(panel,'Vybrat zobrazené',()=>{
+  const names=new Set(choices.filter(x=>selected.has(x.id)).map(x=>nameKey(x.name)))
+  const all=shown.every(x=>names.has(nameKey(x.name)))
+  for(const x of shown){
+   if(all)selected.delete(x.id)
+   else if(!names.has(nameKey(x.name))){selected.add(x.id);names.add(nameKey(x.name))}
+  }
+  render()
+ })
+ const rows=node(panel,'div')
+ const info=node(controls,'span');info.setAttribute('role','status')
+ function leave(items){
+  panel.remove();controls.remove();body.hidden=foot.hidden=false;d.classList.remove('picking09')
+  finish(items)
+ }
+ button(controls,'Zpět',()=>leave([]))
+ const apply=button(controls,'Přidat vybrané',()=>leave(choices.filter(x=>selected.has(x.id))))
+ const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')
+ const nameKey=s=>fold(s).split(' ').sort().join(' ')
+ const existing=new Set(),used=new Set()
+ for(const row of list.children){
+  const [num,name]=row.querySelectorAll('input')
+  existing.add(nameKey(name.value))
+  if(num.value!=='')used.add(Number(num.value))
+ }
+ const selected=new Set()
+ let choices=[],shown=[]
+ function refresh(){
+  const taken=new Set(used)
+  for(const x of choices){
+   x.num=x.old!=null&&!taken.has(x.old)?x.old:null
+   if(selected.has(x.id)&&x.num!=null)taken.add(x.num)
+   if(x.detail)x.detail.textContent=x.num==null?(x.old==null?'Bez čísla':'Dres '+x.old+' obsazen'):'Dres '+x.num
+  }
+  const n=selected.size,over=n+list.childElementCount>60
+  apply.disabled=!n||over
+  apply.textContent='Přidat vybrané ('+n+')'
+  info.textContent=over?'Limit je 60 hráčů.':'Vybráno '+n+' · k doplnění '+choices.filter(x=>selected.has(x.id)&&(x.num==null||!x.pos)).length
+  toggle.disabled=!shown.length
+  const names=new Set(choices.filter(x=>selected.has(x.id)).map(x=>nameKey(x.name)))
+  toggle.textContent=shown.length&&shown.every(x=>names.has(nameKey(x.name)))?'Zrušit zobrazené':'Vybrat zobrazené'
+ }
+ function render(){
+  rows.replaceChildren();shown=[]
+  const q=fold(search.value)
+  for(const x of choices){
+   if(!fold(x.name+' '+(x.old??'')).includes(q))continue
+   const label=node(rows,'label')
+   const box=node(label,'input');box.type='checkbox';box.checked=selected.has(x.id)
+   const description=node(label,'span')
+   node(description,'b',x.name)
+   node(description,'small',x.years.join(' · ')+'  /  '+({G:'Brankář',D:'Obránce',F:'Útočník'}[x.pos]||'Doplň post'))
+   if(existing.has(nameKey(x.name))){
+    box.disabled=true;node(label,'small','Shoda jména')
+   }else{
+    shown.push(x);x.detail=node(label,'small')
+    if(x.ambiguous)node(description,'small','Shoda jména · vyber jeden profil')
+    box.onchange=()=>{
+     if(box.checked){
+      if(x.ambiguous)for(const other of choices)if(nameKey(other.name)===nameKey(x.name))selected.delete(other.id)
+      selected.add(x.id)
+     }else selected.delete(x.id)
+     if(x.ambiguous)render()
+     else refresh()
+    }
+   }
+  }
+  if(!rows.childElementCount)node(rows,'p',club.value?'Žádná shoda.':'Zvol tým, ze kterého chceš převzít hráče.')
+  refresh()
+ }
+ function load(reset){
+  selected.clear();search.value=''
+  const seasons=clubs.find(c=>c.key===club.value)?.years||{}
+  const years=Object.keys(seasons).sort().reverse()
+  if(reset){
+   year.replaceChildren()
+   for(const y of years)year.add(new Option(y,y))
+   year.add(new Option('Všechny ročníky','all'));year.disabled=!years.length
+  }
+  const grouped=new Map()
+  for(const y of years){
+   if(year.value!=='all'&&y!==year.value)continue
+   for(const [id,name,old,pos] of seasons[y]){
+    if(!grouped.has(id))grouped.set(id,{id,name,old,pos,years:[]})
+    grouped.get(id).years.push(y)
+   }
+  }
+  choices=[...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,'cs'))
+  for(const x of choices)x.ambiguous=choices.some(o=>o.id!==x.id&&nameKey(o.name)===nameKey(x.name))
+  hint.textContent=(year.value==='all'?'U profilu platí poslední záznam. ':'')+'Jmenovce přidej ručně. Změna týmu či roku zruší výběr.'
+  render()
+ }
+ club.onchange=()=>load(true);year.onchange=()=>load(false);search.oninput=render
+ load(true);club.focus()
+ return ()=>leave([])
+}
 function openSheet09(t,manager,sheet,model){
  const account=data.account,version=sheet?.rev??0,rev=manager?data.teamPlan.rev:t.rev
  const state=sheet?.state||'draft'
@@ -1291,12 +1400,13 @@ function openSheet09(t,manager,sheet,model){
  const title=node(head,'div')
  node(title,'small',(model?'GENERÁLKA':'TEST')+' · '+(manager?'POŘADATEL':'VEDOUCÍ')+' · '+sheetLabels09[state])
  node(title,'h2','Soupiska · '+t.label).id='title09'
- let sending=false,dirty=false
+ let sending=false,dirty=false,exitHistory=null
  function close(){
   d.close();d.remove();document.documentElement.classList.remove('hz5locked')
   dismissGroup07=checkLeader08=()=>{}
  }
  function back(){
+  if(exitHistory){exitHistory();return}
   if(sending||dirty&&!confirm('Zahodit neuložené změny soupisky?'))return
   close();model?.done()
  }
@@ -1311,13 +1421,48 @@ function openSheet09(t,manager,sheet,model){
  const stats=node(body,'strong')
  node(body,'p',model?'Fiktivní hráči. Změny zůstanou jen v generálce.':'V TESTU používej pouze smyšlená jména.')
  if(sheet?.note)node(body,'p','Pokyn pořadatele · '+sheet.note).className='lateG3'
- if(edit)node(body,'p','Každý dres musí mít jiné číslo od 0 do 99. Kapitán může být jeden. Odevzdáním uzamkneš soupisku ke kontrole.')
+ if(edit)node(body,'p','Koncept můžeš uložit i bez čísla nebo postu. Před odevzdáním doplň zvýrazněné řádky. Dresy 0–99 se nesmí opakovat. Kapitán může být jeden.')
  const fields=node(body,'fieldset')
  const list=node(fields,'div')
- const pos={G:'Brankář',D:'Obránce',F:'Útočník'}
+ const pos={'':'Doplň post',G:'Brankář',D:'Obránce',F:'Útočník'}
+ if(edit){
+  const start=button(body,'Z minulých ročníků',async()=>{
+   if(start.disabled||sending)return
+   start.disabled=true
+   try{
+    const clubs=model?[{key:'test',label:'HC Ledoví medvědi',years:{
+     2026:[[1,'Robin Led',1,'G'],[2,'Tomáš Vločka',12,'D'],[3,'Pavel Zima',7,'F'],[4,'Kryštof Sníh',null,'']],
+     2025:[[3,'Pavel Zima',9,'D'],[5,'Jan Rampouch',4,'F']]}},
+     {key:'guest',label:'HC Polární lišky',years:{2025:[[6,'Max Mráz',8,'F']]}}]:
+     (await call({action:'readArchive09',account,id:t.id})).clubs
+    if(!d.isConnected||sending){start.disabled=false;return}
+    exitHistory=selectHistory09({d,body,foot,clubs,key:model?'test':t.history,list,finish(items){
+     exitHistory=null;start.disabled=false;start.focus()
+     if(!items.length)return
+     dirty=true
+     for(const x of items)add(x)
+     status.textContent='Přidáno '+items.length+' · zkontroluj dresy a posty.'
+     list.children[list.childElementCount-items.length].scrollIntoView({block:'nearest'})
+    }})
+   }catch(e){
+    start.disabled=false
+    if(!d.isConnected)return
+    if(e===401||e===403){close();await sync();return}
+    status.textContent='Archiv nelze načíst. Zkus to znovu.'
+   }
+  })
+  start.className='archive09'
+ }
+
  function count(){
   const n=list.childElementCount
-  stats.textContent='Na soupisce '+n+'  ·  Plán '+(t.players??'—')+'  ·  Brankáři '+[...list.children].filter(x=>x.querySelector('select').value==='G').length
+  let incomplete=0
+  for(const row of list.children){
+   const gap=row.querySelector('input').value===''||!row.querySelector('select').value
+   row.classList.toggle('gap09',gap)
+   if(gap)incomplete++
+  }
+  stats.textContent='Na soupisce '+n+'  ·  Plán '+(t.players??'—')+'  ·  Brankáři '+[...list.children].filter(x=>x.querySelector('select').value==='G').length+(incomplete?' · Doplnit '+incomplete:'')
  }
  function add(x={}){
   const row=node(list,'div');row.className='player09'
@@ -1330,7 +1475,7 @@ function openSheet09(t,manager,sheet,model){
   const name=field('Jméno a příjmení');name.maxLength=80;name.required=true;name.value=x.name||''
   const role=field('Post','select')
   for(const [k,v] of Object.entries(pos))role.add(new Option(v,k))
-  role.value=x.pos||'F'
+  role.value=x.pos??'F'
   const cap=field('Kapitán');cap.type='checkbox';cap.checked=!!x.captain
   if(edit)button(row,'Odebrat',()=>{
    if(name.value&&!confirm('Odebrat hráče '+name.value+' ze seznamu?'))return
@@ -1354,15 +1499,17 @@ function openSheet09(t,manager,sheet,model){
  const foot=node(d,'div');foot.className='footG3'
  const status=node(foot,'span');status.setAttribute('role','status')
  async function save(op){
-  if(sending||!d.isConnected)return
+  if(sending||exitHistory||!d.isConnected)return
   const players=[],nums=new Set()
   const fail=(msg,f)=>{status.textContent=msg;f?.focus()}
   if(edit)for(const row of list.children){
    const [number,name,role,cap]=row.querySelectorAll('input,select')
+   number.required=op!=='draft'
+   if(op!=='draft'&&!role.value)return fail('Doplň post hráče.',role)
    if(!number.reportValidity())return fail('Zkontroluj číslo dresu.',number)
    if(!name.value.trim())return fail('Doplň jméno hráče.',name)
-   const num=Number(number.value)
-   if(nums.has(num))return fail('Dres č. '+num+' je zadaný dvakrát.',number)
+   const num=number.value===''?null:Number(number.value)
+   if(num!=null&&nums.has(num))return fail('Dres č. '+num+' je zadaný dvakrát.',number)
    if(cap.checked&&players.some(p=>p.captain))return fail('Vyber jen jednoho kapitána.',cap)
    nums.add(num);players.push({num,name:name.value.trim(),pos:role.value,captain:cap.checked})
   }

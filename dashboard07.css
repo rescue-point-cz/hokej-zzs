@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 09a · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 09b · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -483,4 +483,30 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .lineup09 .player09 label:nth-child(2){grid-column:span 2}
 .lineup09 .player09 label:nth-child(3){grid-column:span 2}
 .lineup09 .player09 button{grid-column:1/-1}
+}
+.lineup09 [hidden]{display:none!important}
+.lineup09 .archive09{color:#ffdc81;background:#153752;border-color:#967c47;margin-bottom:8px}
+.lineup09 .gap09{background:#41362155;border-left:3px solid #ffd56b;padding-inline:6px}
+.history09 .filters09{display:grid;grid-template-columns:1.3fr 1fr 1.1fr;gap:12px}
+.history09 label{min-width:0;color:#ffdf80;font-size:14px}
+.history09 :is(input,select){min-width:0;box-sizing:border-box}
+.history09>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.history09>div:last-child label{display:flex;align-items:center;gap:10px;padding:12px;background:#102e48;border-radius:10px;cursor:pointer;border:1px solid #264760}
+.history09 label:has(input:checked){outline:2px solid #7ae6be}
+.history09 span{flex:auto;color:white}
+.history09 span small{display:block;color:#a8cbe7}
+.history09 label>small{max-width:90px;text-align:right}
+@media(max-width:850px){
+.history09>div:last-child{grid-template-columns:1fr}
+.history09 .filters09{grid-template-columns:1fr 1fr}
+.history09 .filters09 label:first-child{grid-column:1/-1}
+}
+.history09>small{display:block;color:#b9d1e4;margin:8px 0}
+@media(max-width:600px){
+.picking09 .headG3 h2{font-size:17px}
+.picking09 .headG3 small{font-size:10px}
+.history09 .filters09{gap:4px 8px;grid-template-columns:1.2fr 1fr}
+.history09 .filters09 :is(input,select){margin-top:0;padding:5px}
+.history09>small{font-size:12px}
+.history09>div:last-child label{padding:8px;gap:6px}
 }

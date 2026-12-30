@@ -1,5 +1,6 @@
 import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
-import {sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
+import {archive09} from '../../../db/archive09.mjs'
+import {history06,sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
 import {initialize,list,advance,assign,assignMany,fillGroups,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
@@ -31,6 +32,16 @@ export async function onRequest({request:r,env}){
    if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='readArchive09'){
+    if(!(manager||leader)||b.account!==actor.id)return reply(403)
+    if(!exact('account','id')||typeof b.id!=='string'||!b.id.startsWith('reg:'))return reply(400)
+    const team=b.id.slice(4)
+    if(!await db.prepare(`SELECT 1 FROM registrations r JOIN tournaments t ON t.year=r.year
+      WHERE r.year=2027 AND r.team=? AND r.status='confirmed' AND t.phase='open'
+      AND (?=1 OR EXISTS(SELECT 1 FROM velin_roles a WHERE a.year=r.year AND a.team=r.team AND a.role='leader' AND a.account=?))`)
+      .bind(team,manager?1:0,actor.id).first())return reply(403)
+    return reply(200,{clubs:history06.map(({key,label})=>({key,label,years:archive09[key]}))})
+   }
    if(b.action==='saveSheet'){
     if(!(manager||leader)||b.account!==actor.id)return reply(403)
     if(!exact('account','rev','version','id','op','players','note'))return reply(400)

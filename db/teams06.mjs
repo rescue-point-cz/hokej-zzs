@@ -226,7 +226,7 @@ export async function leaderView08(db,account){
   const t=plan.rows.find(x=>x.id===id)
   const {due,paid,status}=plan.economy.fees.find(x=>x.id===id)
   const contacts=Object.fromEntries(Object.keys(contact08).map(k=>[k,t[k]]))
-  return {id,code:r.code,label:r.label,rev:plan.rev,contacts,players:t.players,beds:t.beds,meals:t.meals,
+  return {id,code:r.code,label:r.label,history:t.history,rev:plan.rev,contacts,players:t.players,beds:t.beds,meals:t.meals,
    lodging:t.lodging,lodgingModes,locked:!!(t.locked||t.hotel),roster:rosters[t.roster],rosterKey:t.roster,approved:t.roster==='approved',
    fee:{due,paid,status}}
  })
@@ -290,12 +290,14 @@ export async function saveSheet09(db,actor,hash,b,manager){
  if(!old&&row.roster!=='waiting')return 409
  if(typeof note!=='string'||note.length>300||note!==note.trim()||/[\x00-\x1f\x7f]/.test(note)||(op==='return')!==!!note)return 400
  if(!Array.isArray(players)||players.length>60||review&&players.length||op==='submit'&&!players.length)return 400
+ const draft=op==='draft'
  const numbers=new Set()
  let captains=0
  for(const x of players){
   if(!x||Object.keys(x).sort().join()!=='captain,name,num,pos'||typeof x.name!=='string'||!x.name||x.name!==x.name.trim()||
-   x.name.length>80||/[\x00-\x1f\x7f]/.test(x.name)||!Number.isInteger(x.num)||x.num<0||x.num>99||numbers.has(x.num)||
-   !['G','D','F'].includes(x.pos)||typeof x.captain!=='boolean'||(x.captain&&++captains>1))return 400
+   x.name.length>80||/[\x00-\x1f\x7f]/.test(x.name)||
+   (!(draft&&x.num===null)&&(!Number.isInteger(x.num)||x.num<0||x.num>99||numbers.has(x.num)))||
+   (!(draft&&x.pos==='')&&!['G','D','F'].includes(x.pos))||typeof x.captain!=='boolean'||(x.captain&&++captains>1))return 400
   numbers.add(x.num)
  }
  const next={players:review?old.players:players,state:({draft:'draft',submit:'sent',approve:'approved',return:'returned'})[op],
