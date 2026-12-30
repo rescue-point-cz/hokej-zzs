@@ -44,7 +44,7 @@ export async function onRequest({request:r,env}){
     FROM duties d JOIN duty_templates t ON d.template=t.id JOIN tournaments v ON v.year=d.year
     LEFT JOIN task_templates p ON p.id=t.parent AND d.team IS NULL
     LEFT JOIN registrations reg ON reg.year=d.year AND reg.team=d.team WHERE d.year=2027 ORDER BY d.id`).all()).results
-   const labels={open:'Čeká',accepted:'Převzato',submitted:'Ke kontrole',verified:'Ověřeno',returned:'Vráceno',skipped:'Vynecháno',confirmed:'Potvrzeno',pending:'Čeká',cancelled:'Zrušeno'}
+   const labels={open:'Čeká',accepted:'Převzato',submitted:'Ke kontrole',verified:'Ověřeno',returned:'Vráceno',skipped:'Vynecháno',confirmed:'Potvrzeno',pending:'Čeká',withdrawn:'Odstoupil',cancelled:'Zrušeno'}
    // Both sections use the very same duty row, including separate team instances.
    const heading=t=>[t.club,t.area,t.due||'Bez termínu',labels[t.state]||t.state].filter(Boolean).join(' · ')
    const timeline=[...duties].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||a.label.localeCompare(b.label,'cs'))

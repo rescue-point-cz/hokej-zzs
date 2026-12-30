@@ -22,14 +22,14 @@ const rules={pending:'K dohodě',include:'Výsledky započítat',exclude:'Pro po
 const norm=s=>s.toLocaleLowerCase('cs').normalize('NFC').trim().replace(/^(hc|zzs) +/,'').replace(/\s+/g,' ')
 const lodgingModes={unknown:'Zatím neurčeno',own:'Tým samostatně',suggested:'Tým podle doporučení',assigned:'Rozděluje pořadatel',resort:'Společný hotel / resort'}
 const accommodation={locked:false,lodging:'unknown',hotel:''}
-const blank={...accommodation,club:'',history:'',lead:'',contact:'',billing:'',status:'expected',roster:'waiting',players:null,beds:null,meals:null,kind:'regular',rule:'pending',feeMode:'standard',fee:null}
-const regStatus=r=>({confirmed:'confirmed',cancelled:'out',pending:'talk'}[r.status]||'expected')
+const blank={...accommodation,club:'',history:'',lead:'',contact:'',deputy:'',deputyContact:'',billing:'',status:'expected',roster:'waiting',players:null,beds:null,meals:null,kind:'regular',rule:'pending',feeMode:'standard',fee:null}
+const regStatus=r=>({confirmed:'confirmed',withdrawn:'out',cancelled:'out',pending:'talk'}[r.status]||'expected')
 const inScope=t=>t.status==='confirmed'&&['assigned','resort'].includes(t.lodging)&&t.beds!==0
 export async function register06(db,teams){
  const installed=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_teams06'").first()
  const last=installed?await db.prepare('SELECT rev,body FROM velin_teams06 ORDER BY rev DESC LIMIT 1').first():null
  const {items,rate,providers=[],ledger=[]}=last?JSON.parse(last.body):{items:[],rate:18000}
- const rows=items.map(x=>({...accommodation,...x}))
+ const rows=items.map(x=>({...blank,...x}))
  // Registration IDs control account access. Never change them via planning.
  for(const t of teams){
   const id='reg:'+t.team
@@ -111,7 +111,7 @@ export async function save06(db,actor,hash,b){
  }else{
   const x=b.row
   if(!x||Object.keys(x).sort().join()!==Object.keys({...blank,id:'',label:''}).sort().join())return 400
-  for(const [k,max] of Object.entries({id:160,hotel:100,label:80,club:80,lead:80,contact:120,billing:180,history:40})){
+  for(const [k,max] of Object.entries({id:160,hotel:100,label:80,club:80,lead:80,contact:120,deputy:80,deputyContact:120,billing:180,history:40})){
    if(typeof x[k]!=='string'||x[k]!==x[k].trim()||x[k].length>max||/[\x00-\x1f]/.test(x[k]))return 400
   }
   if(b.link){
@@ -158,4 +158,50 @@ export async function save06(db,actor,hash,b){
 
 export async function setupTeams06(db){
  await db.prepare('CREATE TABLE IF NOT EXISTS velin_teams06(rev INTEGER PRIMARY KEY,stamp INTEGER NOT NULL,author TEXT NOT NULL,body TEXT NOT NULL)').run()
+}
+
+// Registration is separate from editing a plan. The conditional writes run in one D1 batch.
+export async function register08(db,actor,hash,b){
+ const confirm=b.action==='confirmTeam'
+ if(typeof b.id!=='string'||!b.id||typeof b.code!=='string'||!/^[A-Z0-9]{1,4}$/.test(b.code))return 400
+ const teams=(await db.prepare('SELECT team,label,status,code FROM registrations WHERE year=2027 ORDER BY label,team').all()).results
+ const p=await register06(db,teams)
+ const t=p.rows.find(x=>x.id===b.id)
+ if(!t||b.rev!==p.rev||b.label!==t.label||b.status!==t.status||confirm!==t.id.startsWith('reg:'))return 409
+ const linked=teams.find(r=>'reg:'+r.team===t.id)
+ if(confirm&&(!linked||linked.status!=='pending'||linked.code.toUpperCase()!==b.code))return 409
+ if(!confirm&&(!['expected','asked','talk','confirmed'].includes(t.status)||teams.some(r=>r.code.toUpperCase()===b.code||norm(r.label)===norm(t.label))))return 422
+ const id=confirm?linked.team:crypto.randomUUID()
+ const state=confirm||t.status==='confirmed'?'confirmed':'pending'
+ t.status=state==='confirmed'?'confirmed':'talk'
+ if(!confirm){
+  t.id='reg:'+id
+  for(const entry of p.ledger)if(entry.team===b.id)entry.team=t.id
+ }
+ for(const [name,capacity] of p.providers){
+  const atHotel=p.rows.filter(x=>inScope(x)&&x.hotel===name)
+  if(atHotel.some(x=>!x.beds)||atHotel.reduce((n,x)=>n+x.beds,0)>capacity)return 422
+ }
+ await setupTeams06(db)
+ const guard=`(SELECT COALESCE(MAX(rev),0) FROM velin_teams06)=?
+ AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND phase IN ('open','draft'))
+ AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles r ON r.account=u.id
+ WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch() AND u.active=1 AND r.year=2027 AND r.role IN ('admin','organizer'))`
+ const args=[p.rev,hash,actor.id]
+ const writes=confirm?[
+  db.prepare(`UPDATE registrations SET status='confirmed',version=version+1
+   WHERE year=2027 AND team=? AND status='pending' AND label=? AND upper(code)=? AND ${guard}`)
+   .bind(id,t.label,b.code,...args)
+ ]:[
+  db.prepare(`INSERT INTO teams(id,name) SELECT ?,? WHERE ${guard}
+   AND NOT EXISTS(SELECT 1 FROM registrations WHERE year=2027 AND (code=? OR label=?))`)
+   .bind(id,t.label,...args,b.code,t.label),
+  db.prepare("INSERT INTO registrations(year,team,code,label,status) SELECT 2027,?,?,?,? WHERE changes()=1")
+   .bind(id,b.code,t.label,state)
+ ]
+ const body=JSON.stringify({rate:p.rate,items:p.rows,providers:p.providers,ledger:p.ledger})
+ writes.push(db.prepare('INSERT INTO velin_teams06(rev,stamp,author,body) SELECT ?,unixepoch(),?,? WHERE changes()=1').bind(p.rev+1,actor.id,body))
+ writes.push(db.prepare('INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,?,? WHERE changes()=1').bind(actor.id,b.action,id))
+ const results=await db.batch(writes)
+ return results[0].meta.changes===1?200:409
 }

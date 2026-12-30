@@ -38,7 +38,10 @@ const db={
 sql.exec(`CREATE TABLE users(id primary key,subject,active);CREATE TABLE velin_keys(account,login,review,revision,retry_after,failures);
 CREATE TABLE velin_roles(account,year,role,team);CREATE TABLE velin_sessions(account,digest,expires_at);CREATE TABLE velin_names(account,year,name);
 CREATE TABLE tournaments(year,edition,venue,starts,ends,phase);INSERT INTO tournaments VALUES(2027,18,1,'2027-04-19','2027-04-21','open');CREATE TABLE venues(id,city,arena);INSERT INTO venues VALUES(1,'Test','Test');
-CREATE TABLE registrations(team,label,status,year);INSERT INTO registrations VALUES('A','Test A','confirmed',2027),('B','Test B','confirmed',2027),('C','Test C','pending',2027);
+CREATE TABLE teams(id TEXT PRIMARY KEY,name TEXT NOT NULL);
+INSERT INTO teams VALUES('A','Test A'),('B','Test B'),('C','Test C');
+CREATE TABLE registrations(team TEXT REFERENCES teams,label TEXT,status TEXT,year INTEGER,code TEXT COLLATE NOCASE,version INTEGER DEFAULT 1,UNIQUE(year,code),UNIQUE(year,label),PRIMARY KEY(year,team));
+INSERT INTO registrations(team,label,status,year,code) VALUES('A','Test A','confirmed',2027,'A'),('B','Test B','confirmed',2027,'B'),('C','Test C','pending',2027,'C');
 CREATE TABLE duties(id,year,template,state DEFAULT 'open',version DEFAULT 1,responsible,team,workgroup,return_reason,checked_by,due);
 CREATE TABLE duty_templates(id,label,area,parent,audience);CREATE TABLE task_templates(id,days,instructions,goal,tip);
 CREATE TABLE duty_journal(year,duty,action,actor,author,body,request_id,unique(year,duty,actor,request_id));CREATE TABLE audit_log(year,actor,action,object_id);
@@ -150,6 +153,49 @@ await share('admin',{action:'withdraw',rev:1})
 assert.equal((await share('consultant')).plan,null)
 await share('consultant',book,409)
 assert.equal(before(),afterTasks)
+// 08a: planning, registration and application approval must leave duties and accounts intact.
+const usersBefore=sql.prepare('SELECT * FROM users').all()
+const initial=(await admin()).teamPlan
+assert.equal(initial.history.length,13)
+const row={...initial.blank,id:'',label:'HC Ústecký kraj',history:'ustecky',status:'asked',lead:'Test',contact:'PRIVATE-LEAD',deputy:'Model',deputyContact:'PRIVATE-DEPUTY',beds:3,lodging:'assigned'}
+await admin({action:'saveTeam',account:'admin',row,rev:initial.rev})
+const pending=(await admin()).teamPlan
+const candidate=pending.rows.find(t=>t.history===row.history)
+assert.equal(candidate.deputyContact,row.deputyContact)
+const payment={id:'',kind:'fee',team:candidate.id,party:'host',date:'',label:'Záloha',plan:null,actual:100000,note:'PRIVATE-PAYMENT'}
+await admin({action:'saveFinance',account:'admin',entry:payment,rev:pending.rev})
+const submit={action:'registerTeam',account:'admin',id:candidate.id,status:candidate.status,label:row.label,code:'ULK',rev:pending.rev+1}
+await crew({...submit,account:'crew'},403)
+await send('consultant',submit,403)
+await admin({...submit,code:'ABCDE'},400)
+await admin({...submit,code:'A'},422)
+sql.exec("UPDATE tournaments SET phase='archive'")
+await admin(submit,409)
+assert.equal(sql.prepare('SELECT count(*) n FROM teams').get().n,3)
+sql.exec("UPDATE tournaments SET phase='open'")
+await admin(submit)
+await admin(submit,409)
+const registered=await admin()
+const linked=registered.teamPlan.rows.find(t=>t.history===row.history)
+assert.equal(linked.status,'talk')
+assert.equal(registered.teamPlan.rows.length,pending.rows.length)
+assert.equal(registered.teamPlan.economy.expected,initial.economy.expected)
+assert.equal(registered.teams.find(t=>t.code==='ULK').status,'pending')
+const approval={...submit,action:'confirmTeam',id:linked.id,status:linked.status,rev:registered.teamPlan.rev}
+await admin(approval)
+await admin(approval,409)
+const approved=await admin()
+assert.equal(approved.teams.find(t=>t.code==='ULK').status,'confirmed')
+assert.equal(approved.teamPlan.economy.expected,initial.economy.expected+initial.rate*100)
+assert.equal(approved.teamPlan.rows.find(t=>t.id===linked.id).beds,3)
+assert.doesNotMatch(JSON.stringify(await preview()),privateFields)
+assert.deepEqual(sql.prepare('SELECT * FROM users').all(),usersBefore)
+assert.equal(before(),afterTasks)
+assert.equal(sql.prepare('SELECT count(*) n FROM teams').get().n,4)
+assert.equal(approved.teamPlan.ledger.find(e=>e.kind==='fee').team,linked.id)
+sql.exec("UPDATE registrations SET status='withdrawn' WHERE code='ULK'")
+assert.equal((await admin()).teamPlan.rows.find(t=>t.id===linked.id).status,'out')
+assert.equal((await preview()).plan[3].find(r=>r[0]===row.label)[1],'Odstoupil')
 await send('admin',{action:'logoutAll'},200,true)
 await admin(null,401)
 console.log(n,'requests passed on isolated SQLite')

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07h · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 08a · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -421,3 +421,17 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .gridH details small{display:block}
 #dash07 .staffH .lateG3{color:#ff98a7}
 }
+#teams06 .quick08{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#teams06 .quick08 button{display:flex;align-items:center;gap:12px;padding:12px;background:#0a1c30;text-align:left;color:#c6e4ff;min-width:0;white-space:normal}
+#teams06 .quick08 strong{font:700 26px var(--sport);color:#ffdc81;flex:none}
+#teams06 .quick08 button[aria-pressed=true]{background:#20405b;border-color:#79d3ff}
+#teams06 .intro08{grid-column:1/-1;border-top:1px solid #335571;padding:16px 0 4px}
+#teams06 .intro08 h3{margin:0 0 6px}
+#teams06 article.suggest08{background:#0d243a;display:flex;flex-direction:column}
+#teams06 .suggest08 h3{flex:1}
+#teams06 .state08,#teams06 .ready08{color:#8deacf}
+#teams06 .missing08{color:#ffdc81;font-size:14px}
+#teams06 article summary{padding:12px 0;color:#9ddbff;cursor:pointer}
+@media(max-width:850px){#teams06 .quick08{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#teams06 .quick08 button{display:block;font:600 13px Arial;padding:8px}
+#teams06 .quick08 strong{display:block}}

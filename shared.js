@@ -31,7 +31,27 @@ function spinning06(b,on){
   b.disabled=false;b.removeAttribute('aria-busy')
  }
 }
-const registry=teams06({el,call,node,button,end06,sync})
+async function prepareLeader(r){
+ if(!data?.roles.includes('admin')||r.status!=='confirmed'||busy||authBusy)return
+ if(issued||el('newName').value){
+  HokejDialog.notify('Nejdřív dokonči rozpracovaný přístup ve správě účtů.','red');return
+ }
+ const source=data
+ if(!await auth('accounts')||source!==data)return
+ dashboard.select(9)
+ if(rowsCache.some(a=>a.role==='leader'&&a.team===r.team&&a.active)){
+  HokejDialog.notify('Tým už má účet vedoucího. Zkontroluj ho ve správě účtů.')
+  el('accountList').scrollIntoView();return
+ }
+ role.value='leader';role.onchange();team.value=r.team
+ if(team.value!==r.team)return
+ const slug=r.code.toLowerCase().replace(/[^a-z0-9]/g,'')
+ el('newName').value='vedouci-'+slug
+ el('review').checked=true;el('addUser').open=true
+ el('newName').focus()
+ HokejDialog.notify('Formulář je předvyplněný. Pozvánka nebyla vytvořena.')
+}
+const registry=teams06({prepareLeader,el,call,node,button,end06,sync})
 const economics=financePanel06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}

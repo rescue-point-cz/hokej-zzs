@@ -1,4 +1,4 @@
-function teams06({el,call,node,button,end06,sync}){
+function teams06({prepareLeader,el,call,node,button,end06,sync}){
  const host=el('teams06'),money=n=>n.toLocaleString('cs-CZ')+' Kč'
  // Short editable planning labels, never billing identities.
  const clubs={
@@ -34,6 +34,30 @@ function teams06({el,call,node,button,end06,sync}){
    return label+' '+(known.length?known.reduce((n,t)=>n+t[key],0):'—')+' (zadáno '+known.length+'/'+confirmed.length+')'
   }
   if(confirmed.length)node(box,'small','Potvrzené týmy · '+overview('beds','lůžka')+' · '+overview('meals','jídla')+' · mimo rozpočet')
+  const reg=t=>current.teams.find(r=>'reg:'+r.team===t.id)
+  const open=t=>!['no','out'].includes(t.status)
+  function gaps(t){
+   if(!open(t))return []
+   const missing=[]
+   if(!t.lead||!t.contact)missing.push('vedoucí nebo kontakt')
+   if(!t.deputy||!t.deputyContact)missing.push('zástupce nebo kontakt')
+   if(t.status==='confirmed'){
+    if(t.roster==='waiting')missing.push('soupiska')
+    if(t.players==null)missing.push('počet hráčů')
+    if(t.lodging==='unknown')missing.push('ubytování')
+    if(['resort','assigned'].includes(t.lodging)&&t.beds==null)missing.push('lůžka')
+    if(t.meals==null)missing.push('jídla')
+    if(t.feeMode==='unknown')missing.push('startovné')
+   }
+   return missing
+  }
+  const normalized=s=>s.trim().toLowerCase().normalize('NFC').replace(/^(hc|zzs) +/,'').replace(/\s+/g,' ')
+  const suggestions=p.history.filter(h=>!p.rows.some(t=>t.history===h.key||normalized(t.label)===normalized(h.label)))
+  const quick=node(box,'div');quick.className='quick08'
+  const filters=[
+   ['asked','Oslovené',t=>t.status==='asked'],['pending','Čekají na potvrzení',t=>reg(t)?.status==='pending'],
+   ['registered','Potvrzené přihlášky',t=>reg(t)?.status==='confirmed'],
+   ['gaps','Chybějí údaje',t=>gaps(t).length>0]]
   const bar=node(box,'div');bar.className='ops'
   if(write){
    button(bar,'Ubytování a kapacity',()=>{
@@ -46,19 +70,26 @@ function teams06({el,call,node,button,end06,sync}){
    button(bar,'Sazba za tým · '+money(p.rate),()=>edit(null))
   }else node(bar,'strong','Pouze ke čtení')
   const tools=node(box,'div');tools.className='ops'
-  const search=node(tools,'input');search.type='search';search.placeholder='Hledat tým nebo ZZS';search.setAttribute('aria-label',search.placeholder);search.value=query
+  const search=node(tools,'input');search.type='search';search.placeholder='Hledat tým, ZZS nebo vedoucího';search.setAttribute('aria-label',search.placeholder);search.value=query
   const select=node(tools,'select');select.setAttribute('aria-label','Filtr účasti')
-  for(const [key,value] of Object.entries({'':'Všechny týmy',...p.states,missing:'Chybí soupiska',extra:'Doplňkové'}))select.add(new Option(value,key))
+  for(const [key,value] of Object.entries({'':'Všechny týmy',...p.states,pending:'Čekají na potvrzení',registered:'Potvrzené přihlášky',gaps:'Chybějí údaje',history:'Historické návrhy',missing:'Chybí soupiska',extra:'Doplňkové'}))select.add(new Option(value,key))
   select.value=filter
   const cards=node(box,'div');cards.className='cards06'
   const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  for(const [key,text,match] of filters){
+   const b=button(quick,'',()=>{search.value='';select.value=filter===key?'':key;refresh()})
+   b.dataset.key=key;node(b,'strong',p.rows.filter(match).length);node(b,'span',text)
+  }
   function refresh(){
    query=search.value;filter=select.value;cards.replaceChildren()
+   for(const b of quick.children)b.setAttribute('aria-pressed',String(filter===b.dataset.key))
+   const match=filters.find(([key])=>key===filter)?.[2]
    for(const t of [...p.rows].sort((a,b)=>a.label.localeCompare(b.label,'cs'))){
-    if(!fold(t.label+' '+t.club).includes(fold(query.trim())))continue
-    if(filter&&!(filter==='missing'?t.status==='confirmed'&&t.roster==='waiting':filter==='extra'?t.kind==='extra':filter===t.status))continue
+    if(!fold([t.label,t.club,t.lead,t.deputy,reg(t)?.code].join(' ')).includes(fold(query.trim())))continue
+    if(filter&&!(match?match(t):filter==='missing'?t.status==='confirmed'&&t.roster==='waiting':filter==='extra'?t.kind==='extra':filter===t.status))continue
     const row=node(cards,'article');row.dataset.state=t.status
-    node(row,'small',p.states[t.status]+' · '+(t.id.startsWith('reg:')?'Přihláška':'Plán'))
+    const r=reg(t)
+    node(row,'small',r?(r.code+' · '+(r.status==='pending'?'Čeká na potvrzení':p.states[t.status])):'Plán · '+p.states[t.status]).className='state08'
     node(row,'h3',t.label)
     if(t.club)node(row,'small',t.club)
     node(row,'p','Soupiska · '+p.rosters[t.roster]+' · hráči '+(t.players??'—'))
@@ -67,20 +98,57 @@ function teams06({el,call,node,button,end06,sync}){
     const fee={standard:money(p.rate),waived:'Osvobozeno',unknown:'K dohodě',custom:money(t.fee??0)}
     node(row,'small','Startovné · '+fee[t.feeMode])
     if(t.kind==='extra')node(row,'small','Doplňkový · '+p.rules[t.rule]).className='extra06'
+    node(row,'small','Vedoucí · '+(t.lead||'—'))
+    node(row,'small','Zástupce · '+(t.deputy||'—'))
+    const missing=gaps(t)
+    if(open(t))node(row,'p',missing.length?'Doplnit · '+missing.join(', '):'Údaje doplněny').className=missing.length?'missing08':'ready08'
     if(write)button(row,'Upravit',()=>edit(t)).setAttribute('aria-label','Upravit '+t.label)
+    if(write&&!r&&open(t)){
+     const detail=node(row,'details')
+     node(detail,'summary','Založit přihlášku')
+     const code=node(node(detail,'label','Zkratka týmu · 1 až 4 znaky'),'input')
+     code.maxLength=4;code.pattern='[A-Za-z0-9]{1,4}';code.required=true;code.placeholder='Např. ULK'
+     button(detail,'Pokračovat',()=>{if(code.reportValidity())register(t,code.value.toUpperCase(),false,row)})
+    }
+    if(write&&r?.status==='pending')button(row,'Potvrdit účast',()=>register(t,r.code.toUpperCase(),true,row)).className='red'
+    if(write&&r?.status==='confirmed'&&current.roles.includes('admin'))button(row,'Připravit přístup',()=>prepareLeader(r))
    }
-   if(!cards.children.length)node(cards,'p',p.rows.length?'Tomuto filtru neodpovídá žádný tým.':'Vyber tým z historie níže nebo přidej nový.')
+   if((!filter||filter==='history')&&suggestions.length){
+    const choices=suggestions.filter(h=>fold(h.label+' '+(clubs[h.key]||'')).includes(fold(query.trim())))
+    if(choices.length){
+     const intro=node(cards,'div');intro.className='intro08'
+     node(intro,'h3','Historické týmy · '+choices.length)
+     node(intro,'small','Návrhy z ročníků 2023–2026. Do startovného a ubytování se započítají až po potvrzení účasti.')
+     for(const h of choices){
+      const item=node(cards,'article');item.className='suggest08'
+      node(item,'small',h.years.join(' · '));node(item,'h3',h.label)
+      if(write)button(item,'Zařadit do plánu',()=>edit({...p.blank,id:'',label:h.label,history:h.key}))
+     }
+    }
+   }
+   if(!cards.children.length)node(cards,'p','Tomuto filtru neodpovídá žádný tým.')
   }
   search.oninput=select.onchange=refresh;refresh()
-  const archive=node(box,'details')
-  node(archive,'summary','Historické týmy · 2023–2026 ('+p.history.length+')')
-  node(archive,'small','Účast podle dochovaných soupisek. Zařazení do plánu nepotvrzuje účast ani neposílá pozvánku.')
-  for(const h of p.history){
-   const item=node(archive,'div');item.className='syncItem'
-   const name=node(item,'div',h.label);node(name,'small',h.years.join(' · '))
-   const t=p.rows.find(x=>x.history===h.key)
-   if(t)node(item,'small','V evidenci · '+t.label)
-   else if(write)button(item,'Zařadit do plánu',()=>edit({...p.blank,id:'',label:h.label,history:h.key}))
+  async function register(t,code,confirm,row){
+   const account=current.account,token=epoch
+   const approved=confirm||t.status==='confirmed'
+   const yes=await HokejDialog.ask({scope:'Velín · TEST · Přihlášky',title:confirm?'Potvrdit účast?':'Založit přihlášku?',
+    text:t.label+' ('+code+') · '+(approved?'Účast bude potvrzená. Tým se započítá do přehledu ubytování a startovného podle zadaných údajů.':'Přihláška bude čekat na potvrzení.')+' Účet ani pozvánka se nevytvoří.',
+    ok:confirm?'Potvrdit účast':'Založit přihlášku'})
+   if(!yes||epoch!==token||!row.isConnected)return
+   const hint=node(row,'p','Ukládám…');hint.setAttribute('role','status')
+   for(const b of row.querySelectorAll('button'))b.disabled=true
+   try{
+    await call({action:confirm?'confirmTeam':'registerTeam',account,id:t.id,code,label:t.label,status:t.status,rev:p.rev})
+    if(epoch!==token)return
+    query=filter='';await sync()
+    if(epoch===token)HokejDialog.notify('Uloženo · '+t.label)
+   }catch(e){
+    if(epoch!==token)return
+    if(e===401||e===403){end06();return}
+    hint.textContent=e===422?'Zkontroluj zkratku, duplicitu týmu a kapacitu ubytování.':e===409?'Evidence se změnila. Obnov přehled.':'Zápis se nepodařilo ověřit. Obnov přehled.'
+    for(const b of row.querySelectorAll('button'))b.disabled=false
+   }
   }
   function edit(t){
    editing=true;box.hidden=true;status.textContent=''
@@ -97,7 +165,7 @@ function teams06({el,call,node,button,end06,sync}){
     const l=node(grid,'label',name),i=node(l,opt?'select':'input');i.name=k
     if(opt)for(const [v,s] of Object.entries(opt))i.add(new Option(s,v))
     else if(max){i.type='number';i.min=0;i.max=max;i.step=1}
-    else i.maxLength=({hotel:100,contact:120,billing:180})[k]||80
+    else i.maxLength=({hotel:100,contact:120,deputyContact:120,billing:180})[k]||80
     i.value=t?t[k]??'':p.rate
     return i
    }
@@ -147,8 +215,10 @@ function teams06({el,call,node,button,end06,sync}){
     mode=field('feeMode','Startovné',{standard:'Výchozí · '+money(p.rate),custom:'Vlastní sazba',waived:'Osvobozeno · 0 Kč',unknown:'K dohodě'})
     fee=field('fee','Částka za tým (Kč)',null,1000000);fee.min=1
     field('billing','Fakturační poznámka · interní')
-    section('Kontaktní osoba')
-    field('lead','Vedoucí · interní');field('contact','Kontakt · interní')
+    section('Vedoucí a zástupce')
+    field('lead','Vedoucí · interní');field('contact','Kontakt na vedoucího · interní')
+    field('deputy','Zástupce · interní');field('deputyContact','Kontakt na zástupce · interní')
+    node(group,'small','V TESTU používej smyšlené údaje. Kontakty se nesdílejí s konzultantem.')
 
     mode.onchange=kind.onchange=()=>{
      rule.parentElement.hidden=hint.hidden=kind.value!=='extra'
@@ -158,7 +228,7 @@ function teams06({el,call,node,button,end06,sync}){
      if(!t.id&&kind.value==='extra'&&mode.value==='standard')mode.value='unknown'
      mode.onchange()
     }
-    node(form,'small','Uložení plánu nezakládá přihlášku ani přístup a neodesílá pozvánku.')
+    if(!linked)node(form,'small','Uložení plánu nezakládá přihlášku ani přístup a neodesílá pozvánku.')
    }
    const error=node(form,'p');error.setAttribute('role','alert')
    const actions=node(form,'div');actions.className='ops'
