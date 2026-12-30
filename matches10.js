@@ -35,12 +35,13 @@ function matchPlanner10({node,button,call,refresh}){
    const top=section()
    const toolbar=node(top,'div');toolbar.className='tools10'
    node(toolbar,'strong',demo?'GENERÁLKA · 12 fiktivních týmů':'PŘIHLÁŠKY · '+teams.length+' týmů')
-   if(sizes.length||saved?.lock)button(toolbar,demo?'Použít přihlášky':'Zkusit generálku',()=>{
+   if(!draft.guide&&(sizes.length||saved?.lock))button(toolbar,demo?'Použít přihlášky':'Zkusit generálku',()=>{
     if(draft.dirty&&!confirm('Zahodit rozpracovaný návrh?'))return
     init(!demo);render()
    })
-   node(top,'p',demo?'Model se nikam neukládá. Potvrzených přihlášek pro rok 2027 je '+actual.length+'.':locked?'Los i časy jsou uzamčené. Potvrzení nic nezveřejňuje.':'Interní návrh pro potvrzené přihlášky. Uložení nic nezveřejní ani nerozešle.')
-   if(!sizes.length)node(top,'small','Pro vlastní rozpis je potřeba 6, 8, 9, 10, 12, 15 nebo 18 potvrzených přihlášek. Dvě nebo tři stejně velké skupiny po 3 až 6 týmech.')
+   if(draft.guide)node(top,'small','Zkouška s fiktivními týmy. Po ukončení se vrátíš k původnímu rozpisu. Obnovení stránky zkoušku smaže.')
+   else node(top,'p',demo?'Model se nikam neukládá. Potvrzených přihlášek pro rok 2027 je '+actual.length+'.':locked?'Los i časy jsou uzamčené. Potvrzení nic nezveřejňuje.':'Interní návrh pro potvrzené přihlášky. Uložení nic nezveřejní ani nerozešle.')
+   if(!draft.guide&&!sizes.length)node(top,'small','Pro vlastní rozpis je potřeba 6, 8, 9, 10, 12, 15 nebo 18 potvrzených přihlášek. Dvě nebo tři stejně velké skupiny po 3 až 6 týmech.')
    if(changed)node(top,'p','Přihlášky nebo uložená verze se změnily. Zkontroluj nové rozdělení.').className='warn10'
    if(locked&&!demo&&(locked.starts!==source.tournament.starts||!compatible||teams.some(t=>!actual.some(a=>a.id===t.id&&a.label===t.label))))node(top,'p','Přihlášky nebo datum se liší od potvrzené verze. Protokol zachovává původní stav.').className='warn10'
    if(saved&&!compatible&&!locked&&!demo)node(top,'p','Uložená verze už neodpovídá přihláškám. Po novém nasazení ulož nový návrh.').className='warn10'
@@ -62,6 +63,65 @@ function matchPlanner10({node,button,call,refresh}){
    // Final standings, Zlín 2026 (site/standings.cjs). Only match linked archive IDs.
    const last=['moravskoslezsky','bratislava','jihomoravsky','bohemia','vysocina','praha','jihocesky','zlinsky','olomoucky','zlin-b','pardubicky','ustecky']
    const place=id=>demo?(Number(id.slice(1))*5+2)%12+1:last.indexOf(source.teamPlan.rows.find(t=>t.id==='reg:'+id)?.history)+1
+   const guide=draft.guide
+   function toGuide(){
+    host.querySelector('.walkE')?.scrollIntoView({block:'start',behavior:'instant'})
+   }
+   function startGuide(){
+    const previous=guide?guide.previous:draft
+    init(true)
+    draft.guide={previous,checked:false,exports:new Set()}
+    draft.state={mode:'rating',order:model.map(t=>t.id),picks:null,pending:true}
+    render();toGuide()
+   }
+   function quitGuide(){
+    draft=guide.previous;render();host.scrollIntoView({block:'start'})
+   }
+   if(!guide){
+    button(toolbar,'Spustit kompletní generálku',startGuide).className='primary10'
+   }
+   const walk=guide?section():null
+   function progress(){
+    if(!guide)return
+    walk.replaceChildren();walk.className='panel07 walkE'
+    const step=mode==='rating'?0:state.pending?1:!guide.checked?2:!locked?3:guide.exports.size<2?4:5
+    const names=['Rating','Losování','Kontrola','Potvrzení','Oba PDF soubory']
+    const head=node(walk,'div');head.className='tools10'
+    node(head,'strong',step===5?'Generálka dokončena':'Kompletní generálka · krok '+(step+1)+' z 5')
+    button(head,'Ukončit generálku',quitGuide).className='secondary10'
+    const steps=node(walk,'div');steps.className='stepsE'
+    names.forEach((name,i)=>{
+     const item=node(steps,'span',(i<step?'✓ ':i+1+'. ')+name)
+     item.className=i<step?'pastE':i===step?'nowE':''
+     if(i===step)item.setAttribute('aria-current','step')
+    })
+    node(walk,'p',[
+     'Zkontroluj pořadí podle ratingu. Můžeš změnit váhy ročníků. Potom vyber, jak rozdělíš týmy ze čtyř košů.',
+     'Zkontroluj koše a spusť slavnostní los. Po dvanáctém tahu zvol Převzít do rozpisu.',
+     'Zkontroluj skupiny a časy. Pak prověř všech 48 možností postupu a délku odpočinku.',
+     'Kontrola proběhla. Prohlédni si zápasy vybraného týmu a potvrď modelový los.',
+     'Model je uzamčený. Vytvoř protokol i rozpis. Můžeš také zkusit odemčení pro opravu.',
+     '12 týmů · 30 utkání · 48 ověřených možností postupu. Oba soubory PDF byly vytvořeny. Nic se neodeslalo.'
+    ][step])
+    const links=node(walk,'div');links.className='tools10'
+    if(step===0){
+     for(const [value,name] of [['pots','Automatický los z košů'],['live','Ruční los z misek']]){
+      button(links,name,()=>{method.value=value;method.onchange();toGuide()})
+     }
+    }
+    if(step===1&&!state.stage)button(links,'Zpět k ratingu',()=>{method.value='rating';method.onchange();toGuide()})
+    if(step===2)button(links,'Přejít ke kontrole',()=>review.scrollIntoView({block:'center'}))
+    if(step===3)button(links,'Přejít k potvrzení',()=>protocol.scrollIntoView({block:'center'}))
+    if(step>=4){
+     for(const [key,name] of [['protocol','Protokol'],['schedule','Rozpis']]){
+      const target=key==='protocol'?protocolPdf:pdf
+      button(links,(guide.exports.has(key)?'✓ ':'')+name+' · PDF',()=>{
+       target.scrollIntoView({block:'center'});if(!target.disabled)target.click()
+      })
+     }
+     button(links,'Nová generálka',startGuide).className='secondary10'
+    }
+   }
    const seedBox=section()
    const setup=node(seedBox,'div');setup.className='drawSetup'
    node(setup,'h3','Losování a nasazení')
@@ -73,8 +133,11 @@ function matchPlanner10({node,button,call,refresh}){
    groupCount.value=p.groups
    const g=p.groups
    const state=draft.state??={mode:p.draw?.mode||'free',order:(p.draw?.order||p.seeds).slice(),picks:null,pending:false}
+   if(guide&&!state.cfg)state.order=rating10b(state.order,{weights:[3,2,1,0],bonus:1,keys:state.order.map(id=>last[place(id)-1]),manual:false}).map(r=>r.id)
    const {mode,order,picks}=state
    method.value=mode
+   if(guide)fields.remove()
+
    const rerender=()=>{
     draft.dirty=true;render()
     if(state.picks||picks){
@@ -87,7 +150,7 @@ function matchPlanner10({node,button,call,refresh}){
    const original=p.draw?.rating
    const cfg=state.cfg??={
     weights:original?.weights.slice()||[3,2,1,0],bonus:original?.bonus??1,
-    manual:original?.manual??(mode==='rating'&&!original),enabled:!!original||mode==='rating',
+    manual:original?.manual??(!guide&&mode==='rating'&&!original),enabled:!!original||mode==='rating',
     links:new Map(order.map((id,i)=>[id,original?.keys[i]??linked(id)]))
    }
    const settings=ids=>({weights:cfg.weights.slice(),bonus:cfg.bonus,manual:cfg.manual,keys:ids.map(id=>cfg.links.get(id))})
@@ -96,6 +159,7 @@ function matchPlanner10({node,button,call,refresh}){
     state.pending=true;rerender()
    }
    function apply(mode,ids){
+    if(guide){guide.checked=false;guide.exports.clear()}
     p.seeds=ids.slice()
     p.draw={mode,order:mode==='custom'?ids.slice():order.slice()}
     if(cfg.enabled&&['rating','pots','live'].includes(mode))p.draw.rating=settings(order)
@@ -184,14 +248,14 @@ function matchPlanner10({node,button,call,refresh}){
      button(panel,'Převzít aktuální propojení',()=>{cfg.links=new Map(order.map(id=>[id,linked(id)]));recalc()})
     }
     const nav=node(panel,'div');nav.className='tools10'
-    if(demo)button(nav,state.archive?'Zpět k modelu':'Ukázat archiv HOKEJ ZZS',()=>{state.archive=!state.archive;render()}).className='secondary10'
+    if(demo&&!guide)button(nav,state.archive?'Zpět k modelu':'Ukázat archiv HOKEJ ZZS',()=>{state.archive=!state.archive;render()}).className='secondary10'
     if(!state.archive)button(nav,cfg.manual?'Seřadit podle bodů':'Zadat vlastní pořadí',()=>{cfg.manual=!cfg.manual;recalc()}).className='secondary10'
     const keys=archive10b.map(a=>a[0])
     if(state.archive)table(rating10b(keys,{...settings(order),keys}),id=>source.teamPlan.history.find(x=>x.key===id)?.label||id)
     else table(rating10b(order,settings(order)),label)
     node(panel,'small','Umístění → body po vynásobení váhou. Hvězdička označuje průměr za celé pásmo. Pomlčka znamená bez doložené účasti.')
     if(state.archive)return
-    node(panel,'p',cfg.manual?'Vlastní pořadí · tabulka bodů je orientační. Nasazení uprav dole.':'Pro nasazení podle bodů zvol Použít pořadí. Pro los z misek nebo košů přepni způsob rozdělení. Pořadí se přenese.').className='ok10'
+    if(!guide||cfg.manual)node(panel,'p',cfg.manual?'Vlastní pořadí · tabulka bodů je orientační. Nasazení uprav dole.':'Pro nasazení podle bodů zvol Použít pořadí. Pro los z misek nebo košů přepni způsob rozdělení. Pořadí se přenese.').className='ok10'
    }
    if(bowls&&cfg.enabled)node(setup,'small',cfg.manual?'Koše podle vlastního pořadí.':'Koše podle historického ratingu. Ruční výměna přepne na vlastní pořadí.')
    if(picks){
@@ -242,7 +306,7 @@ function matchPlanner10({node,button,call,refresh}){
     const session=replay?{ids:[],queue:sequence(p.seeds)}:state.stage
     stage10c({host,node,button,order,g,label,linked,demo,mode,session,replay,
      leave:()=>{if(!replay)render()},
-     finish:ids=>{state.stage=null;apply(mode,ids);host.querySelector('.groups10')?.scrollIntoView({block:'center'})}
+     finish:ids=>{state.stage=null;apply(mode,ids);if(guide)toGuide();else host.querySelector('.groups10')?.scrollIntoView({block:'center'})}
     })
    }
    if(['free','live','pots'].includes(mode)||(!state.pending&&p.draw)){
@@ -280,6 +344,11 @@ function matchPlanner10({node,button,call,refresh}){
     if(draft.dirty&&!confirm('Zahodit úpravy rozpisu?'))return
     init(demo);render()
    }).className='secondary10'
+   if(guide){
+    tools.remove()
+    if(!state.pending)setup.remove()
+    if(state.pending){progress();return}
+   }
    if(state.pending){
     node(setup,'small',picks?'Po posledním tahu se sestaví rozpis.':'Dokonči rozdělení pro zobrazení skupin a rozpisu.')
     if(picks){
@@ -293,7 +362,7 @@ function matchPlanner10({node,button,call,refresh}){
    }
    const title=p.draw?modes[p.draw.mode]+(p.draw.rating?.manual?' · vlastní pořadí':''):'Výchozí rozdělení bez losu'
    node(seedBox,'h3','Skupiny · '+title)
-   node(seedBox,'small','Číslo označuje pozici v rozpisu. Ruční výměna týmů přepne na vlastní sestavení.')
+   node(seedBox,'small',guide?'Skupiny ze slavnostního losování.':'Číslo označuje pozici v rozpisu. Ruční výměna týmů přepne na vlastní sestavení.')
    const grid=node(seedBox,'div');grid.className='groups10'
    const columns=Array.from({length:p.groups},(_,j)=>{
     const col=node(grid,'div');node(col,'b','Skupina '+'ABC'[j]);return col
@@ -302,7 +371,7 @@ function matchPlanner10({node,button,call,refresh}){
     const r=Math.floor(i/p.groups),j=r%2?p.groups-1-i%p.groups:i%p.groups
     const l=node(columns[j],'label')
     node(l,'span',i+1)
-    const s=node(l,'select');s.setAttribute('aria-label','Nasazení '+(i+1))
+    const s=node(l,'select');s.disabled=!!guide;s.setAttribute('aria-label','Nasazení '+(i+1))
     for(const t of teams)s.add(new Option(t.label,t.id))
     s.value=id
     s.onchange=()=>{
@@ -334,6 +403,7 @@ function matchPlanner10({node,button,call,refresh}){
     f.oninput=()=>{
      obj[key]=time?f.valueAsNumber/60000:f.valueAsNumber
      draft.dirty=true
+     if(guide){guide.checked=false;guide.exports.clear()}
      update()
     }
    }
@@ -381,6 +451,7 @@ function matchPlanner10({node,button,call,refresh}){
      if(!file||!active())throw Error()
      const a=node(bar,'a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();a.remove()
      setTimeout(()=>URL.revokeObjectURL(a.href),60000);note.textContent='PDF připraveno.'
+     if(guide&&locked){guide.exports.add('schedule');progress();toGuide()}
     }catch{note.textContent='Zkus export znovu.'}finally{paper.remove();pdf.disabled=false}
    })
    const save=!demo&&!locked&&writable?button(bar,'Uložit návrh',async()=>{
@@ -414,6 +485,7 @@ function matchPlanner10({node,button,call,refresh}){
      const active=()=>valid()&&gen===generation
      const item=old?await call({action:'protocol10',rev:old,account:source.account}):{lock:locked||snapshot(),plan:p}
      await export10d({node,bar:actions,active,...item,code:old?'ARCHIV-2027-'+old:locked?code:demo?'MODEL-NAHLED':'NAVRH-'+rev,modes,clock,archive:!!old})
+     if(guide&&locked&&active()){guide.exports.add('protocol');progress();toGuide()}
      feedback.textContent='Protokol připraven.'
     }catch{feedback.textContent='Protokol nelze načíst. Obnov přehled a zkus to znovu.'}
     finally{if(valid()&&gen===generation)btn.disabled=false}
@@ -442,6 +514,7 @@ function matchPlanner10({node,button,call,refresh}){
     const gen=generation
     const reason=why?.value.trim()||''
     if(!locking&&reason.length<5){feedback.textContent='Doplň důvod opravy alespoň pěti znaky.';why.focus();return}
+    if(locking&&guide&&!guide.checked)return
     if(locking&&(!schedule||!p.draw||edits()||state.stage))return
     const rows=[['Metoda',title],...schedule.groups.map((ids,i)=>['Skupina '+'ABC'[i],ids.map(label).join(' · ')]),
      ...p.days.map((d,i)=>[date(i),d.count+' utkání · '+clock(d.start)+' až '+clock(schedule.games.filter(m=>m.day===i).at(-1).end+p.ice)+' včetně rolby'])]
@@ -453,10 +526,11 @@ function matchPlanner10({node,button,call,refresh}){
     if(!ok||!valid()||gen!==generation)return
     if(demo){
      const at=Math.floor(Date.now()/1000)
+     if(guide){guide.exports.clear();if(!locking)guide.checked=false}
      draft.simRev=version+1
      draft.simLock=locking?{...snapshot(),by:'Modelový pořadatel',at}:null
      draft.events=[{actor:'Generálka',rev:version+1,stamp:at,operation:locking?'lockSchedule':'unlockSchedule',reason},...(log||[])].slice(0,20)
-     render();host.querySelector('.protocolD')?.scrollIntoView({block:'center'});return
+     render();if(guide)toGuide();else host.querySelector('.protocolD')?.scrollIntoView({block:'center'});return
     }
     const enabled=[...host.querySelectorAll('button:enabled,input:enabled,select:enabled')]
     enabled.forEach(el=>el.disabled=true)
@@ -471,13 +545,61 @@ function matchPlanner10({node,button,call,refresh}){
      enabled.forEach(el=>el.disabled=false)
     }
    }
+   const review=guide?section():null
+   if(guide)host.insertBefore(review,protocol)
+   function reviewSchedule(){
+    if(!guide)return
+    review.replaceChildren()
+    review.className='panel07 reviewE'
+    node(review,'h3','Kontrola rozpisu')
+    if(!schedule){
+     node(review,'p',info.textContent).className='warn10'
+     return
+    }
+    if(!guide.checked){
+     node(review,'p','12 týmů × 4 možná umístění. Prověříme soupeře, kolize na ledě a odpočinek v každé variantě.')
+     button(review,'Prověřit 48 možností',()=>{
+      guide.checked=true;reviewSchedule();refreshProtocol();progress()
+      review.scrollIntoView({block:'start'})
+     })
+     return
+    }
+    let report
+    try{report=inspect10e(p,schedule)}catch(e){
+     guide.checked=false;node(review,'p',e.message).className='warn10';return
+    }
+    node(review,'p','✓ 48 možností · 5 utkání na tým · bez kolizí · nejkratší odpočinek '+report.min+' min').className='ok10'
+    if(report.night<600)node(review,'p','Mezi koncem a začátkem hracích dnů zbývá méně než 10 hodin. Prověř večerní a ranní časy.').className='warn10'
+    node(review,'small','Vyber tým a jeho hypotetické umístění. Výsledky zápasů se tím nemění.')
+    const filters=node(review,'div');filters.className='filtersE'
+    const team=node(node(filters,'label','Modelový tým'),'select')
+    teams.forEach(t=>team.add(new Option(t.label,t.id)))
+    team.value=guide.team||teams[0].id
+    const rank=node(node(filters,'label','Umístění ve skupině'),'select')
+    for(let i=1;i<=4;i++)rank.add(new Option(i+'. místo',i))
+    rank.value=guide.rank||1
+    const rows=node(review,'div');rows.className='routeE'
+    function route(){
+     guide.team=team.value;guide.rank=Number(rank.value)
+     rows.replaceChildren()
+     const path=report.paths.find(r=>r.id===guide.team&&r.rank===guide.rank)
+     for(const {m,gap,rival} of path.list){
+      const row=node(rows,'div');row.className='game10'
+      node(row,'small','#'+m.no+' · '+date(m.day))
+      node(row,'b',clock(m.start)+'–'+clock(m.end))
+      node(row,'span',m.rank?rival:label(rival))
+      node(row,'small',gap===null?'První zápas':'Pauza '+Math.floor(gap/60)+' h '+gap%60+' min')
+     }
+    }
+    team.onchange=rank.onchange=route;route()
+   }
    function refreshProtocol(){
-    const validDraw=!!schedule&&!!p.draw&&!state.stage
+    const validDraw=!!schedule&&!!p.draw&&!state.stage&&(!guide||guide.checked)
     protocolPdf.disabled=!validDraw
     if(confirmDraw)confirmDraw.disabled=!validDraw||edits()
     caption.textContent=locked?'Uzamčeno · '+code:'Protokol losování'
     status.textContent=locked?'Potvrzeno · '+stamp10d(locked.at)+' · '+locked.by+' · '+title:
-     state.stage?'Dokonči nebo zahoď slavnostní los.':!p.draw?'Nejdřív proveď losování nebo zvol vlastní sestavení.':!schedule?'Oprav časy rozpisu.':
+     guide&&!guide.checked?'Nejdřív prověř možnosti postupu.':state.stage?'Dokonči nebo zahoď slavnostní los.':!p.draw?'Nejdřív proveď losování nebo zvol vlastní sestavení.':!schedule?'Oprav časy rozpisu.':
      demo?'Generálka · potvrzení platí jen v modelu.':edits()?'Před potvrzením ulož návrh pod rozpisem.':!admin?'Potvrdit a odemknout může správce.':!writable?'Ročník je uzavřen.':'Připraveno ke kontrole · návrh verze '+rev
     status.className=locked?'ok10':'warn10'
    }
@@ -486,7 +608,9 @@ function matchPlanner10({node,button,call,refresh}){
    function update(){
     generation++;result.replaceChildren();note.textContent='';info.className='warn10';pdf.disabled=true
     if(save)save.disabled=true
-    try{schedule=locked?.schedule||plan10(p);refreshProtocol()}catch(e){schedule=null;refreshProtocol();info.textContent=e.message;return}
+    try{schedule=locked?.schedule||plan10(p)}catch(e){schedule=null;info.textContent=e.message}
+    reviewSchedule();refreshProtocol();progress()
+    if(!schedule)return
     const {games,preliminary}=schedule
     info.className='ok10'
     info.textContent=games.length+' utkání · '+preliminary+' ve skupinách + '+(games.length-preliminary)+' o umístění · '+(p.seeds.length/p.groups+p.groups-2)+' na tým'

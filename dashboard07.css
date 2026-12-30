@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 10d · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 10e · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -596,3 +596,12 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .protocolD summary{cursor:pointer;color:#abdcff;padding:12px 0}
 #dash07 .protocolD details{border-top:1px solid #426078;margin-top:12px}
 #dash07 .protocolD input{margin:6px 0 12px}
+#dash07 .matches10 .walkE{background:linear-gradient(115deg,#113a59,#0b2035);border-top:3px solid #ffdc81;scroll-margin-top:12px}
+#dash07 .walkE .tools10 strong{font:italic 700 23px var(--sport);text-transform:uppercase}
+#dash07 .stepsE,#dash07 .filtersE{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:14px 0}
+#dash07 .stepsE span{padding:10px;background:#081d30;border-radius:6px;border-bottom:3px solid #34516a;color:#a6c5dc;font:bold 14px Arial}
+#dash07 .stepsE .pastE{color:#86efce;border-color:#76dfbc}
+#dash07 .stepsE .nowE{color:#ffe28c;border-color:#ffe28c}
+#dash07 .reviewE{scroll-margin-top:12px}
+#dash07 .matches10 .tools10 .primary10{color:#081b2a;background:#ffe28c}
+#dash07 .walkE~.panel07 .groups10 select:disabled{opacity:1}

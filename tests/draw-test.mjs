@@ -67,3 +67,26 @@ assert.equal(plan10({...p,draw:ranked}).games.length,30)
 assert.throws(()=>plan10({...p,draw:{...ranked,rating:{...rated,weights}}}))
 assert.equal(plan10({...p,draw:{...ranked,rating:{...rated,weights,manual:true}}}).games.length,30)
 console.log('10b rating, archive coverage, ties, ranges, draft validation OK')
+import {inspect10e} from '../rehearsal10e.mjs'
+for(const rest of [0,60,100]){
+ const model={...p,rest}
+ const result=inspect10e(model,plan10(model))
+ assert.equal(result.paths.length,48)
+ assert.ok(result.min>=rest)
+ for(const path of result.paths){
+  assert.equal(path.list.length,5)
+  assert.equal(new Set(path.list.map(r=>r.rival)).size,5)
+ }
+}
+for(const damage of [
+ s=>s.groups[0].splice(0,1,s.groups[1][0]),
+ s=>s.games[1].start--,
+ s=>s.games[0].pair=s.games[6].pair,
+ s=>s.games.at(-1).pair=s.games.at(-5).pair,
+ s=>s.games.pop()
+]){
+ const damaged=plan10(p);damage(damaged)
+ assert.throws(()=>inspect10e(p,damaged))
+}
+assert.throws(()=>inspect10e({...p,rest:999},plan10(p)))
+console.log('10e · 48 possible routes per rehearsal, rest and damaged schedules OK')
