@@ -30,6 +30,12 @@ export async function onRequest({request:r,env}){
    if(!bulk&&!['saveGroup','saveLodging'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='saveStaff'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','target','job','phone','email','rev'))return reply(400)
+    const result=await saveStaff07(db,b,await cookieHash(r))
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='saveGroup'){
     if(!manager||b.account!==actor.id)return reply(403)
     if(!exact('account','original','name','lead','members','rev'))return reply(400)
@@ -133,6 +139,36 @@ export async function onRequest({request:r,env}){
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
   const items=roles[0].role==='consultant'?[]:await list(...args)
   const groupData=await groupView(db,items,manager)
-  return reply(200,{...workspace,...groupData,...(manager?{teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
+  return reply(200,{...workspace,...groupData,...(manager?{staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
  }catch{return reply(503)}
+}
+async function roster07(db){
+ if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_staff07'").first())return []
+ return (await db.prepare(`SELECT target,job,phone,email,rev FROM velin_staff07 c WHERE year=2027
+ AND EXISTS(SELECT 1 FROM users u JOIN velin_roles r ON u.id=r.account WHERE u.active=1 AND u.id=c.target
+ AND r.year=2027 AND r.role IN ('admin','organizer','crew','sport','finance')) ORDER BY target`).all()).results
+}
+async function saveStaff07(db,b,hash){
+ const {target,job,phone,email,rev}=b
+ const valid=(s,n)=>typeof s==='string'&&s.length<=n&&s.trim()===s&&!/[\x00-\x1f\x7f]/.test(s)
+ if(!valid(target,128)||!target||!valid(job,80)||!valid(phone,28)||!valid(email,160)||
+   !Number.isSafeInteger(rev)||rev<0||
+   (phone&&!/^\+?[0-9]{6,15}$/.test(phone.replace(/[ ()-]/g,'')))||
+   (email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return 400
+ // Only an explicit save creates private, year-specific contact data.
+ await db.prepare(`CREATE TABLE IF NOT EXISTS velin_staff07(
+ year INTEGER,target TEXT,job TEXT,phone TEXT,email TEXT,rev INTEGER,author TEXT,stamp INTEGER,
+ PRIMARY KEY(year,target))`).run()
+ const saved=await db.prepare(`INSERT INTO velin_staff07(year,target,job,phone,email,rev,author,stamp)
+ SELECT 2027,?,?,?,?,?,?,unixepoch()
+ WHERE COALESCE((SELECT rev FROM velin_staff07 WHERE year=2027 AND target=?),0)=?
+ AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND phase IN ('open','draft'))
+ AND EXISTS(SELECT 1 FROM users u JOIN velin_sessions s ON s.account=u.id JOIN velin_roles r ON r.account=u.id
+ WHERE s.digest=? AND s.expires_at>unixepoch() AND u.active=1 AND u.id=? AND r.year=2027 AND r.role IN ('organizer','admin'))
+ AND EXISTS(SELECT 1 FROM users u JOIN velin_roles r ON u.id=r.account WHERE u.active=1 AND u.id=? AND r.year=2027
+ AND r.role IN ('admin','organizer','crew','sport','finance'))
+ ON CONFLICT(year,target) DO UPDATE SET job=excluded.job,phone=excluded.phone,email=excluded.email,
+ rev=excluded.rev,author=excluded.author,stamp=excluded.stamp`)
+ .bind(target,job,phone,email,rev+1,b.account,target,rev,hash,b.account,target).run()
+ return saved.meta.changes===1?200:409
 }

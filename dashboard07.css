@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07g.5 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07h · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -400,4 +400,24 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #resultsG5 small{grid-column:1;max-width:none}
 #resultsG5 b{grid-column:2;grid-row:1/3}
 }
+}
+.groupPrint07 .columns3{grid-template-columns:40% 30% 30%}
+@media screen{
+.work07 #shared:not([data-page="12"]) #dash07>.staffH{display:none!important}
+#dash07 .toolsH,#dash07 .tagsH{display:flex;flex-wrap:wrap;gap:8px}
+#dash07 .toolsH{margin:12px 0}
+#dash07 .toolsH input{flex:1 1 270px;min-width:0;background:#0d2035;color:#fff;border:1px solid #47708f;border-radius:8px;font:16px Arial;min-height:44px;padding:8px 12px}
+#dash07 .toolsH input::placeholder{color:#b4cbe0}
+#dash07 .toolsH button{background:#ffdf80;color:#081b2a;padding:10px 15px}
+#dash07 .staffH button{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+#dash07 .gridH{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;align-items:start;margin:15px 0}
+#dash07 .gridH .top07 button,#dash07 .tagsH button{border:1px solid #376081;padding:8px 12px;color:#93d6ff}
+#dash07 .tagsH .leadH{color:#ffdc81;border-color:#857041}
+#dash07 .jobH{display:block;color:#89e3c9;margin:6px 0}
+#dash07 .staffH p{color:#d8e6f4;margin:12px 0}
+#dash07 .gridH details{border-top:1px solid #31516a;margin-top:16px;padding:0}
+#dash07 .gridH summary{color:#b9daef;font-weight:bold;cursor:pointer;padding:14px 0}
+#dash07 .gridH details button{display:block;width:100%;padding:10px 5px;border-top:1px solid #254159;border-radius:0}
+#dash07 .gridH details small{display:block}
+#dash07 .staffH .lateG3{color:#ff98a7}
 }

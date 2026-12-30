@@ -1023,6 +1023,127 @@ const ownerKey=d=>{
 }
 const isMine=d=>ownerKey(d)===myKey()
 const canUseMine=()=>data.manager||data.roles.some(r=>['crew','sport','finance'].includes(r))
+function staffDirectory07(box,go){
+ const staff=[...new Set(data.people.filter(eligibleStaff07).map(p=>p.id))].map(id=>{
+  const name=person(id)
+  const title=data.people.some(p=>p.id!==id&&(p.name||p.id)===name)?person(id,true):name
+  const access=[...new Set(data.people.filter(p=>p.id===id&&eligibleStaff07(p)).map(p=>roles[p.role]))].join(' · ')
+  const profile=data.staff07?.find(p=>p.target===id)||{}
+  const groups=(data.profiles||[]).filter(p=>p.lead===id||p.members.includes(id))
+  const tasks=data.items.filter(d=>ownerKey(d)==='p:'+id).sort(byDeadline)
+  const pending=tasks.filter(d=>!['verified','skipped'].includes(d.state))
+  return {id,title,access,profile,groups,tasks,left:pending.length,late:pending.filter(d=>deadline(d)==='late').length}
+ }).sort((a,b)=>a.title.localeCompare(b.title,'cs'))
+ const host=node(box,'section');host.className='staffH'
+ const toolbar=node(host,'div');toolbar.className='toolsH'
+ const query=node(toolbar,'input');query.type='search';query.placeholder='Hledat jméno, funkci nebo skupinu'
+ query.setAttribute('aria-label',query.placeholder)
+ const pdf=button(toolbar,'Organizační struktura do PDF',printStaff)
+ pdf.disabled=!staff.length
+ const status=node(host,'small');status.setAttribute('role','status')
+ const grid=node(host,'div');grid.className='gridH'
+ const membership=(g,id)=>(g.lead===id?'Vedoucí':'Člen')+' · '+g.name
+ function draw(){
+  grid.replaceChildren()
+  const term=taskText(query.value)
+  const visible=staff.filter(p=>taskText([p.title,p.access,p.profile.job,...p.groups.map(g=>g.name)].join(' ')).includes(term))
+  status.textContent='Pořadatelé · '+visible.length+' z '+staff.length+'   /   Interní kontakty vidí správce a pořadatel. PDF obsahuje celý tým bez kontaktů.'
+  if(!visible.length)node(grid,'p',staff.length?'Žádná shoda.':'Zatím tu nejsou pořadatelé.')
+  for(const p of visible){
+   const {title,access,id,groups,profile,tasks,left,late}=p
+   const card=node(grid,'article');card.className='panel07'
+   const top=node(card,'div');top.className='top07'
+   node(top,'strong',title).className='label07 grow07'
+   if(['draft','open'].includes(data.tournament.phase))button(top,'Upravit',()=>editStaff07(p)).setAttribute('aria-label','Upravit · '+title)
+   node(card,'b',profile.job||'Funkce neurčena').className='jobH'
+   node(card,'small','Přístup · '+access)
+   node(card,'p',[profile.phone,profile.email].filter(Boolean).join('  ·  ')||'Kontakt neuveden')
+   const tags=node(card,'div');tags.className='tagsH'
+   if(!groups.length)node(tags,'small','Bez členství ve skupině')
+   for(const g of groups){
+    const tag=button(tags,membership(g,id),()=>openGroup07(g.original))
+    if(g.lead===id)tag.className='leadH'
+   }
+   const duties=node(card,'details')
+   const summary=node(duties,'summary','Úkoly '+tasks.length+'  ·  Zbývá '+left)
+   if(late)node(summary,'span','  ·  Po termínu '+late).className='lateG3'
+   if(!tasks.length)node(duties,'small','Bez přidělených úkolů')
+   for(const d of tasks){
+    const link=button(duties,'',()=>go(1,d.id))
+    node(link,'span',d.label)
+    const due=node(link,'small',[d.due?.split('-').reverse().join('. '),labels[d.state]].filter(Boolean).join(' · '))
+    if(deadline(d)==='late')due.className='lateG3'
+   }
+  }
+ }
+ query.oninput=draw;draw()
+ async function printStaff(){
+  const current=()=>host.isConnected&&data?.manager&&!document.hidden&&data.expires*1000>Date.now()
+  pdf.disabled=true;status.textContent='Připravuji PDF…'
+  const paper=node(document.body,'div');paper.className='print07 groupPrint07';paper.setAttribute('aria-hidden','true')
+  try{
+   await document.fonts.ready
+   if(!current())throw Error()
+   const report=tournamentPaper07(paper,{title:'ORGANIZAČNÍ TÝM',event:'Hokej ZZS 2027 · Kapka Resort',dates:'19.–21. dubna 2027'})
+   const list=groups().map(g=>[groupLabel07(g),profile07(g)])
+   const names=ids=>staff.filter(p=>ids.includes(p.id)).map(p=>p.title)
+   report.cards([['POŘADATELÉ',staff.length,'blue07'],['SKUPINY',list.length,'blue07'],['S VEDOUCÍM',list.filter(([,g])=>g&&names([g.lead]).length).length,'green07']])
+   report.table('Funkce a odpovědnosti',['Pořadatel','Funkce','Úkoly','Zbývá'],staff.map(p=>[p.title,p.profile.job||'—',p.tasks.length,p.left]))
+   report.table('Pracovní skupiny',['Skupina','Vedoucí','Další členové'],list.flatMap(([name,g])=>{
+    const others=names(g?.members||[])
+    return (others.length?others:['—']).map((member,i)=>[name,names([g?.lead])[0]||'Neurčen',member])
+   }))
+   const file=await pdfFile(report.finish(),'Hokej-ZZS-2027-organizacni-tym-TEST.pdf',current)
+   if(!file||!current())throw Error()
+   const link=node(host,'a');link.href=URL.createObjectURL(file);link.download=file.name
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+   link.click();link.remove();status.textContent='PDF celého týmu je připravené bez telefonů a e-mailů.'
+  }catch{status.textContent='PDF se nepodařilo připravit. Obnov přehled.'}
+  finally{paper.remove();pdf.disabled=false}
+ }
+}
+function editStaff07({title,id,profile}){
+ if(!data?.manager||busy||authBusy||editing)return
+ const account=data.account
+ const dialog=node(document.body,'dialog');dialog.className='groupDialog07';dialog.setAttribute('aria-labelledby','staffTitleH')
+ const head=node(dialog,'div');head.className='headG3'
+ const label=node(head,'div');node(label,'small','VELÍN · ORGANIZAČNÍ TÝM · TEST')
+ node(label,'h2',title).id='staffTitleH'
+ function close(){
+  dialog.close();dialog.remove();document.documentElement.classList.remove('hz5locked');dismissGroup07=()=>{}
+ }
+ dismissGroup07=close
+ const cancel=button(head,'×',close);cancel.setAttribute('aria-label','Zavřít')
+ dialog.oncancel=e=>{e.preventDefault();if(!save.disabled)close()}
+ const body=node(dialog,'div');body.className='bodyG3'
+ node(body,'p','Používej smyšlené kontakty. Údaje vidí jen správce a pořadatel. Funkce nemění přístupy, členství ani přiřazení úkolů.')
+ const fields=node(body,'fieldset')
+ function field(name,key,type,max){
+  const input=node(node(fields,'label',name),'input')
+  input.type=type;input.maxLength=max;input.autocomplete='off';input.value=profile[key]||''
+  return input
+ }
+ const job=field('Funkce na turnaji','job','text',80)
+ const phone=field('Telefon','phone','tel',28)
+ const email=field('E-mail','email','email',160)
+ const foot=node(dialog,'div');foot.className='footG3'
+ const note=node(foot,'span');note.setAttribute('role','status')
+ const save=button(foot,'Uložit údaje',async()=>{
+  if(!email.reportValidity())return
+  if(busy||authBusy||data?.account!==account){note.textContent='Počkej na obnovení dat.';return}
+  save.disabled=cancel.disabled=fields.disabled=true
+  try{
+   await call({action:'saveStaff',account,target:id,rev:profile.rev||0,job:job.value.trim(),phone:phone.value.trim(),email:email.value.trim()})
+   if(!dialog.isConnected)return
+   close();HokejDialog.notify('Údaje uloženy');await sync()
+  }catch(e){
+   if(!dialog.isConnected)return
+   if(e===401||e===403){close();await sync();return}
+   note.textContent=e===409?'Údaje se změnily. Zavři okno a obnov stránku.':e===400?'Zkontroluj telefon a e-mail. Telefon má mít 6 až 15 číslic.':'Uložení se nepodařilo ověřit.'
+  }finally{save.disabled=cancel.disabled=fields.disabled=false}
+ })
+ dialog.showModal();document.documentElement.classList.add('hz5locked')
+}
 function workload07(){
  const names=new Map(), buckets=new Map(), duplicates=new Map()
  for(const p of data.people)names.set('p:'+p.id,p.name||p.id)
@@ -1125,7 +1246,7 @@ function controlCenter07(box,go){
   finally{paper.remove();pdf.disabled=false}
  }
 }
-const dashboard=dashboard07({controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+const dashboard=dashboard07({staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
   dashboard.select(timeline06d?2:1)

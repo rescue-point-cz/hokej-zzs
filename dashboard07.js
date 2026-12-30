@@ -1,5 +1,5 @@
 // Read-only overview. Navigation uses the existing controls and permission-scoped data.
-function dashboard07({controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
+function dashboard07({staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
  const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18H5z M8 8l2 2 5-5 M9 15h6','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 14h1 M14 14h1 M8 17h1','M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7','M2 5v15 M2 16h20v4 M2 13h20v3 M12 13V8h7q3 0 3 5 M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 5h17v15H3z M3 5l14-3v3 M15 10h7v5h-7z','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M3 6h18 M3 12h18 M3 18h18','M5 12h14 M14 6l6 6-6 6','M9 5l7 7-7 7','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0','M5 5l14 14M5 19L19 5','M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M4 12l5 5L20 5']
 const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
 
@@ -91,12 +91,13 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const t=data.tournament,p=data.manager?data.teamPlan:null,m=p?.economy
   const writable=['open','draft'].includes(t.phase)
   const names=['Přehled','Úkoly','Harmonogram','Týmy','Ubytování','Ekonomika','Spolupráce','Kronika']
-  const links=[0,1,2,...(p?[3]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.roles.includes('admin')?[6,7]:[])]
+  const links=[0,1,2,...(p?[3]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.manager?[12]:[]),...(data.roles.includes('admin')?[6,7]:[])]
   const all=data.items,active=all.filter(d=>d.state!=='skipped'),done=active.filter(d=>d.state==='verified')
   const late=all.filter(d=>deadline(d)==='late')
   const cash=n=>(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
   const dt=(s,opts={day:'numeric',month:'numeric'})=>new Date(s+'T12:00:00Z').toLocaleDateString('cs-CZ',{...opts,timeZone:'UTC'})
   names[9]='Správa účtů'
+  names[12]='Organizační tým'
   if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
   const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
   const related=div(box,'routes07')
@@ -164,12 +165,12 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const bottom=div(box,'bottom07')
   function nav(parent,i,label){
    const b=button(parent,'',()=>i===8?setMenu(!menuOpen,b):go(i))
-   icon(b,i);node(b,'span',label||names[i])
+   icon(b,i===12?3:i);node(b,'span',label||names[i])
    if(i===8)b.setAttribute('aria-controls','side07')
    else b.dataset.nav=i
   }
   for(const i of links){
-   if([0,3,6].includes(i))div(side,'caption07',i===0?'Velín '+t.year:i===3?'Organizace':'Pořadatelé')
+   if([0,3,12].includes(i))div(side,'caption07',i===0?'Velín '+t.year:i===3?'Organizace':'Pořadatelé')
    nav(side,i)
    if(i<4)nav(bottom,i,i===2?'Plán':'')
   }
@@ -224,6 +225,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    if(m)card(5,'Startovné',cash(m.received),null,'Plán · '+cash(m.expected)+(m.unknown?' + ?':''),m.received,m.expected,'#b898ff')
   }
   if(data.manager)controlCenter07(box,go)
+  if(data.manager)staffDirectory07(box,go)
   const cols=div(box,'cols07'),tasks=div(cols,'panel07'),calendar=div(cols,'panel07')
   function title(parent,name,link,i){
    const top=div(parent,'top07');div(top,'label07 grow07',name)
