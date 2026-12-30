@@ -1,4 +1,4 @@
-import {readSchedule10,saveSchedule10} from '../../../db/schedule10.mjs'
+import {transition10,readSchedule10,saveSchedule10} from '../../../db/schedule10.mjs'
 import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
 import {archive09} from '../../../db/archive09.mjs'
 import {history06,sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
@@ -30,7 +30,7 @@ export async function onRequest({request:r,env}){
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
    const b=await payload(r,bulk?24576:manager?65536:leader?24576:2048)
-   if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
+   if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule','lockSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
    if(b.action==='readArchive09'){
@@ -42,6 +42,21 @@ export async function onRequest({request:r,env}){
       AND (?=1 OR EXISTS(SELECT 1 FROM velin_roles a WHERE a.year=r.year AND a.team=r.team AND a.role='leader' AND a.account=?))`)
       .bind(team,manager?1:0,actor.id).first())return reply(403)
     return reply(200,{clubs:history06.map(({key,label})=>({key,label,years:archive09[key]}))})
+   }
+   if(b.action==='protocol10'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev')||!Number.isSafeInteger(b.rev)||b.rev<1)return reply(400)
+    if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_schedule_events10'").first())return reply(404)
+    const row=await db.prepare("SELECT snapshot FROM velin_schedule_events10 WHERE year=2027 AND rev=? AND operation='lockSchedule'").bind(b.rev).first()
+    if(!row)return reply(404)
+    const {lock,...plan}=JSON.parse(row.snapshot)
+    return reply(200,{plan,lock})
+   }
+   if(['lockSchedule','unlockSchedule'].includes(b.action)){
+    if(!roles.some(r=>r.role==='admin')||b.account!==actor.id)return reply(403)
+    if(b.action==='lockSchedule'?!exact('account','rev','teams','starts'):!exact('account','rev','reason'))return reply(400)
+    const result=await transition10(db,b,await cookieHash(r))
+    return result===200?reply(200,{saved:true}):reply(result)
    }
    if(b.action==='saveSchedule'){
     if(!manager||b.account!==actor.id)return reply(403)
