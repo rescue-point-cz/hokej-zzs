@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 10 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 10a · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -556,3 +556,18 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 }
 .drawPaper10 .columns4{grid-template-columns:22% 20% 29% 29%}
 .drawPaper10 .columns3{grid-template-columns:22% 20% 58%}
+#dash07 .matches10 .drawSetup{padding:16px;background:#081c30;border:1px solid #33536b;border-radius:12px;margin:12px 0}
+#dash07 .matches10 .drawSetup h3{margin-top:0}
+#dash07 .matches10 .drawSetup .drawModes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+#dash07 .matches10 .pots10{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin:14px 0}
+#dash07 .matches10 .pot10{padding:12px;background:#112e46;border-radius:9px;border-top:3px solid #5082a1;min-width:0}
+#dash07 .matches10 .pot10 b{color:#ffdc81}
+#dash07 .matches10 .pot10 label{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;margin-top:8px}
+#dash07 .matches10 .active10{border-color:#ffdc81}
+#dash07 .matches10 .pick10{display:block;width:100%;margin-top:7px;text-align:left;background:#173852;color:white}
+#dash07 .matches10 .picked10{background:#10433f;color:#90f4d0;padding:10px;border-radius:6px;margin:7px 0 0}
+#dash07 .matches10 .drawSetup button.primary10{background:#ffde7a;color:#061a2b}
+#dash07 .matches10 button.secondary10{background:#153955;color:#dcf4ff}
+#dash07 .matches10 button:enabled{cursor:pointer}
+#dash07 .matches10 button:enabled:hover{border-color:#ffdc81}
+@media(max-width:570px){#dash07 .matches10 .drawSetup .drawModes{grid-template-columns:1fr}#dash07 .matches10 .drawSetup{padding:10px}}

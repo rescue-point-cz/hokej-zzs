@@ -31,3 +31,17 @@ assert.throws(()=>plan10({...p,seeds:[...'abcdefghijka']}))
 assert.throws(()=>plan10({...p,days:p.days.slice(0,2)}))
 assert.ok(plan10({...p,rest:100}).games.some(g=>g.extra))
 console.log('8 formats, all ranks, timing and snake seeds OK')
+for(const g of [2,3])for(let n=3;n<=6;n++){
+ const order=Array.from({length:g*n},(_,i)=>'id'+i)
+ const days=[...Array(3)].map((_,i)=>({start:360,count:Math.floor(g*n*(g+n-2)/6)+(i<g*n*(g+n-2)/2%3?1:0),after:0,pause:0}))
+ const base={groups:g,game:15,ice:0,rest:0,days}
+ for(const mode of ['snake','last','rating','free','pots','live','custom']){
+  const seeds=['free','custom'].includes(mode)?order.slice().reverse():['pots','live'].includes(mode)?order.map((_,i)=>order[i-i%g+g-1-i%g]):order
+  const p={...base,seeds,draw:{order,mode}}
+  assert.equal(plan10(p).groups.length,g)
+  assert.throws(()=>plan10({...p,draw:{mode,order:order.slice(1)}}))
+  if(!['free','custom'].includes(mode))assert.throws(()=>plan10({...p,seeds:order.slice().reverse()}))
+ }
+}
+assert.throws(()=>plan10({...p,draw:{mode:'invalid',order:p.seeds}}))
+console.log('7 methods × 8 formats including invalid inputs OK')

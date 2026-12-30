@@ -5,6 +5,7 @@ export function plan10(p){
  if(!Array.isArray(seeds)||new Set(seeds).size!==seeds.length||!seeds.every(x=>typeof x==='string'&&x.length&&x.length<=128)||
     !int(g,2,3)||!int(seeds.length/g,3,6))throw Error('Zvol dvě nebo tři stejně velké skupiny po 3 až 6 týmech.')
  if(!int(game,10,120)||!int(ice,0,45)||!int(rest,0,240))throw Error('Zkontroluj délku zápasu, úpravu ledu a odpočinek.')
+ if(p.draw!==undefined)checkDraw10(p)
  const size=seeds.length/g,groups=Array.from({length:g},()=>[])
  seeds.forEach((id,i)=>groups[Math.floor(i/g)%2?g-1-i%g:i%g].push(id))
  const ring=Array.from({length:size},(_,i)=>i)
@@ -50,4 +51,31 @@ export function plan10(p){
   }
  })
  return {groups,games,preliminary}
+}
+
+// Physical draws proceed A, B, C in every bowl. Convert to planner snake slots.
+function slot10(i,g){
+ return Math.floor(i/g)%2?i+g-1-2*(i%g):i
+}
+function checkDraw10({draw,seeds,groups:g}){
+ const {mode,order}=draw||{}
+ if(!['free','snake','last','rating','pots','live','custom'].includes(mode)||
+    !Array.isArray(order)||order.length!==seeds.length||new Set(order).size!==order.length||
+    !order.every(id=>seeds.includes(id)))throw Error('Zkontroluj pořadí týmů pro losování.')
+ if(['snake','last','rating'].includes(mode)&&order.some((id,i)=>seeds[i]!==id))
+  throw Error('Rozdělení neodpovídá nasazení.')
+ if(['live','pots'].includes(mode)&&seeds.some((id,i)=>Math.floor(order.indexOf(id)/g)!==Math.floor(i/g)))
+  throw Error('Každá skupina musí mít jeden tým z každého koše.')
+}
+function shuffle10(ids,width){
+ const out=ids.slice()
+ const random=new Uint32Array(1)
+ for(let start=0;start<ids.length;start+=width){
+  for(let n=width;n>1;n--){
+   do{crypto.getRandomValues(random)}while(random[0]>=4294967296-4294967296%n)
+   const a=start+n-1,b=start+random[0]%n
+   ;[out[a],out[b]]=[out[b],out[a]]
+  }
+ }
+ return out
 }

@@ -10,7 +10,7 @@ export async function saveSchedule10(db,b,hash){
  try{plan10(p)}catch{return 400}
  const {seeds,groups,game,ice,rest}=p
  const days=p.days.map(({start,count,after,pause})=>({start,count,after,pause}))
- const body=JSON.stringify({seeds,groups,game,ice,rest,days})
+ const body=JSON.stringify({seeds,groups,game,ice,rest,days,draw:p.draw&&{mode:p.draw.mode,order:p.draw.order}})
  await db.prepare('CREATE TABLE IF NOT EXISTS velin_schedule10(year INTEGER PRIMARY KEY, rev INTEGER NOT NULL,body TEXT NOT NULL,author TEXT,stamp INTEGER)').run()
  const [saved]=await db.batch([
   db.prepare(`INSERT INTO velin_schedule10(year,rev,body,author,stamp)

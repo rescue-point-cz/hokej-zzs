@@ -99,7 +99,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const cash=n=>(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
   const dt=(s,opts={day:'numeric',month:'numeric'})=>new Date(s+'T12:00:00Z').toLocaleDateString('cs-CZ',{...opts,timeZone:'UTC'})
   names[9]='Správa účtů'
-  names[13]='Rozpis utkání'
+  names[13]='Losovací centrum'
   names[12]='Organizační tým'
   if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
   const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
