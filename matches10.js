@@ -229,6 +229,34 @@ function matchPlanner10({node,button,call,refresh}){
      })
     }
    }
+   const stageKey=JSON.stringify([mode,order,g,picks,p.seeds,p.draw])
+   if(state.stage?.key!==stageKey)state.stage=null
+   function present(replay){
+    const sequence=ids=>ids.map((_,k)=>ids[slot10(k,g)])
+    if(!replay&&!state.stage){
+     const queue=mode==='live'?[]:sequence(shuffle10(order,mode==='free'?order.length:g))
+     state.stage={key:stageKey,queue,ids:picks?.slice()||[]}
+    }
+    const session=replay?{ids:[],queue:sequence(p.seeds)}:state.stage
+    stage10c({host,node,button,order,g,label,linked,demo,mode,session,replay,
+     leave:()=>{if(!replay)render()},
+     finish:ids=>{state.stage=null;apply(mode,ids);host.querySelector('.groups10')?.scrollIntoView({block:'center'})}
+    })
+   }
+   if(['free','live','pots'].includes(mode)||(!state.pending&&p.draw)){
+    const launch=node(setup,'div');launch.className='launchC'
+    node(launch,'strong','Slavnostní losování')
+    node(launch,'small','Pro televizor a projektor · nové rozdělení převezmeš až po posledním tahu. Zpět zachová průběh do změny nastavení nebo opuštění stránky.')
+    node(launch,'small','Video · H skryje ovládání, klepnutí do obrazu ho vrátí. Ruční tahy klávesami 1–3 podle pořadí zbývajících týmů. Při skrytém ovládání odhalíš automatický los mezerníkem.')
+    const bar=node(launch,'div');bar.className='tools10'
+    if(['free','live','pots'].includes(mode)){
+     button(bar,state.stage?'Pokračovat v losování':'Spustit slavnostní los',()=>present(false)).className='primary10'
+     if(state.stage)button(bar,'Zahodit průběh',()=>{
+      if(confirm('Zahodit rozpracované slavnostní losování?')){state.stage=null;render()}
+     }).className='secondary10'
+    }
+    if(!state.pending&&p.draw)button(bar,'Přehrát rozdělení',()=>present(true)).className='secondary10'
+   }
    const tools=node(setup,'div');tools.className='tools10'
    if(mode==='live'&&!picks&&!state.pending&&p.draw?.mode==='live'){
     button(tools,'Opravit poslední tah',()=>{

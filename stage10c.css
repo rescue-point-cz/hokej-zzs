@@ -1,0 +1,83 @@
+#dash07 .matches10 .launchC{padding:16px 18px;margin:16px 0;border-radius:12px;border:1px solid #477f9f;border-left:4px solid #ffdc81;background:linear-gradient(100deg,#12314c 25%,#07192c93),url(https://hokej-test.habza.cz/assets/arena-live.webp) right 40%/cover}
+#dash07 .launchC strong{font:italic 700 24px var(--sport);text-transform:uppercase}
+#dash07 .launchC small{margin:6px 0}
+#dash07 .stage10c[open]{box-sizing:border-box;position:fixed;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;z-index:2147483645;margin:0;padding:0;border:0;border-radius:0;color:white;background:#021124;overflow:auto;overscroll-behavior:contain}
+.stage10c::backdrop{background:#021124}
+#dash07 .stage10c *{box-sizing:border-box;min-width:0}
+.stage10c .rinkC{--space:clamp(10px,2vh,28px);position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:100%;padding:var(--space) 4vw;gap:var(--space);background:linear-gradient(#00112796,#06173187 28%,#001129c7 72%,#020d1eed),url(https://hokej-test.habza.cz/assets/arena-live.webp) center/cover;font-family:Arial,sans-serif}
+.stage10c .mastC,.stage10c .headC,.stage10c .dockC,.stage10c .controlsC,.stage10c .actionsC,.stage10c .capC,.stage10c .slotC{display:flex;align-items:center;gap:1vw}
+.stage10c .mastC,.stage10c .headC,.stage10c .dockC{justify-content:space-between}
+.stage10c .brandC img{display:block;width:clamp(140px,18vw,420px)}
+.stage10c .eventC,.stage10c .flagC,.stage10c .countC,.stage10c .tagC{font:bold clamp(12px,1vw,24px) Arial;letter-spacing:.11em}
+.stage10c .eventC{color:#d5ecff}
+.stage10c .flagC,.stage10c .tagC{color:#ffdc81}
+.stage10c .countC{font-size:clamp(16px,1.6vw,32px)}
+#dash07 .stage10c h1{font:italic 800 clamp(26px,min(4.6vw,6.6vh),108px)/1 var(--sport);text-transform:uppercase;text-align:center;margin:0;color:white;text-shadow:0 3px 25px #328ed6}
+.stage10c .headC{display:grid;grid-template-columns:1fr auto 1fr}
+.stage10c .countC{text-align:right}
+.stage10c .meterC{height:4px;background:#95c7ff38}
+.stage10c .meterC>div{height:100%;background:#ffdf88;box-shadow:0 0 14px #fbc35e}
+.stage10c .boardC{display:grid;grid-template-columns:repeat(var(--gc),minmax(0,1fr));gap:1.6vw;flex:1}
+.stage10c .poolC{display:flex;flex-direction:column;border:1px solid #83caff55;border-radius:14px;overflow:hidden;background:linear-gradient(110deg,#0d2843f5,#061935ed);box-shadow:0 18px 34px #0006}
+.stage10c .nextC{border-color:#ffdc81;box-shadow:0 0 28px #ffcf5433}
+.stage10c .capC{padding:1.1vh 1.4vw;font:italic 800 clamp(18px,2.1vw,58px) var(--sport);text-transform:uppercase;background:linear-gradient(110deg,#155687,#0a2c50)}
+.stage10c .capC b{display:grid;place-items:center;width:1.5em;height:1.5em;background:#d51a43;border-radius:6px}
+.stage10c .nextC .capC b,.stage10c .doneC .capC b{background:#ffe086;color:#081d34}
+.stage10c .slotC{flex:1;padding:.8vh 1.2vw;font:bold clamp(14px,1.45vw,44px)/1.14 Arial;border-top:1px solid #92c1f028}
+.stage10c .emptyC{color:#9cb7ce99;font-size:clamp(13px,1.2vw,26px)}
+.stage10c .emptyC span{color:#ffde86}
+.stage10c .emptyC b{width:3.1em;text-align:center}
+.stage10c .crestC{position:relative;isolation:isolate;flex:none;display:grid;place-items:center;width:3.45em;height:3.85em;font:bold clamp(10px,min(1.05vw,1.8vh),30px) Arial;background:#e4ecfc;clip-path:polygon(50% 0,100% 14%,92% 73%,50% 100%,8% 73%,0 14%)}
+.stage10c .crestC:before{content:'';position:absolute;inset:5%;clip-path:inherit;background:linear-gradient(155deg,var(--inkC) 30%,#06172c 31% 66%,var(--inkC) 67%);z-index:-1}
+.stage10c .dockC{background:#071c32ee;border:1px solid #5480a9;border-radius:12px;padding:1.3vh 1.6vw}
+.stage10c .statusC{flex:none}
+.stage10c .statusC b{font:italic 700 clamp(20px,2vw,46px) var(--sport);text-transform:uppercase}
+.stage10c .controlsC{justify-content:flex-end;flex-wrap:wrap}
+#dash07 .stage10c button{background:#081b32e8;color:#e3efff;font:bold clamp(13px,1.05vw,26px) Arial;min-height:max(44px,5.6vh)}
+#dash07 .stage10c .choiceC,#dash07 .stage10c .goldC{background:linear-gradient(120deg,#ffdf81,#ffedb9);color:#07192d;font-size:clamp(15px,1.25vw,32px)}
+#dash07 .stage10c button:focus-visible{outline:3px solid #69dcff;outline-offset:3px}
+.stage10c .revealC{position:fixed;inset:0;height:100%;z-index:4;background:radial-gradient(ellipse,#0c4466,#020e21);display:grid;place-items:center;overflow:hidden}
+.stage10c .cardC{display:grid;justify-items:center;gap:3vh;width:92%;text-align:center;text-transform:uppercase}
+.stage10c .tagC{font-size:clamp(22px,3vw,74px)}
+.stage10c .cardC strong{font:italic 800 clamp(24px,min(6vw,11vh),148px)/1.1 var(--sport)}
+.stage10c .cardC .crestC{font-size:min(9vw,8vh);filter:drop-shadow(0 6px 20px #000)}
+.stage10c .announceC{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+@media(prefers-reduced-motion:no-preference){
+ .stage10c .cardC{animation:appearC .55s cubic-bezier(.15,.83,.3,1.15)}
+ .stage10c .landC{animation:landC 1.3s ease-out}
+ .stage10c .meterC>div{transition:width .5s}
+ @keyframes appearC{from{opacity:0;transform:translateY(12vh) scale(.63)}to{opacity:1;transform:none}}
+ @keyframes landC{from{background:#167f96;transform:translateY(-15px)}to{background:transparent;transform:none}}
+}
+@media(max-width:980px){
+ .stage10c .eventC{display:none}
+ .stage10c .rinkC{padding:12px 2vw}
+ .stage10c .headC{grid-template-columns:1fr auto}
+ #dash07 .stage10c h1{grid-column:1/-1;grid-row:1}
+ .stage10c .controlsC{gap:7px}
+}
+@media(max-width:680px){
+ .stage10c .boardC{grid-template-columns:1fr;gap:10px}
+ .stage10c .dockC{order:-1;position:sticky;top:0;z-index:2;display:block;padding:8px;background:#071c32}
+ .stage10c .controlsC{justify-content:flex-start;margin-top:6px}
+ .stage10c .mastC,.stage10c .headC,.stage10c .meterC{order:-2}
+ .stage10c .statusC{display:flex;justify-content:space-between;align-items:center}
+ #dash07 .stage10c button{padding:7px;font-size:13px}
+ .stage10c .brandC img{width:32vw}
+ .stage10c .slotC{gap:10px;min-height:46px}
+ .stage10c .emptyC{min-height:31px}
+ .stage10c .capC{padding:6px 10px;gap:10px}
+ .stage10c .doneC .dockC{order:1;position:static}
+}
+#dash07 .stage10c button:last-child:not(.goldC):not(.choiceC){background:#0b223f;color:#e3efff}
+#dash07 .stage10c .cleanC .actionsC,#dash07 .stage10c .cleanC .controlsC{display:none}
+#dash07 .stage10c .cleanC .dockC{justify-content:center;text-align:center;background:transparent;border-color:transparent}
+#dash07 .stage10c .cleanC .eventC{display:block;text-align:right;font-size:clamp(10px,1vw,22px)}
+#dash07 .stage10c .cleanC .statusC{display:flex;justify-content:center;align-items:center;gap:12px}
+#dash07 .stage10c .cleanC .statusC small{color:#ffdc81}
+#dash07 .stage10c .cleanC{cursor:none}
+@media(max-width:680px){
+ #dash07 .stage10c .actionsC{flex-wrap:wrap;justify-content:flex-end}
+ #dash07 .stage10c .cleanC .dockC{background:#071c32}
+}
+#dash07 .stage10c h1[tabindex="-1"]:focus{outline:none}
