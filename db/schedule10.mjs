@@ -1,3 +1,4 @@
+import {setup11} from './reports11.mjs'
 import {plan10} from './draw10.mjs'
 export async function readSchedule10(db){
  if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_schedule10'").first())return null
@@ -69,12 +70,14 @@ export async function transition10(db,b,hash){
  AND (SELECT COUNT(*) FROM json_each(?) j JOIN registrations r ON r.team=json_extract(j.value,'$.id')
     WHERE r.year=2027 AND r.status='confirmed' AND r.label=json_extract(j.value,'$.label'))=?
  AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND starts=?)`:''
+ if(!locking)await setup11(db)
  const [result]=await db.batch([
   db.prepare(`UPDATE velin_schedule10 SET rev=rev+1,author=?,stamp=?,body=?
    WHERE year=2027 AND rev=? AND json_type(body,'$.lock') IS ${locking?'':'NOT '}NULL
    AND EXISTS(SELECT 1 FROM tournaments WHERE year=2027 AND phase IN ('open','draft'))
    AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles a ON u.id=a.account
     WHERE s.digest=? AND s.expires_at>unixepoch() AND u.active=1 AND u.id=? AND a.year=2027 AND a.role='admin')
+   ${locking?'':'AND NOT EXISTS(SELECT 1 FROM velin_reports11 WHERE year=2027 AND rev=velin_schedule10.rev)'}
    ${roster}`).bind(account,now,JSON.stringify(body),rev,hash,account,...(locking?[b.teams.length,JSON.stringify(body.lock.teams),b.teams.length,b.starts]:[])),
   db.prepare(`INSERT INTO velin_schedule_events10 SELECT year,rev,author,stamp,?,?,body FROM velin_schedule10
    WHERE year=2027 AND changes()=1`).bind(b.action,reason),

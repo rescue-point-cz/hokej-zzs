@@ -1,3 +1,4 @@
+import {read11,record11} from '../../../db/reports11.mjs'
 import {transition10,readSchedule10,saveSchedule10} from '../../../db/schedule10.mjs'
 import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
 import {archive09} from '../../../db/archive09.mjs'
@@ -26,6 +27,7 @@ export async function onRequest({request:r,env}){
    roles.push({role:'consultant'})
   }
   const manager=roles.some(x=>['admin','organizer'].includes(x.role))
+  const scorer=manager||roles.some(x=>x.role==='sport')
   const leader=roles.some(r=>r.role==='leader')
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
@@ -33,6 +35,12 @@ export async function onRequest({request:r,env}){
    if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule','lockSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='record11'){
+    if(!scorer||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev','game','v','op'))return reply(400)
+    const result=await record11(db,b,await readSchedule10(db),await cookieHash(r),roles.some(x=>x.role==='admin'))
+    return typeof result==='number'?reply(result):reply(200,{record:result})
+   }
    if(b.action==='readArchive09'){
     if(!(manager||leader)||b.account!==actor.id)return reply(403)
     if(!exact('account','id')||typeof b.id!=='string'||!b.id.startsWith('reg:'))return reply(400)
@@ -191,7 +199,8 @@ export async function onRequest({request:r,env}){
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
   const items=roles[0].role==='consultant'?[]:await list(...args)
   const groupData=await groupView(db,items,manager)
-  return reply(200,{...workspace,...(manager||leader?{sheets:await sheets09(db,actor,manager)}:{}),...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{schedule10:await readSchedule10(db),staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
+  const schedule10=scorer?await readSchedule10(db):null
+  return reply(200,{...workspace,...(scorer?{desk11:await read11(db,schedule10)}:{}),...(manager||leader?{sheets:await sheets09(db,actor,manager)}:{}),...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{schedule10,staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
  }catch{return reply(503)}
 }
 async function roster07(db){

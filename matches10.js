@@ -503,8 +503,9 @@ function matchPlanner10({node,button,call,refresh}){
     }
    }
    let why=null
-   if(locked&&(demo||admin&&writable)){
-    const details=node(protocol,'details');node(details,'summary','Odemknout pro opravu')
+   if(locked&&!demo&&Object.keys(source.desk11?.records||{}).length)node(protocol,'p','Zápis utkání už začal. Rozpis zůstává uzamčený.')
+   else if(locked&&(demo||admin&&writable)){
+    const details=node(protocol,'details');details.className='unlock11';node(details,'summary','Odemknout pro opravu')
     why=node(node(details,'label','Důvod opravy · 5 až 240 znaků'),'input')
     why.maxLength=240;why.autocomplete='off'
     button(details,'Odemknout los',()=>transition(false))
@@ -640,5 +641,5 @@ function matchPlanner10({node,button,call,refresh}){
   }
   render()
  }
- return {show,reset}
+ return {show,reset,desk:(box,data,invalidate)=>desk11({box,data,invalidate,node,button,call,model:()=>draft?.demo?draft.simLock:null})}
 }

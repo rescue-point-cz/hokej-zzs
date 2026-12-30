@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 10e · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11a · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -605,3 +605,40 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .reviewE{scroll-margin-top:12px}
 #dash07 .matches10 .tools10 .primary10{color:#081b2a;background:#ffe28c}
 #dash07 .walkE~.panel07 .groups10 select:disabled{opacity:1}
+.work07 #shared:not([data-page="14"]) #dash07>.desk11{display:none!important}
+#dash07 .desk11{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start;overflow-wrap:anywhere}
+#dash07 .desk11>.panel07:first-child{grid-column:1/-1}
+#dash07 .desk11 .panel07{min-width:0;padding:clamp(12px,1.3vw,22px)}
+#dash07 .desk11 .row11,#dash07 .desk11 .days11{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dash07 .desk11 .row11 strong{color:#ffdc81;margin-right:auto}
+#dash07 .desk11 .row11 b{color:#82efcc}
+#dash07 .desk11 button{font:700 15px Arial;border-radius:8px;min-height:46px;color:#e3f5ff;background:#13334d;border:1px solid #486885;padding:10px 14px;touch-action:manipulation;white-space:normal}
+#dash07 .desk11 button:disabled{opacity:.45}
+#dash07 .desk11 small{display:block;color:#b9d1e5;font:14px/1.5 Arial}
+#dash07 .desk11 .panel07>small,#dash07 .desk11 .days11{margin-top:12px}
+#dash07 .desk11 .days11 button{flex:1 1 155px}
+#dash07 .desk11 button:is(:hover,[aria-pressed=true]){border-color:#85dcff;background:#204a66}
+#dash07 .desk11 .scores11{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+#dash07 .desk11 .team11{display:flex;flex-direction:column;text-align:center;background:#061a2d;border-top:4px solid #83dafa;border-radius:10px;padding:14px 8px}
+#dash07 .desk11 .team11+div{border-color:#ff365b}
+#dash07 .desk11 h3{margin:8px 0;font:italic 700 clamp(20px,1.6vw,28px)/1.2 var(--sport);text-transform:uppercase}
+#dash07 .desk11 .team11 strong{font:700 clamp(64px,7vw,114px)/1.25 var(--sport);color:white;margin-top:auto}
+#dash07 .desk11 .adjust11{display:flex;gap:6px;flex-wrap:wrap}
+#dash07 .desk11 .adjust11 button{min-width:46px;min-height:56px;padding:8px;font-size:19px}
+#dash07 .desk11 .adjust11 button:last-child,#dash07 .desk11 .controls11 button:first-child{background:#ffde7c;color:#08182c;flex:1}
+#dash07 .desk11 .finish11{color:#ffb5c3}
+#dash07 .desk11 .issue11{color:#ffce85}
+#dash07 .desk11 .list11 button{width:100%;margin-top:6px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;align-items:center}
+#dash07 .desk11 .list11 span{grid-row:1/3;grid-column:2}
+#dash07 .desk11 .list11 b{color:#89efd2;font-size:13px}
+@media(max-width:1150px){#dash07 .desk11{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){
+ #dash07 .desk11 .days11{gap:4px}
+ #dash07 .desk11 .days11 button{flex:1;padding:5px;font-size:13px}
+ #dash07 .desk11 .team11 small{font-size:12px}
+ #dash07 .desk11 .adjust11 button{width:100%;min-height:46px}
+ #dash07 .desk11 .adjust11 button:last-child{order:-1;flex:auto;min-height:58px}
+ #dash07 .desk11 .list11 button{padding:9px}
+}
+#dash07 .desk11 :is(.days11,.adjust11,.controls11) button{text-align:center}
+#dash07 .desk11 button[aria-pressed=true]{box-shadow:inset 4px 0 #ffda73}

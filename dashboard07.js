@@ -93,19 +93,21 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const names=['Přehled','Úkoly','Harmonogram','Týmy','Ubytování','Ekonomika','Spolupráce','Kronika']
   const personal=data.myTeams&&!data.manager
   if(personal)names[0]='Můj tým'
-  const links=[0,1,2,...(p?[3,13]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.manager?[12]:[]),...(data.roles.includes('admin')?[6,7]:[])]
+  const scorer=data.manager||data.roles.includes('sport')
+  const links=[0,1,2,...(p?[3,13]:[]),...(scorer?[14]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.manager?[12]:[]),...(data.roles.includes('admin')?[6,7]:[])]
   const all=data.items,active=all.filter(d=>d.state!=='skipped'),done=active.filter(d=>d.state==='verified')
   const late=all.filter(d=>deadline(d)==='late')
   const cash=n=>(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
   const dt=(s,opts={day:'numeric',month:'numeric'})=>new Date(s+'T12:00:00Z').toLocaleDateString('cs-CZ',{...opts,timeZone:'UTC'})
   names[9]='Správa účtů'
+  names[14]='Zápis utkání'
   names[13]='Losovací centrum'
   names[12]='Organizační tým'
   if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
   const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
   const related=div(box,'routes07')
-  const routes={13:[3],3:[13,4,5],4:[3,5],5:[3,4],6:[7],7:[6]}
-  let painted=-1
+  const routes={14:[13],13:[3,14],3:[13,4,5],4:[3,5],5:[3,4],6:[7],7:[6]}
+  let painted=-1,desk
   function highlight(){
    if(painted!==section){
     painted=section;related.replaceChildren()
@@ -114,6 +116,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
     }
    }
    root.dataset.page=section
+   if(section===14)desk?.()
    heading.hidden=section===0
    heading.textContent=names[section]
    box.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',String(+b.dataset.nav===section)))
@@ -231,6 +234,10 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   if(data.manager)controlCenter07(box,go)
   if(data.manager)staffDirectory07(box,go)
   if(p)matches10.show(box,data)
+  if(scorer){
+   desk=matches10.desk(box,data,()=>{previous=""})
+   if(section===14)desk()
+  }
   const cols=div(box,'cols07'),tasks=div(cols,'panel07'),calendar=div(cols,'panel07')
   function title(parent,name,link,i){
    const top=div(parent,'top07');div(top,'label07 grow07',name)
