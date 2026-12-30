@@ -5,12 +5,13 @@ const validAmount=n=>Number.isSafeInteger(n)&&n>=0&&n<=9999999999
 const text=(s,n)=>typeof s==='string'&&s.trim()===s&&s.length<=n&&!/[\x00-\x1f]/.test(s)
 export function changeLedger(ledger,teams,b){
  const entry=b.entry
- if(!entry||Object.keys(entry).sort().join()!=='actual,date,id,kind,label,note,party,plan,team')return 400
+ if(!entry||Object.keys(entry).filter(k=>k!=='task').sort().join()!=='actual,date,id,kind,label,note,party,plan,team')return 400
  const {id,label,note,date,party,kind,plan,actual,team}=entry
  if(!text(id,36)||!text(note,180)||!text(label,100)||!label||!text(date,10)||
     date&&(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)||
     !text(kind,16)||!Object.hasOwn(kinds,kind)||!text(party,8)||!Object.hasOwn(parties,party)||
     ![plan,actual].every(n=>n===null||validAmount(n)))return 400
+ if(Object.hasOwn(entry,'task')&&(kind!=='expense'||typeof entry.task!=='string'||!/^[a-f0-9]{32}$/.test(entry.task)))return 400
  const payment=['fee','refund'].includes(kind)
  if(payment?!teams.some(t=>t.id===team):team!=='')return 400
  if(payment||kind==='transfer'){

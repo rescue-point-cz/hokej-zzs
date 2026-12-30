@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07c · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07d · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -187,3 +187,37 @@ body.work07{padding-left:0}
 #dash07 .bottom07 button{min-height:56px}
 }
 @media screen and (max-height:480px){#shared #tools07{position:static}}
+
+/* Velín 07d – rozpočet */
+#economy06 .budget07{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+#economy06 .fmetric07{padding:16px;border:1px solid #345975;border-top:3px solid #79ccf5;border-radius:12px;background:linear-gradient(130deg,#173854,#0e273f);display:grid;gap:7px;align-content:start}
+#economy06 .fmetric07:nth-child(2){border-top-color:#ffcf70}
+#economy06 .fmetric07.result07{border-top-color:#70e1ba}
+#economy06 .fmetric07.negative07{border-top-color:#ff8190}
+#economy06 .fmetric07 strong{font:700 clamp(21px,2vw,30px)/1.18 Arial;color:white;font-variant-numeric:tabular-nums}
+#economy06 .fmetric07 small{margin:0}
+#economy06 .fmetric07 small:first-child{font:bold 13px/1.35 Arial;letter-spacing:.6px;text-transform:uppercase}
+#shared #economy06 .bad07,#economy06 .negative07 strong{color:#ffa7ac}
+#shared #economy06 .good07,#economy06 .result07 strong{color:#88edc0}
+#economy06 .cashLine06{font:16px/1.4 Arial;align-items:baseline}
+#economy06 .cashLine06 strong{font-variant-numeric:tabular-nums}
+#economy06 .cashLine06 small{flex:1 0 100%;color:inherit;margin:0}
+#shared #economy06 .fees07 [hidden]{display:none!important}
+#economy06 p.warn06{border-left:4px solid #ff9878;background:#ff784411;padding:10px 14px}
+#economy06 [role=status] a{display:inline-block;background:#ffdf75;color:#07192d;padding:12px 18px;border-radius:8px;font:bold 16px Arial}
+#economy06 .ops{margin-block:12px}
+#economy06 .fields06 select{min-width:0;max-width:100%}
+#financeSheet07{position:fixed;left:-1200px;top:0;width:794px;visibility:hidden;pointer-events:none}
+#financeSheet07 .page07{width:794px;height:1122px;padding:48px 45px 0;box-sizing:border-box;background:white;color:#0c243d;font:15px/1.4 Arial;overflow-wrap:anywhere;overflow:hidden;border-bottom:44px solid white}
+#financeSheet07 h2{color:#123456;font:bold 28px Arial;margin:15px 0;border-bottom:3px solid #da244a;padding-bottom:12px}
+#financeSheet07 h2:after{display:none}
+#financeSheet07 .row07{display:grid;grid-template-columns:44% 28% 28%;padding:10px;background:#eef4f9}
+#financeSheet07 .row07:nth-child(even){background:white}
+#financeSheet07 span:not(:first-child){text-align:right;font-weight:bold}
+#financeSheet07 span:only-child{grid-column:1/-1}
+@media(max-width:850px){
+ #economy06 .budget07{grid-template-columns:1fr;gap:8px}
+ #economy06 .fmetric07{padding:12px;grid-template-columns:1fr 1fr;align-items:center}
+ #economy06 .fmetric07 :nth-child(even){text-align:right}
+ #economy06 .fmetric07 span{font-size:14px}
+}

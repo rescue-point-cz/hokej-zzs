@@ -15,7 +15,14 @@ function financePanel06({el,call,node,button,end06,sync}){
  const tip=(p,v)=>node(p,'small',v)
  const warn=(p,v)=>{const a=node(p,'p',v);a.className='warn06';return a}
  let current,epoch=0,editing=false,tab='overview'
+ let download
+ function cleanup(){
+  if(download)URL.revokeObjectURL(download)
+  download=null
+  document.getElementById('financeSheet07')?.remove()
+ }
  function reset(){
+  cleanup()
   epoch++;current=null;tab='overview';editing=false;host.open=false;host.hidden=true;host.replaceChildren()
  }
  function show(data){
@@ -25,6 +32,7 @@ function financePanel06({el,call,node,button,end06,sync}){
   if(!editing&&(!prev||prev.tournament.phase!==data.tournament.phase||JSON.stringify(prev.teamPlan)!==JSON.stringify(data.teamPlan)))draw()
  }
  function draw(msg=''){
+  cleanup()
   editing=false
   const p=current.teamPlan,m=p.economy,account=current.account,token=epoch
   const write=['draft','open'].includes(current.tournament.phase)
@@ -37,11 +45,59 @@ function financePanel06({el,call,node,button,end06,sync}){
    const b=button(nav,text,()=>{tab=id;draw()});b.setAttribute('aria-pressed',String(tab===id))
   }
   const pane=div(host,'moneyPane')
-  function card(grid,label,n,negative=false){
-   const item=div(grid,'amount06');tip(item,label)
-   const value=node(item,'strong',n)
-   if(negative)value.className='warn06'
+  const tasks=new Map((current.items||[]).filter(t=>!t.team).map(t=>[t.id,t.label]))
+  const donations=p.ledger.filter(e=>e.kind==='sponsor')
+  const pledged=donations.reduce((n,e)=>n+(e.plan??0),0)
+  const costs=new Map()
+  for(const e of p.ledger.filter(e=>e.kind==='expense')){
+   const k=e.task||'',v=costs.get(k)||{plan:null,actual:null}
+   for(const a of ['plan','actual'])if(e[a]!=null)v[a]=(v[a]??0)+e[a]
+   costs.set(k,v)
   }
+  const taskName=id=>id?tasks.get(id)||'Dřívější úkol':'Bez přiřazeného úkolu'
+  const over=e=>e.actual!=null&&e.plan!=null&&e.actual>e.plan
+  const gap=m.actual.expense-m.planned.expense
+  const diff=n=>(n>0?'+':'')+cash(n)
+  const pdf=button(nav,'Rozpočet do PDF',async()=>{
+   pdf.disabled=true;status.textContent='Připravuji PDF…'
+   const active=()=>epoch===token&&pdf.isConnected&&current?.manager&&!document.hidden
+   const paper=div(document.body,'');paper.id='financeSheet07';paper.setAttribute('aria-hidden','true')
+   try{
+    let sheet,page=0
+    function next(){
+     sheet=div(paper,'page07')
+     node(sheet,'strong','HOKEJ ZZS   /   KAPKA RESORT 2027     •     VELÍN TEST     /     INTERNÍ     •     '+new Date().toLocaleDateString('cs-CZ')+'     /     '+(++page))
+     node(sheet,'h2','Rozpočet turnaje')
+    }
+    function row(...parts){
+     const r=div(sheet,'row07')
+     for(const v of parts)node(r,'span',v)
+     if(sheet.scrollHeight>sheet.clientHeight){r.remove();next();sheet.append(r)}
+    }
+    next()
+    row('Souhrn','Plán','Skutečnost')
+    for(const [key,label] of [['income','Příjmy'],['expense','Výdaje'],['net','Výsledek'],['fees','Z toho startovné'],['sponsor','Z toho finanční dary']]){
+     const pair=key==='fees'?[m.expected,m.received]:key==='sponsor'?[pledged,m.values.sponsor]:[m.planned[key],m.actual[key]]
+     row(label,...pair.map(cash))
+    }
+    row('Zbývá vybrat u známých sazeb',cash(m.outstanding))
+    row('Přeplatky',cash(m.overpaid))
+    for(const [k,v] of Object.entries(m.parties))row('Čisté pohyby · '+v,cash(m.balances[k]))
+    row('Věcné dary mimo rozpočet',cash(m.values.gift))
+    if(gap>0)row('Výdaje nad zadaný plán',cash(gap))
+    if(m.unknown||m.missing)row('Neúplný plán · neurčené sazby '+m.unknown+' · chybějící částky '+m.missing)
+    for(const f of m.fees)row('Startovné · '+f.label+' · '+f.status,'Plán '+cash(f.due),'Přijato '+cash(f.paid))
+    for(const [id,v] of costs)row('Výdaje · '+taskName(id),'Plán '+cash(v.plan),'Skut. '+cash(v.actual))
+    for(const e of p.ledger.filter(e=>['sponsor','income'].includes(e.kind)))row(m.kinds[e.kind]+' · '+e.label,'Plán '+cash(e.plan),'Skut. '+cash(e.actual))
+    const file=await pdfFile([...paper.children],'Hokej-ZZS-2027-rozpocet-TEST.pdf',active)
+    if(!file||!active())return
+    download=URL.createObjectURL(file)
+    status.replaceChildren()
+    const link=node(status,'a','Stáhnout rozpočet PDF');link.href=download;link.download=file.name
+    link.focus()
+   }catch{if(active()){status.textContent='PDF se nepodařilo připravit. Zkus to znovu.';pdf.disabled=false}}
+   finally{paper.remove()}
+  })
   function line(parent,label,value){
    const row=div(parent,'cashLine06');node(row,'span',label);node(row,'strong',value);return row
   }
@@ -51,23 +107,40 @@ function financePanel06({el,call,node,button,end06,sync}){
    if(!m.planned.expense)tip(pane,'Zatím nejsou zadané plánované výdaje. Doporučená sazba bude užitečná až po jejich doplnění.')
   }
   if(tab==='overview'){
-   for(const [name,b] of [['Plán',m.planned],['Skutečnost',m.actual]]){
-    node(pane,'h3',name)
-    const grid=div(pane,'amounts06')
-    card(grid,'Příjmy',cash(b.income));card(grid,'Výdaje',cash(b.expense))
-    card(grid,'Rozdíl',cash(b.net),b.net<0)
+   const grid=div(pane,'budget07')
+   for(const [key,label] of [['income','Příjmy'],['expense','Výdaje'],['net','Výsledek']]){
+    const card=div(grid,'fmetric07'),a=m.actual[key],b=m.planned[key]
+    tip(card,label+' · skutečnost')
+    node(card,'strong',cash(a))
+    node(card,'span','Plán '+cash(b))
+    const delta=a-b
+    const sub=tip(card,'Odchylka '+diff(delta))
+    if(delta)sub.className=(key==='expense'?delta>0:delta<0)?'bad07':'good07'
+    if(key==='net')card.classList.add(a<0?'negative07':'result07')
    }
+   if(gap>0)warn(pane,'Výdaje přesahují zadaný plán o '+cash(gap)+'.')
+   if(m.actual.net<0)warn(pane,'Aktuálně chybí '+cash(-m.actual.net)+' k pokrytí dosavadních výdajů.')
+   if(m.planned.expense>m.actual.income)line(pane,'Do pokrytí plánovaných výdajů zbývá přijmout',cash(m.planned.expense-m.actual.income))
    if(m.planned.net<0)warn(pane,'Plánovaná ztráta '+cash(-m.planned.net)+'. V kalkulačce ověř potřebné startovné.')
    warning()
    node(pane,'h3','Startovné · '+m.confirmed+' potvrzených týmů')
    line(pane,'Plán / přijato po vratkách',cash(m.expected)+' / '+cash(m.received))
    line(pane,'Zbývá vybrat u známých sazeb',cash(m.outstanding))
    if(m.overpaid)line(pane,'Přeplatky ke kontrole',cash(m.overpaid))
+   button(div(pane,'ops'),'Platby týmů',()=>{tab='fees';draw()})
+   node(pane,'h3','Výdaje podle úkolů')
+   tip(pane,'Plán / skutečnost · rozpis již započtených výdajů')
+   if(!costs.size)tip(pane,'Při přidání výdaje můžeš vybrat organizační úkol.')
+   for(const [id,v] of costs){
+    const r=line(pane,taskName(id),cash(v.plan)+' / '+cash(v.actual))
+    if(over(v)){r.classList.add('bad07');tip(r,'Nad plán o '+cash(v.actual-v.plan))}
+   }
    node(pane,'h3','Pohyby podle pořadatele')
    for(const [k,v] of Object.entries(m.parties))line(pane,v,cash(m.balances[k]))
    tip(pane,'Čisté pohyby za turnaj včetně převodů. Převody mezi pořadateli nemění výsledek turnaje.')
    node(pane,'h3','Dary')
-   line(pane,'Přijaté finanční dary v příjmech',cash(m.values.sponsor))
+   line(pane,'Finanční dary · plán / přijato',cash(pledged)+' / '+cash(m.values.sponsor))
+   for(const e of donations)line(pane,e.label,cash(e.plan)+' / '+cash(e.actual))
    line(pane,'Zadaná hodnota věcných darů mimo rozpočet',cash(m.values.gift))
    tip(pane,'Lůžka ani stravu týmů do rozpočtu nezahrnujeme. Sdílená evidence neobsahuje položky z místní ukázky.')
    if(write)button(div(pane,'ops'),'+ Přidat položku',()=>edit()).className='red'
@@ -75,7 +148,7 @@ function financePanel06({el,call,node,button,end06,sync}){
   if(tab==='calc'){
    node(pane,'h3','Simulace startovného')
    tip(pane,'Částky vycházejí z plánu. Změny platí jen v kalkulačce. Modelové náklady a finanční dary nahrazují plánované částky, takže se nic nepočítá dvakrát.')
-   const sponsors=p.ledger.filter(e=>e.kind==='sponsor').reduce((n,e)=>n+(e.plan??0),0)
+   const sponsors=pledged
    const other=m.other-sponsors
    const box=div(pane,'fields06')
    function field(label,key,value,decimal=false){
@@ -152,10 +225,19 @@ function financePanel06({el,call,node,button,end06,sync}){
    line(pane,'Plán / přijato po vratkách',cash(m.expected)+' / '+cash(m.received))
    tip(pane,'Sazby a výjimky upravíš v Evidenci týmů. Můžeš evidovat více částečných úhrad i vratky.')
    if(!m.fees.length)node(pane,'p','Nejdřív potvrď účast v evidenci týmů.')
+   const filter=div(pane,'ops'),rows=div(pane,'fees07')
+   const unpaid=f=>f.due!==null&&f.paid<f.due
+   for(const [name,test] of [['Vše',()=>true],['Zbývá doplatit',unpaid],['Uhrazeno',f=>f.due>0&&f.paid===f.due],['Ke kontrole',f=>f.due===null||f.paid>f.due]]){
+    const btn=button(filter,name+' · '+m.fees.filter(test).length,()=>{
+     for(const b of filter.children)b.setAttribute('aria-pressed',String(b===btn))
+     m.fees.forEach((f,i)=>rows.children[i].hidden=!test(f))
+    })
+    btn.setAttribute('aria-pressed',String(name==='Vše'))
+   }
    for(const f of m.fees){
-    const row=div(pane,'syncItem'),desc=node(row,'div')
+    const row=div(rows,'syncItem'),desc=node(row,'div')
     node(desc,'strong',f.label);tip(desc,'Plán '+cash(f.due)+' · přijato '+cash(f.paid))
-    node(desc,'strong',f.status)
+    node(desc,'strong',f.status).className=unpaid(f)||f.due===null||f.paid>f.due?'bad07':'good07'
     if(write&&p.rows.some(t=>t.id===f.id)){
      const bar=div(row,'ops')
      button(bar,'+ Úhrada',()=>edit(null,'fee',f.id))
@@ -172,6 +254,8 @@ function financePanel06({el,call,node,button,end06,sync}){
     node(desc,'strong',m.kinds[e.kind]+' · '+e.label)
     tip(desc,[e.team?p.rows.find(t=>t.id===e.team)?.label||'Dřívější tým':'',who,e.date].filter(Boolean).join(' · '))
     tip(desc,'Plán '+cash(e.plan)+' · skutečnost '+cash(e.actual)+(e.kind==='gift'?' · mimo rozpočet':''))
+    if(e.task)tip(desc,'Úkol · '+taskName(e.task))
+    if(e.kind==='expense'&&over(e))warn(desc,'Nad plán o '+cash(e.actual-e.plan))
     if(e.note)tip(desc,'Interní · '+e.note)
     if(write){
      const bar=div(item,'ops')
@@ -205,7 +289,7 @@ function financePanel06({el,call,node,button,end06,sync}){
    }
   }
   function edit(e=null,kind='expense',team=''){
-   editing=true;nav.hidden=true;pane.replaceChildren()
+   cleanup();status.replaceChildren();editing=true;nav.hidden=true;pane.replaceChildren()
    const form=node(pane,'form')
    node(form,'h3',e?'Úprava položky':'Nová položka')
    const grid=div(form,'fields06')
@@ -217,6 +301,8 @@ function financePanel06({el,call,node,button,end06,sync}){
    }
    const type=input('kind','Druh',e?.kind??kind,m.kinds)
    const club=input('team','Tým',e?.team??team,{'':'Vyber tým',...Object.fromEntries(p.rows.map(t=>[t.id,t.label]))})
+   const task=input('task','Organizační úkol',e?.task,{'':'Bez přiřazení',...Object.fromEntries(tasks)})
+   if(e?.task&&!tasks.has(e.task))task.add(new Option('Dřívější úkol',e.task,true,true))
    const name=input('label','Název položky',e?.label??(team?m.kinds[kind]:''))
    name.maxLength=100;name.required=true
    const party=input('party','Zajišťuje',e?.party??(team?'club':'host'),m.parties)
@@ -230,6 +316,7 @@ function financePanel06({el,call,node,button,end06,sync}){
    const hint=tip(form,'')
    function adjust(){
     const k=type.value,fee=k==='fee'||k==='refund',transfer=k==='transfer'
+    task.parentElement.hidden=task.disabled=k!=='expense'
     club.parentElement.hidden=club.disabled=!fee;club.required=fee
     plan.parentElement.hidden=plan.disabled=fee||transfer;actual.required=plan.disabled
     party.previousElementSibling.textContent=transfer?'Odesílá':k==='expense'||k==='refund'?'Hradí':'Přijímá'
@@ -249,6 +336,7 @@ function financePanel06({el,call,node,button,end06,sync}){
    form.onsubmit=event=>{
     event.preventDefault()
     const entry={id:e?.id||'',kind:type.value,party:party.value,team:club.disabled?'':club.value,label:name.value.trim(),date:date.value,plan:parse(plan),actual:parse(actual),note:note.value.trim()}
+    if(!task.disabled&&task.value)entry.task=task.value
     if(!entry.label||[entry.actual,entry.plan].some(Number.isNaN)||actual.required&&!entry.actual||entry.kind!=='gift'&&entry.plan===null&&entry.actual===null){
      error.textContent='Doplň název a platnou částku v Kč, nejvýše dvě desetinná místa. Úhrada, převod a vratka musí být kladné.';return
     }

@@ -62,6 +62,11 @@ export async function save06(db,actor,hash,b){
  let rate=p.rate,items=p.rows,providers=p.providers
  const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
  if(b.action==='saveFinance'){
+  if(b.entry?.task!==undefined){
+   const id=b.entry.task
+   if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return 400
+   if(!await db.prepare('SELECT 1 FROM duties WHERE year=2027 AND team IS NULL AND id=?').bind(id).first())return 400
+  }
   const code=changeLedger(ledger,items,b)
   if(code!==200)return code
  }else if(b.action==='removeFinance'){
