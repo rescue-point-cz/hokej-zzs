@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11b · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11c · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -663,3 +663,32 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .editor11{scroll-margin-top:12px}
 #dash07 .editor11 small:empty{display:none}
 #dash07 .editor11 :is(input,select,button){scroll-margin-bottom:96px}
+#dash07 .desk11 .nav11c{margin:12px 0 0}
+#dash07 .desk11 .nav11c button:last-child:nth-child(3){margin-left:auto;color:#ffdf80}
+#dash07 .tables11c{grid-column:1/-1}
+#dash07 .tables11c p{font-size:15px;line-height:1.55}
+#dash07 .tables11c summary{cursor:pointer;color:#a6e2fc;font-weight:bold;padding:10px 0}
+#dash07 .tables11c>strong{color:#86ebc8}
+#dash07 .progress11c{margin:12px 0;height:6px;border-radius:4px;background:#224059;overflow:hidden}
+#dash07 .progress11c div{height:100%;background:#76e3bf}
+#dash07 .grid11c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:12px;margin:12px 0 22px}
+#dash07 .table11c{background:#071b30;border:1px solid #33546e;padding:12px;border-radius:10px;min-width:0}
+#dash07 .table11c h3{margin:0 0 4px;color:#ffde84}
+#dash07 .table11c table{border-collapse:collapse;width:100%;font:14px Arial;margin:12px 0;font-variant-numeric:tabular-nums}
+#dash07 .table11c :is(th,td){text-align:center;padding:11px 5px;border-bottom:1px solid #24415b;white-space:nowrap}
+#dash07 .table11c th{background:#14334e;color:#b9daf6}
+#dash07 .table11c :is(th,td):nth-child(2){text-align:left;white-space:normal;width:50%;font-weight:bold}
+#dash07 .table11c :is(th,td):last-child{color:#84f1cc;font-weight:bold}
+#dash07 .table11c .tie11c td:first-child{color:#ffdc81}
+#dash07 .table11c :is(select,input){display:block;width:100%;min-width:0;box-sizing:border-box;font:16px Arial;color:white;background:#122e47;border:1px solid #486885;border-radius:8px;min-height:44px;padding:8px;margin:4px 0 12px}
+#dash07 .tables11c .pair11c{margin-top:7px;display:grid;grid-template-columns:1fr 1.5fr auto;align-items:center;text-align:left;width:100%;gap:6px}
+#dash07 .pair11c strong{color:#ffde84}
+@media(max-width:750px){
+ #dash07 .tables11c .pair11c{grid-template-columns:1fr}
+ #dash07 .table11c{padding:9px}
+ #dash07 .table11c :is(th,td){padding:9px 3px;font-size:13px}
+ #dash07 .desk11 .nav11c button{flex:auto;text-align:center;padding:8px}
+}
+@media(max-width:400px){
+ #dash07 .table11c :is(th,td):nth-child(n+4):nth-child(-n+6){display:none}
+}

@@ -444,6 +444,70 @@ assert.equal((await event11(10,{kind:'delete',id:2})).record.home,0)
 await event11(11,{kind:'delete',id:2},400)
 await admin(cmd11('end',11,{game:2}))
 assert.equal(before(),afterTasks)
+import {standings11,decision11} from '../db/standings11.mjs'
+import {plan10 as fixture11} from '../db/draw10.mjs'
+for(const groups of [2,3])for(let n=3;n<=6;n++){
+ const seeds=Array.from({length:n*groups},(_,i)=>'t'+i)
+ const total=seeds.length*(groups+n-2)/2,day=Math.round(total/3)
+ const {games}=fixture11({groups,seeds,game:20,rest:10,ice:5,days:[day,day,total-2*day].map(count=>({count,start:360,after:0,pause:0}))})
+ const records={}
+ const report=extras=>standings11(games,records,extras)
+ const end=g=>{
+  const [a,b]=g.pair.map(id=>seeds.indexOf(id))
+  records[g.no]={state:'final',home:a<b?3:1,away:a<b?1:3,v:1}
+ }
+ assert(!report().settled)
+ games.filter(g=>!g.rank).forEach(end)
+ const stage=report()
+ assert(stage.settled&&!stage.complete)
+ assert.equal(stage.groups[0].rows[0].points,(n-1)*2)
+ assert.equal(stage.groups[0].rows[0].gf,(n-1)*3)
+ assert(!report([{id:'t0',rule:'pending'}]).settled)
+ assert.equal(report([{id:'t0',rule:'exclude'}]).groups[0].rows[0].n,n-2)
+ assert(!report([{id:'t0',rule:'include'}]).games.some(g=>g.rank&&g.pair.includes('t0')))
+ stage.games.filter(g=>g.rank).forEach(end)
+ assert(report().complete)
+ assert.deepEqual(report().bands.flatMap(t=>t.rows.map(x=>x.id)),seeds)
+ records[1].state='pause'
+ assert(!report().settled)
+ assert(report().games.filter(g=>g.rank).every(g=>g.blocked))
+}
+const chart11=async()=>{
+ const x=(await admin()).desk11
+ return standings11(x.games,x.records,x.extras)
+}
+const action11=(game,op,v,event,status=200)=>admin(cmd11(op,v,{game,event}),status)
+for(let game=3;game<=18;game++){
+ await action11(game,'start',0)
+ await action11(game,'end',1)
+}
+const resolve11=async t=>{
+ const v=(await admin()).desk11.records[t.anchor].v
+ const event={token:t.token,order:t.rows.map(x=>x.block),reason:'Modelový los'}
+ await action11(t.anchor,'order',v,event,400)
+ event.order=t.rows.map((x,i)=>i)
+ await crew(cmd11('order',v,{game:t.anchor,account:'crew',event}),403)
+ await action11(t.anchor,'order',v,event)
+}
+assert(!(await chart11()).settled)
+for(const t of (await chart11()).groups)if(t.tie)await resolve11(t)
+assert((await chart11()).settled)
+await action11(3,'reopen',3)
+assert(!(await chart11()).settled)
+await action11(3,'end',4)
+assert((await chart11()).groups[2].tie)
+await resolve11((await chart11()).groups[2])
+const advancing11=await chart11()
+assert(advancing11.settled)
+await action11(19,'advance',0,['A','A'],409)
+for(const g of advancing11.games.filter(g=>g.rank)){
+ await action11(g.no,'advance',0,g.pair)
+ await action11(g.no,'end',1)
+}
+await action11(3,'reopen',6,undefined,409)
+for(const t of (await chart11()).bands)await resolve11(t)
+assert((await chart11()).complete)
+assert.equal(before(),afterTasks)
 await send('admin',{action:'logoutAll'},200,true)
 await admin(null,401)
 console.log(n,'requests passed on isolated SQLite')

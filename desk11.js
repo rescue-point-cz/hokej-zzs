@@ -1,7 +1,7 @@
 function desk11({box,data,invalidate,node,button,call,model}){
  const host=node(box,'section');host.className='desk11'
  const actual=data.desk11,admin=data.roles.includes('admin')
- let sim=null,shown=null,selected=1,day=0,busy=false,error='',stale=false
+ let tables=false,sim=null,shown=null,selected=1,day=0,busy=false,error='',stale=false
  const part=(parent,style,text='')=>{const el=node(parent,'div',text);el.className=style;return el}
  const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')
  const statuses={ready:'Připraveno',live:'Hraje se',pause:'Přestávka',final:'Ukončeno'}
@@ -12,7 +12,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   sim={teams,games,starts:lock?.starts||data.tournament.starts,records:{},linked:!!lock}
   reset()
  }
- function reset(){day=0;selected=1;error='';render()}
+ function reset(){tables=false;day=0;selected=1;error='';render()}
  function render(){
   const s=sim||actual
   host.replaceChildren()
@@ -27,26 +27,128 @@ function desk11({box,data,invalidate,node,button,call,model}){
   node(top,'small',sim?'Zkouška zůstane jen tady. Ukončením nebo obnovením stránky se smaže.':!s?'Pro zápis přihlášených týmů nejprve potvrď a uzamkni rozpis v Losovacím centru. Zatím můžeš vyzkoušet modelový zápis.':'Každou změnu ukládáme do TESTU. První zahájené utkání trvale zablokuje odemčení tohoto rozpisu.')
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
+  const chart=standings11(s.games,s.records,s.extras)
+  const games11=chart.games
+  const nav=part(top,'row11 nav11c')
+  for(const [i,title] of ['Zápis','Tabulky a postup'].entries()){
+   const tab=button(nav,title,()=>{tables=!!i;render()})
+   tab.setAttribute('aria-pressed',String(tables===!!i))
+  }
+  if(sim&&!Object.keys(s.records).length){
+   button(nav,'Doplnit modelové výsledky',()=>{
+    for(const g of s.games.filter(x=>!x.rank)){
+     const [a,b]=g.pair.map(id=>s.teams.findIndex(x=>x.id===id))
+     s.records[g.no]={home:a<b?3:1,away:a<b?1:3,v:1,finished:1,state:'final',period:2}
+    }
+    tables=true;render()
+   })
+  }
+  if(sim&&chart.settled&&games11.filter(g=>g.rank).every(g=>!g.blocked&&!s.records[g.no])){
+   button(nav,'Dohrát model o umístění',()=>{
+    for(const g of games11.filter(g=>g.rank)){
+     const [a,b]=g.pair.map(id=>s.teams.findIndex(x=>x.id===id))
+     s.records[g.no]={home:a<b?4:2,away:a<b?2:4,v:1,finished:1,state:'final',period:2,eligibility:[]}
+    }
+    tables=true;render()
+   })
+  }
+  function showGame(g){
+   day=g.day;selected=g.no;tables=false;error='';render();boardScroll()
+  }
+  if(tables){
+   const wrap=part(host,'panel07 tables11c')
+   node(wrap,'h3',chart.complete?'Konečné pořadí':chart.settled?'Utkání o umístění':'Základní skupiny')
+   const count=games11.filter(g=>s.records[g.no]?.state==='final').length
+   node(wrap,'strong','Ukončeno '+count+' z '+games11.length+' utkání · TEST')
+   node(wrap,'p','Pracovní bodování pro TEST · výhra 2 body, remíza 1, prohra 0. Počítají se pouze ukončená utkání.')
+   const rules=node(wrap,'details')
+   node(rules,'summary','Jak rozhoduje shoda a kdo postupuje?')
+   node(rules,'p','Při rovnosti bodů rozhodují vzájemné zápasy všech týmů se stejným počtem bodů. Porovnáváme body, rozdíl skóre a vstřelené góly v této minitabulce. Pak celkový rozdíl skóre a vstřelené góly. Úplnou shodu řeší správce po dohrání celé skupiny.')
+   node(rules,'p','Týmy na stejném místě ve skupinách hrají mezi sebou. Každé pásmo začíná s nulou bodů. Doplňkové týmy nepostupují. Po zahájení bojů o umístění se základní skupiny uzamknou.')
+   if(error||stale)node(wrap,'p',error||'Obnov přehled.').className='issue11'
+   const progress=part(wrap,'progress11c')
+   part(progress,'').style.width=count/games11.length*100+'%'
+   const groups=part(wrap,'grid11c')
+   function showTable(t,grid){
+    const card=part(grid,'table11c')
+    node(card,'h3',t.title+' · '+t.done+'/'+t.total)
+    node(card,'small',t.pending?'Vyřeš pravidlo doplňkového týmu v Týmech.':t.tie?'Shoda · čeká na rozhodnutí správce':t.ready?'Pořadí určeno':'Průběžné pořadí')
+    const table=node(card,'table')
+    const head=node(node(table,'thead'),'tr')
+    for(const c of ['#','Tým','Z','V','R','P','Skóre','B'])node(head,'th',c)
+    const body=node(table,'tbody')
+    t.rows.forEach(x=>{
+     const tr=node(body,'tr')
+     const extra=x.extra?' · mimo postup':''
+     for(const c of [x.extra?'–':x.rank+'.',label(x.id)+extra,x.n,x.w,x.d,x.l,x.gf+':'+x.ga,x.points])node(tr,'td',c)
+     if(x.tied&&!t.decision)tr.className='tie11c'
+    })
+    if(t.decision)node(card,'small','Rozhodnutí · '+t.decision.reason)
+    if(t.tie&&(admin||sim)&&!stale&&(sim||['open','draft'].includes(data.tournament.phase))){
+     const details=node(card,'details')
+     node(details,'summary','Rozhodnout shodu')
+     const picks=t.rows.map((x,i)=>{
+      if(!x.tied)return null
+      const select=node(node(details,'label','Pořadí v tabulce · '+(i+1)+'. místo'),'select')
+      select.add(new Option('Vyber tým',''))
+      t.rows.forEach((y,j)=>{if(x.block===y.block)select.add(new Option(label(y.id),j))})
+      return select
+     })
+     const why=node(node(details,'label','Důvod rozhodnutí'),'input');why.maxLength=120
+     const msg=node(details,'small')
+     button(details,'Potvrdit pořadí',async()=>{
+      const event={token:t.token,order:picks.map((p,i)=>p?p.value===''?-1:Number(p.value):i),reason:why.value}
+      const record=s.records[t.anchor],next=decision11(t,record,event)
+      if(!next){msg.textContent='Vyber každý tým jednou a zadej důvod alespoň třemi znaky.';return}
+      if(!await HokejDialog.ask({title:'Potvrdit pořadí?',text:event.order.map(i=>label(t.rows[i].id)).join(' · ')+' — '+why.value,ok:'Potvrdit',cancel:'Zrušit'})||!card.isConnected||busy)return
+      if(sim){s.records[t.anchor]=next;render();return}
+      busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
+      try{
+       const reply=await call({action:'record11',account:data.account,game:t.anchor,rev:s.rev,v:record.v,op:'order',event})
+       s.records[t.anchor]=reply.record
+      }catch{invalidate();stale=true;error='Rozhodnutí nelze ověřit. Obnov přehled.'}
+      finally{busy=false;if(host.isConnected)render()}
+     })
+    }
+   }
+   for(const t of chart.groups)showTable(t,groups)
+   if(chart.bands.length){
+    node(wrap,'h3',chart.complete?'Pořadí podle umístění':'Tabulky o umístění')
+    const bands=part(wrap,'grid11c')
+    chart.bands.forEach(t=>showTable(t,bands))
+   }
+   node(wrap,'h3','Postupový klíč')
+   node(wrap,'small',!chart.settled?'Zápis se otevře po dohrání a určení pořadí všech skupin.':games11.some(g=>g.blocked)?'V některém pásmu chybí oprávněný tým. Dotčené zápasy zůstávají uzavřené.':'Výběrem dvojice otevřeš zápis utkání.')
+   for(const g of games11.filter(x=>x.rank)){
+    const row=button(wrap,'',()=>showGame(g))
+    row.className='pair11c'
+    const result=s.records[g.no]
+    node(row,'small','#'+g.no+' · '+g.phase+' · '+date10d(s.starts,g.day)+' '+clock(g.start))
+    node(row,'span',g.pair.map(label).join(' – '))
+    node(row,'strong',result?result.home+' : '+result.away+' · '+statuses[result.state]:g.blocked?'Čeká':'Zápis →')
+   }
+   return
+  }
   const tabs=part(top,'days11')
   for(const d of [0,1,2]){
-   const games=s.games.filter(x=>x.day===d)
+   const games=games11.filter(x=>x.day===d)
    const btn=button(tabs,date10d(s.starts,d)+' · '+games.length,()=>{day=d;selected=games[0].no;error='';render()})
    btn.setAttribute('aria-pressed',String(day===d))
   }
-  const m=s.games.find(x=>x.no===selected)
+  const m=games11.find(x=>x.no===selected)
   const r=s.records[m.no]||{state:'ready',v:0,home:0,away:0,period:1}
   const board=part(host,'panel07 rink11')
   const line=part(board,'row11')
   node(line,'strong','#'+m.no+' · '+(m.rank?m.phase:'Skupina '+m.phase)+' · '+clock(m.start)+'–'+clock(m.end))
-  node(line,'b',m.rank?'Čeká na pořadí':statuses[r.state]+(r.v?' · '+r.period+'. část':''))
+  node(line,'b',m.blocked?'Čeká na pořadí':statuses[r.state]+(r.v?' · '+r.period+'. část':''))
   const pair=m.pair.map(label)
   const scores=part(board,'scores11')
-  const active=!m.rank&&(r.state==='live'||r.state==='pause')
+  const active=!m.blocked&&(r.state==='live'||r.state==='pause')
   for(const [i,key] of ['home','away'].entries()){
    const team=part(scores,'team11')
    node(team,'small',i?'HOSTÉ':'DOMÁCÍ')
    node(team,'h3',pair[i])
-   node(team,'strong',m.rank?'–':r[key])
+   node(team,'strong',m.blocked?'–':r[key])
    if(active){
     const row=part(team,'adjust11')
     const minus=button(row,'−1',()=>act(key+'-'))
@@ -58,7 +160,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   const controls=part(board,'row11 controls11')
   const other=s.games.find(g=>g.no!==m.no&&['live','pause'].includes(s.records[g.no]?.state))
   const action=(title,op)=>button(controls,title,()=>act(op))
-  if(m.rank)node(controls,'small','Zápis se otevře po určení obou týmů v postupovém klíči.')
+  if(m.blocked)node(controls,'small','Zápis se otevře po určení obou týmů v postupovém klíči.')
   else if(!sim&&!['open','draft'].includes(data.tournament.phase))node(controls,'small','Ročník je uzavřen.')
   else if(other&&!active){
    button(controls,'Přejít na rozehrané utkání č. '+other.no,()=>{day=other.day;selected=other.no;render();boardScroll()})
@@ -71,14 +173,15 @@ function desk11({box,data,invalidate,node,button,call,model}){
     if(r.period<3)action('Začít '+(r.period+1)+'. část','next')
    }
    action('Ukončit utkání','end').className='finish11'
-  }else if(admin||sim)action('Otevřít pro opravu','reopen')
-  if(!sim&&!m.rank&&!r.v)node(board,'small','Při zahájení se zafixují schválené soupisky. Bez nich nepůjde později doplnit jména hráčů.').className='issue11'
-  const note=node(board,'small',error||(!sim&&stale?'Zkontroluj uložený stav tlačítkem Obnovit.':m.rank?'':r.v?(sim?'V modelu':'Uloženo v TESTU')+' · změna '+r.v:'Zkontroluj oba týmy před zahájením.'))
+  }else if(chart.frozen&&!m.rank)node(controls,'small','Skupiny jsou po zahájení bojů o umístění uzamčené.')
+  else if(admin||sim)action('Otevřít pro opravu','reopen')
+  if(!sim&&!m.blocked&&!r.v)node(board,'small','Při zahájení se zafixují schválené soupisky. Bez nich nepůjde později doplnit jména hráčů.').className='issue11'
+  const note=node(board,'small',error||(!sim&&stale?'Zkontroluj uložený stav tlačítkem Obnovit.':m.blocked?'':r.v?(sim?'V modelu':'Uloženo v TESTU')+' · změna '+r.v:'Zkontroluj oba týmy před zahájením.'))
   note.setAttribute('role','status')
   if(error)note.className='issue11'
   eventsPanel()
   function eventsPanel(){
-   if(!r.v||m.rank)return
+   if(!r.v||m.blocked)return
    const panel=part(board,'events11')
    const editable=active&&!busy&&(sim||(!stale&&['open','draft'].includes(data.tournament.phase)))
    const list=r.events||[],sides=['home','away']
@@ -118,7 +221,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    }
    node(panel,'h3','Průběh utkání')
    node(panel,'small','Nejnovější zápis je nahoře. Brankáře určuje pořadí zápisů. Čas je údaj ze hry.')
-   if(!list.length)node(panel,'small',r.home+r.away?'Starší skóre bez podrobností.':'Zatím bez událostí.')
+   if(!list.length)node(panel,'small',r.home+r.away?(sim?'Modelové skóre bez podrobností.':'Starší skóre bez podrobností.'):'Zatím bez událostí.')
    const titles={goal:'Gól',penalty:'Trest',keeper:'Brankář'}
    for(let i=list.length-1;i>=0;i--){
     const e=list[i],item=part(panel,'item11 '+e.kind)
@@ -186,7 +289,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   }
   const list=part(host,'panel07 list11')
   node(list,'h3','Utkání dne · '+date10d(s.starts,day))
-  for(const g of s.games.filter(x=>x.day===day)){
+  for(const g of games11.filter(x=>x.day===day)){
    const result=s.records[g.no]
    const row=button(list,'',()=>{selected=g.no;error='';render();boardScroll()})
    row.setAttribute('aria-pressed',String(g.no===m.no))
@@ -200,15 +303,17 @@ function desk11({box,data,invalidate,node,button,call,model}){
    const squads=sim?[[ 'Robin Led','Patrik Mráz','Adam Vítr','Sam Sníh','Tomáš Les','Alex Hora'],['Petr Vlk','Karel Hráz','Leo Bor','Jan Rys','Dan Bílý','Matěj Hladký']].map(names=>names.map((name,i)=>({name,num:[1,30,7,12,23,0][i],pos:i<2?'G':i<4?'D':'F'}))):undefined
    const next=step11(r,op,admin||!!sim,event,squads)
    if(!next)return
+   if(op==='end')next.finished=next.v
+   if(m.rank&&op==='start')next.eligibility=[]
    const ask=event?.kind==='delete'?'Odebrat událost ze zápisu?':{start:'Zahájit utkání?',end:'Potvrdit konečný výsledek?',reopen:'Otevřít zápis pro opravu?','home-':'Odečíst gól domácím?','away-':'Odečíst gól hostům?',next:'Zahájit další část?'}[op]
-   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&!sim?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
+   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&m.rank?' · Základní skupiny se uzamknou.':'')+(op==='start'&&!sim?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
    if(!board.isConnected||busy||document.hidden||data.expires*1000<=Date.now())return
    error=''
    if(sim){s.records[m.no]=next;render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();return}
    busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
    note.textContent='Ukládám…'
    try{
-    const reply=await call({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,op,event})
+    const reply=await call({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,...(m.rank&&op==='start'?{op:'advance',event:m.pair}:{op,event})})
     s.records[m.no]=reply.record
     if(!model()&&host.isConnected)box.querySelector('.matches10 .unlock11')?.remove()
    }catch(e){
