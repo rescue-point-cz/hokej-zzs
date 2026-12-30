@@ -19,6 +19,17 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
     ['Před ostrým provozem','Doplnit správce a kontakt, právní důvody, příjemce, dobu uchování a úplné informace o právech.']
    ]})
  }
+ const guide=button(el('authForm'),'První přihlášení krok za krokem',()=>HokejDialog.ask({
+  article:true,scope:'Velín · TEST · 2027',title:'První přihlášení',
+  text:'Osobní odkaz je určený jen pro tebe. Nikomu ho nepřeposílej.',
+  rows:[
+   ['1. Otevři pozvánku','Otevři odkaz od pořadatele. Zkontroluj předvyplněné jméno účtu a svou roli. Pokud nesouhlasí, ozvi se pořadateli.'],
+   ['2. Zvol heslo','Použij alespoň 15 znaků. Heslo si nech pro sebe. Pokud ho zadáváš na vlastním zařízení, můžeš si ho uložit do správce hesel.'],
+   ['3. Potvrď účet','Pokud vidíš „Nastavit heslo“, po nastavení sděl pořadateli zobrazené označení účtu přes domluvený kontakt. Počkej na potvrzení. Volba „Aktivovat a vstoupit“ tě přihlásí rovnou.'],
+   ['4. Příště','Otevři Velín, zadej jméno účtu a heslo a vyber „Přihlásit“. Na sdíleném zařízení se po práci odhlas.'],
+   ['Odkaz už neplatí','Pokud už máš heslo, přihlas se běžným způsobem. Jinak požádej pořadatele o novou pozvánku.']
+  ]}))
+ el('entryHint').after(guide)
  button(el('authForm'),'Ochrana údajů · GDPR',privacy)
  const privacyLink=button(signed,'Ochrana údajů · GDPR',privacy)
  let navigate=()=>{},paint=()=>{}

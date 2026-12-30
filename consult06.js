@@ -202,6 +202,40 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   }
   input.oninput()
  }
+ function welcome(panel){
+  button(panel,'Jak začít ve Velínu',()=>HokejDialog.ask({
+   article:true,scope:'Velín · TEST · Spolupořadatel',title:'Vítej v týmu pořadatelů',
+   text:'Pomoz nám připravit turnaj v Kapka Resortu. Projdi plán a dej správci vědět, co se osvědčilo v minulých ročnících.',
+   rows:[
+    ['Podklady','Začni v části Harmonogram a návody. Vidíš schválenou verzi včetně financí. Živý plán upravuje pořadatel. Pokud podklady chybí, po jejich zpřístupnění vyber „Obnovit přehled“.'],
+    ['Připomínka','U konkrétní položky vyber „＋ Připomínka“. Pro obecný dotaz použij „Připomínka k části“. Text odešli tlačítkem „Uložit připomínku“.'],
+    ['Odpovědi','V přehledu otevři „Nepřečtené“. Diskusi vidíš ty a správce. Uzavřené závěry najdeš v části Rozhodnutí.'],
+    ['Kronika','V Pořadatelské kronice vyber „＋ Přidat zkušenost“ a napiš, co bys doporučil příštím pořadatelům.'],
+    ['Interní údaje','Finanční podklady dál nesdílej. V TESTU používej smyšlené údaje. Po práci se na sdíleném zařízení odhlas.']
+   ]}))
+ }
+ function review(panel,plan){
+  const flags=[]
+  plan.forEach((rows,i)=>rows.forEach(([name,detail],j)=>{
+   const text=name+' '+detail
+   if(/@|https?:\/\/|www\.|#pozvanka=|(?:\d[ \u00a0-]?){9}/i.test(text))flags.push([i,j])
+  }))
+  const box=node(panel,'details');box.className='review07'
+  box.open=flags.length>0
+  node(box,'summary',flags.length?'Prověř možné kontakty a odkazy · '+flags.length:'Co uvidí spolupořadatelé?')
+  node(box,'p','Všichni schválení konzultanti uvidí těchto pět částí včetně financí. Projdi i názvy, návody a volné texty. Automatická kontrola hledá jen možné e-maily, odkazy a dlouhá čísla.')
+  if(flags.length){
+   node(box,'p','Otevři označené položky. Případné opravy proveď ve zdroji a připrav nový náhled.')
+   for(const [i,j] of flags){
+    button(box,sections[i]+' · položka '+(j+1),()=>{
+     if(loading||!preview||preview.plan!==plan)return
+     area=i;render()
+     const card=pane.querySelectorAll('article')[j]
+     if(card){card.tabIndex=-1;card.focus();card.scrollIntoView({block:'center'})}
+    })
+   }
+  }
+ }
  function overview(plan){
   const panel=node(pane,'div');panel.className='partner07'
   const head=node(panel,'div');head.className='partnerTitle07'
@@ -216,8 +250,10 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   if(preview){
    const counts=node(panel,'div');counts.className='counts07'
    sections.forEach((name,i)=>node(counts,'span',name+' · '+plan[i].length))
+   review(panel,plan)
    return
   }
+  if(!admin)welcome(panel)
   if(admin&&plan)node(panel,'small','Schválené účty pro diskusi · '+(current.recipients?.length||0)+'   /   Sdílením se neposílá pozvánka.')
   if(!admin&&!plan)return
   const grid=node(panel,'div');grid.className='quick07'
@@ -250,7 +286,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    }else{
     button(bar,'Zpřístupnit konzultantům',async()=>{
      const token=seq,p=preview
-     if(await HokejDialog.ask({scope:'Velín · TEST',title:'Sdílet plán včetně financí?',text:'Tuto verzi uvidí všichni schválení konzultanti ročníku 2027. Zkontroluj také texty návodů a finančních položek. Pozvánka se neodešle.',ok:'Sdílet verzi'})&&token===seq)request({action:'publish',rev:p.rev,teamRev:p.teamRev,local:p.plan.slice(0,3),shared:p.plan.slice(3)})
+     if(await HokejDialog.ask({scope:'Velín · TEST',title:'Sdílet plán včetně financí?',text:'Tuto verzi uvidí všichni schválení konzultanti ročníku 2027. Zkontroluj také texty návodů a finančních položek. Pozvánka se neodešle.',ok:'Sdílet verzi'})&&token===seq&&preview===p)request({action:'publish',rev:p.rev,teamRev:p.teamRev,local:p.plan.slice(0,3),shared:p.plan.slice(3)})
     }).className='red'
     button(bar,'Zrušit náhled',()=>{preview=null;render()})
    }

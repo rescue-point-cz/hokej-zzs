@@ -856,7 +856,14 @@ function exportDialog(finance){
   file=url=null;links.hidden=true;save.disabled=true;save.hidden=false;save.textContent='Připravuji PDF…'
   download.removeAttribute('href');view.removeAttribute('href')
  }
- $('detail').addEventListener('close',clear,{once:true})
+ // A queued close from an earlier export can arrive after this dialog reopens.
+ const dialog=$('detail')
+ function release(){
+  if(dialog.open&&box.contains(d))return
+  dialog.removeEventListener('close',release)
+  clear()
+ }
+ dialog.addEventListener('close',release)
  function refresh(){
   clear()
   const id=version,active=()=>id===version&&$('detail').open&&box.contains(d)
