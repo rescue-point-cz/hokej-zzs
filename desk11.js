@@ -72,9 +72,118 @@ function desk11({box,data,invalidate,node,button,call,model}){
    }
    action('Ukončit utkání','end').className='finish11'
   }else if(admin||sim)action('Otevřít pro opravu','reopen')
+  if(!sim&&!m.rank&&!r.v)node(board,'small','Při zahájení se zafixují schválené soupisky. Bez nich nepůjde později doplnit jména hráčů.').className='issue11'
   const note=node(board,'small',error||(!sim&&stale?'Zkontroluj uložený stav tlačítkem Obnovit.':m.rank?'':r.v?(sim?'V modelu':'Uloženo v TESTU')+' · změna '+r.v:'Zkontroluj oba týmy před zahájením.'))
   note.setAttribute('role','status')
   if(error)note.className='issue11'
+  eventsPanel()
+  function eventsPanel(){
+   if(!r.v||m.rank)return
+   const panel=part(board,'events11')
+   const editable=active&&!busy&&(sim||(!stale&&['open','draft'].includes(data.tournament.phase)))
+   const list=r.events||[],sides=['home','away']
+   const name=(side,num)=>{
+    const p=r.squads?.[sides.indexOf(side)].find(x=>x.num===num)
+    return p?'#'+num+' '+p.name:''
+   }
+   const current={},descriptions=[]
+   for(const e of list){
+    const who=name(e.side,e.player)
+    let text
+    if(e.kind==='keeper'){
+     current[e.side]=who||'Prázdná branka'
+     text=current[e.side]
+    }else if(e.kind==='goal'){
+     const goalie=current[e.side==='home'?'away':'home']
+     text=(who||'Střelec neuveden')+(e.assists.length?' · Asistence '+e.assists.map(n=>name(e.side,n)).join(', '):'')+' · '+(goalie?'Proti · '+goalie:'Brankář neuveden')
+    }else text=(who||'Týmový trest')+' · '+e.minutes+' min · '+e.reason
+    descriptions.push(text)
+   }
+   const tools=part(panel,'row11')
+   node(tools,'h3','Zápis utkání')
+   if(editable){
+    button(tools,'+ Trest',()=>form('penalty'))
+    button(tools,'Brankář',()=>form('keeper'))
+   }
+   const editor=part(panel,'editor11')
+   const latest=list[list.length-1]
+   if(editable&&latest?.kind==='goal'&&latest.player===null){
+    const quick=button(board,'Střelec a asistence',()=>form('goal',latest))
+    quick.className='quick11';controls.before(quick)
+   }
+   for(const [i,side] of sides.entries()){
+    const players=r.squads?.[i]||[]
+    node(panel,'small',pair[i]+' · '+(current[side]||'Brankář neurčen')+' · '+list.filter(e=>e.side===side&&e.kind==='penalty').reduce((n,e)=>n+e.minutes,0)+' trest. min')
+    if(!players.length)node(panel,'small','Bez schválené soupisky při zahájení. K dispozici je skóre a týmový trest.').className='issue11'
+   }
+   node(panel,'h3','Průběh utkání')
+   node(panel,'small','Nejnovější zápis je nahoře. Brankáře určuje pořadí zápisů. Čas je údaj ze hry.')
+   if(!list.length)node(panel,'small',r.home+r.away?'Starší skóre bez podrobností.':'Zatím bez událostí.')
+   const titles={goal:'Gól',penalty:'Trest',keeper:'Brankář'}
+   for(let i=list.length-1;i>=0;i--){
+    const e=list[i],item=part(panel,'item11 '+e.kind)
+    node(item,'strong',e.period+'. část · '+(e.time||'–:–')+' · '+titles[e.kind]+' · '+pair[sides.indexOf(e.side)])
+    node(item,'p',descriptions[i])
+    if(editable){
+     const bar=part(item,'row11')
+     button(bar,e.kind==='goal'&&e.player===null?'Doplnit střelce':'Upravit',()=>form(e.kind,e))
+     button(bar,'Odebrat',()=>act('event',{kind:'delete',id:e.id}))
+    }
+   }
+   function form(kind,old){
+    editor.replaceChildren()
+    const f=node(editor,'form')
+    node(f,'h3',titles[kind]+' · '+(old?.period||r.period)+'. část')
+    function select(parent,label,options,value){
+     const el=node(node(parent,'label',label),'select')
+     for(const [v,t] of options)el.add(new Option(t,String(v)))
+     el.value=value??''
+     return el
+    }
+    const side=select(f,'Tým',sides.map((s,i)=>[s,pair[i]]),old?.side||'home')
+    side.disabled=!!old
+    const time=node(node(f,'label','Čas v části · nepovinný'),'input')
+    time.placeholder='MM:SS';time.maxLength=5;time.value=old?.time||''
+    const fields=part(f,'fields11')
+    const msg=node(f,'small');msg.setAttribute('role','alert');msg.className='issue11'
+    const buttons=part(f,'row11')
+    button(buttons,'Zrušit úpravu',()=>editor.replaceChildren())
+    node(buttons,'button','Uložit událost').type='submit'
+    let player,a,b,minutes,reason
+    function players(){
+     fields.replaceChildren();msg.textContent=''
+     const team=(r.squads?.[sides.indexOf(side.value)]||[]).filter(p=>kind!=='keeper'||p.pos==='G')
+     const opts=team.slice().sort((x,y)=>x.num-y.num).map(p=>[p.num,name(side.value,p.num)])
+     player=select(fields,{goal:'Střelec',penalty:'Potrestaný hráč',keeper:'Brankář'}[kind],[['',{goal:'Neuveden',penalty:'Týmový trest',keeper:'Prázdná branka'}[kind]],...opts],old?.player)
+     if(!team.length)node(fields,'small',kind==='keeper'?'Na soupisce chybí brankář.':'Chybí schválená soupiska.')
+     if(kind==='goal'){
+      a=select(fields,'1. asistence',[['','Bez asistence'],...opts],old.assists[0])
+      b=select(fields,'2. asistence',[['','Bez asistence'],...opts],old.assists[1])
+     }
+     if(kind==='penalty'){
+      minutes=node(node(fields,'label','Délka trestu v minutách'),'input')
+      minutes.type='number';minutes.min=1;minutes.max=60;minutes.value=old?.minutes||2
+      reason=node(node(fields,'label','Provinění'),'input');reason.maxLength=80;reason.placeholder='Např. podrážení';reason.value=old?.reason||''
+     }
+    }
+    f.oninput=()=>{msg.textContent=''}
+    side.onchange=players;players()
+    f.onsubmit=ev=>{
+     ev.preventDefault()
+     const event={id:old?.id||0,kind,side:side.value,time:time.value.trim(),player:player.value===''?null:Number(player.value)}
+     if(event.time&&!/^\d{2}:[0-5]\d$/.test(event.time)){msg.textContent='Čas zadej ve formátu MM:SS, například 04:32.';return}
+     if(kind==='goal')event.assists=[a.value,b.value].filter(Boolean).map(Number)
+     if(kind==='penalty'){event.minutes=Number(minutes.value);event.reason=reason.value.trim()}
+     if(!step11(r,'event',admin||!!sim,event)){
+      msg.textContent=kind==='goal'?'Asistence vyžaduje střelce. Každého hráče vyber jen jednou.':'Zkontroluj hráče, délku trestu a provinění.'
+      return
+     }
+     act('event',event)
+    }
+    side.disabled?time.focus():side.focus()
+    editor.scrollIntoView({block:'start'})
+   }
+  }
   const list=part(host,'panel07 list11')
   node(list,'h3','Utkání dne · '+date10d(s.starts,day))
   for(const g of s.games.filter(x=>x.day===day)){
@@ -86,24 +195,25 @@ function desk11({box,data,invalidate,node,button,call,model}){
    node(row,'b',result?result.home+' : '+result.away+' · '+statuses[result.state]:g.rank?g.phase:'Skupina '+g.phase)
   }
   if(busy||(!sim&&(stale||!['open','draft'].includes(data.tournament.phase))))board.querySelectorAll('button').forEach(b=>b.disabled=true)
-  async function act(op){
+  async function act(op,event){
    if(busy||(!sim&&stale))return
-   const next=step11(r,op,admin||!!sim)
+   const squads=sim?[[ 'Robin Led','Patrik Mráz','Adam Vítr','Sam Sníh','Tomáš Les','Alex Hora'],['Petr Vlk','Karel Hráz','Leo Bor','Jan Rys','Dan Bílý','Matěj Hladký']].map(names=>names.map((name,i)=>({name,num:[1,30,7,12,23,0][i],pos:i<2?'G':i<4?'D':'F'}))):undefined
+   const next=step11(r,op,admin||!!sim,event,squads)
    if(!next)return
-   const ask={start:'Zahájit utkání?',end:'Potvrdit konečný výsledek?',reopen:'Otevřít zápis pro opravu?','home-':'Odečíst gól domácím?','away-':'Odečíst gól hostům?',next:'Zahájit další část?'}[op]
-   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&!sim?' · Po zahájení už nelze odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
+   const ask=event?.kind==='delete'?'Odebrat událost ze zápisu?':{start:'Zahájit utkání?',end:'Potvrdit konečný výsledek?',reopen:'Otevřít zápis pro opravu?','home-':'Odečíst gól domácím?','away-':'Odečíst gól hostům?',next:'Zahájit další část?'}[op]
+   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&!sim?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
    if(!board.isConnected||busy||document.hidden||data.expires*1000<=Date.now())return
    error=''
-   if(sim){s.records[m.no]=next;render();if(op==='start')boardScroll();return}
+   if(sim){s.records[m.no]=next;render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();return}
    busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
    note.textContent='Ukládám…'
    try{
-    const reply=await call({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,op})
+    const reply=await call({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,op,event})
     s.records[m.no]=reply.record
     if(!model()&&host.isConnected)box.querySelector('.matches10 .unlock11')?.remove()
    }catch(e){
     invalidate();stale=true;error=(e===409?'Zápis nebo rozpis se změnil.':'Uložení se nepodařilo ověřit.')+' Klikni na Obnovit a zkontroluj skóre.'
-   }finally{busy=false;if(host.isConnected){render();if(op==='start')boardScroll()}}
+   }finally{busy=false;if(host.isConnected){render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll()}}
   }
  }
  function boardScroll(){host.querySelector('.rink11')?.scrollIntoView({block:'start'})}

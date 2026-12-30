@@ -1,3 +1,4 @@
+import {sheets09} from './teams06.mjs'
 import {step11} from './score11.mjs'
 export async function setup11(db){
  await db.prepare(`CREATE TABLE IF NOT EXISTS velin_reports11(
@@ -9,9 +10,9 @@ export async function read11(db,s){
  const {teams,schedule,starts}=s.lock
  const records={}
  if(await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_reports11'").first()){
-  const rows=await db.prepare(`SELECT game,body,stamp FROM velin_reports11 WHERE year=2027 AND rev=? AND
+  const rows=await db.prepare(`SELECT game,body FROM velin_reports11 WHERE year=2027 AND rev=? AND
    (game,v) IN (SELECT game,max(v) FROM velin_reports11 WHERE year=2027 AND rev=? GROUP BY game)`).bind(s.rev,s.rev).all()
-  for(const row of rows.results)records[row.game]={...JSON.parse(row.body),stamp:row.stamp}
+  for(const row of rows.results)records[row.game]=JSON.parse(row.body)
  }
  return {rev:s.rev,teams,starts,games:schedule.games,records}
 }
@@ -26,7 +27,14 @@ export async function record11(db,b,s,hash,admin){
  const last=await db.prepare('SELECT body FROM velin_reports11 WHERE year=2027 AND rev=? AND game=? ORDER BY v DESC LIMIT 1').bind(rev,game).first()
  const prev=last?JSON.parse(last.body):null
  if((prev?.v||0)!==v)return 409
- const next=step11(prev,op,admin)
+ // Freeze the approved shirt numbers at faceoff so later edits cannot reassign events.
+ let squads
+ if(!prev?.squads){
+  const sheets=await sheets09(db,{id:account},true)
+  squads=m.pair.map(team=>(sheets.find(t=>t.id==='reg:'+team&&t.state==='approved')?.players||[])
+   .map(({name,num,pos})=>({name,num,pos})))
+ }
+ const next=step11(prev,op,admin,b.event,squads)
  if(!next)return 400
  const [saved]=await db.batch([
   db.prepare(`INSERT INTO velin_reports11 SELECT 2027,?,?,?,?,?,?,unixepoch()

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11a · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11b · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -642,3 +642,24 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 }
 #dash07 .desk11 :is(.days11,.adjust11,.controls11) button{text-align:center}
 #dash07 .desk11 button[aria-pressed=true]{box-shadow:inset 4px 0 #ffda73}
+#dash07 .desk11 .quick11{width:100%;margin-bottom:14px;color:#ffdd7b;background:#233c4d;border-color:#ab914b;text-align:center}
+#dash07 .events11{margin-top:16px;border-top:1px solid #335470;padding-top:12px}
+#dash07 .events11 h3{margin:12px auto 12px 0}
+#dash07 .events11>small{margin:8px 0}
+#dash07 .events11 .item11{background:#071d30;border-radius:8px;border-left:3px solid #7cd7fa;padding:12px;margin:10px 0}
+#dash07 .events11 .goal{border-color:#76edc8}
+#dash07 .events11 .penalty{border-color:#ffbf65}
+#dash07 .events11 .item11 p{margin:6px 0 10px;line-height:1.55;font-size:15px}
+#dash07 .events11 .item11 button{font-size:14px;padding:8px 12px}
+#dash07 .events11 .item11 button:last-child{color:#ffb6c1}
+#dash07 .editor11 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#061b2e;border-radius:12px;border-top:3px solid #ffdc81;padding:14px;margin:14px 0}
+#dash07 .editor11 :is(h3,small,.row11){grid-column:1/-1}
+#dash07 .editor11 .fields11{display:contents}
+#dash07 .editor11 label{font-size:14px;color:#ffdc81;min-width:0}
+#dash07 .editor11 :is(input,select){display:block;font:16px Arial;color:white;background:#102e47;min-height:46px;border:1px solid #487293;border-radius:8px;width:100%;min-width:0;box-sizing:border-box;padding:8px;margin-top:6px}
+#dash07 .editor11 button[type=submit]{background:#ffde7c;color:#08182c;flex:1}
+@media(max-width:630px){#dash07 .editor11 form{grid-template-columns:minmax(0,1fr)}}
+#dash07 .desk11 button.quick11,#dash07 .events11 button{text-align:center}
+#dash07 .editor11{scroll-margin-top:12px}
+#dash07 .editor11 small:empty{display:none}
+#dash07 .editor11 :is(input,select,button){scroll-margin-bottom:96px}
