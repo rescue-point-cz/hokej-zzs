@@ -1,10 +1,17 @@
 // One reducer for the test API and rehearsal. The server supplies both rosters.
-export function step11(prev,op,admin=false,event=null,squads){
+export function step11(prev,op,admin=false,event=null,squads,now=Date.now()){
  const r=prev?{...prev}:{state:'ready',period:1,home:0,away:0,v:0}
  r.squads=r.squads||squads||[[],[]]
  const log=r.events=(r.events||[]).slice()
  const live=r.state==='live',pause=r.state==='pause'
- if(op==='start'&&r.state==='ready')r.state='live'
+ const elapsed=elapsed11(r,now)
+ if(op==='stopClock'&&live&&r.timer?.since!=null)r.timer={ms:elapsed,since:null}
+ else if(op==='runClock'&&live&&r.timer?.since==null)r.timer={ms:elapsed,since:now}
+ else if(op==='setClock'&&(live||pause)&&validTime11(event)){
+  const [mm,ss]=event.split(':').map(Number)
+  r.timer={ms:(60*mm+ss)*1000,since:r.timer?.since!=null?now:null}
+ }
+ else if(op==='start'&&r.state==='ready')r.state='live'
  else if(op==='pause'&&live)r.state='pause'
  else if(op==='resume'&&pause)r.state='live'
  else if(op==='next'&&pause&&r.period<3){r.period++;r.state='live'}
@@ -14,8 +21,10 @@ export function step11(prev,op,admin=false,event=null,squads){
   const side=op.slice(0,-1)
   if(op.endsWith('+')){
    if(r[side]>=99)return null
+   if(event!==null&&!validTime11(event))return null
+   const captured=event??(r.timer?format11(elapsed):'')
    r[side]++
-   log.push({id:r.v+1,kind:'goal',side,period:r.period,time:'',player:null,assists:[]})
+   log.push({id:r.v+1,kind:'goal',side,period:r.period,time:captured,captured,confirmed:false,player:null,assists:[]})
   }else{
    if(!r[side])return null
    r[side]--
@@ -39,8 +48,11 @@ export function step11(prev,op,admin=false,event=null,squads){
    const common=['id','kind','side','time','player']
    const e={id:old?.id??r.v+1,kind,side,time,player,period:old?.period??r.period}
    if(kind==='goal'){
-    if(!old||!exact(...common,'assists')||!Array.isArray(assists)||assists.length>2||
+    if(!old||!(exact(...common,'assists')||exact(...common,'assists','confirmed')&&typeof event.confirmed==='boolean')||!Array.isArray(assists)||assists.length>2||
      (player===null?assists.length:!find(player))||!assists.every(find)||new Set([player,...assists]).size!==1+assists.length)return null
+    if(event.confirmed&&!time)return null
+    e.captured=old.captured||''
+    e.confirmed=event.confirmed??(time===old.time&&!!old.confirmed)
     e.assists=assists
    }else if(kind==='penalty'){
     if(!exact(...common,'minutes','reason')||(player!==null&&!find(player))||!Number.isInteger(minutes)||minutes<1||minutes>60||
@@ -53,6 +65,19 @@ export function step11(prev,op,admin=false,event=null,squads){
    else log.push(e)
   }
  }else return null
+ if(op==='start'||op==='next')r.timer={ms:0,since:now}
+ if(op==='pause'||op==='end'||op==='reopen')r.timer={ms:elapsed,since:null}
+ if(op==='resume')r.timer={ms:elapsed,since:now}
  r.v++
  return r
+}
+
+function validTime11(t){return typeof t==='string'&&/^\d{2}:[0-5]\d$/.test(t)}
+export function elapsed11(r,now=Date.now()){
+ const {ms=0,since=null}=r.timer||{}
+ return Math.min(5999999,ms+(since===null?0:Math.max(0,now-since)))
+}
+export function format11(ms){
+ const s=Math.floor(ms/1000)
+ return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
 }

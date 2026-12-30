@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11c · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11d · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -664,7 +664,7 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .editor11 small:empty{display:none}
 #dash07 .editor11 :is(input,select,button){scroll-margin-bottom:96px}
 #dash07 .desk11 .nav11c{margin:12px 0 0}
-#dash07 .desk11 .nav11c button:last-child:nth-child(3){margin-left:auto;color:#ffdf80}
+#dash07 .desk11 .nav11c button:last-child:nth-child(4){margin-left:auto;color:#ffdf80}
 #dash07 .tables11c{grid-column:1/-1}
 #dash07 .tables11c p{font-size:15px;line-height:1.55}
 #dash07 .tables11c summary{cursor:pointer;color:#a6e2fc;font-weight:bold;padding:10px 0}
@@ -690,5 +690,26 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
  #dash07 .desk11 .nav11c button{flex:auto;text-align:center;padding:8px}
 }
 @media(max-width:400px){
- #dash07 .table11c :is(th,td):nth-child(n+4):nth-child(-n+6){display:none}
+ #dash07 .grid11c .table11c :is(th,td):nth-child(n+4):nth-child(-n+6){display:none}
+}
+#dash07 .timer11d{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;background:#051728;border:1px solid #335571;padding:10px 14px;border-radius:10px}
+#dash07 .timer11d>div{margin-right:auto}
+#dash07 .timer11d strong{font:700 34px/1.1 monospace;color:#ffdd7d}
+#dash07 .clockSet11d[hidden]{display:none}
+#dash07 .clockSet11d input,#dash07 .stats11d select{display:block;color:white;background:#0b2238;border:1px solid #56748e;box-sizing:border-box;min-height:44px;width:100%;margin-top:5px;border-radius:8px;font-size:16px;padding:8px}
+#dash07 .stats11d label{flex:1 1 210px;min-width:0}
+#dash07 .editor11 .official11d{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px}
+#dash07 .editor11 .official11d input{width:24px;height:24px;min-height:0;margin:0;accent-color:#77efc4;flex:none}
+#dash07 .tiles11d{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+#dash07 .tiles11d div{border-radius:8px;background:#071b30;padding:12px}
+#dash07 .tiles11d strong{color:#86e6c6;font:700 27px var(--sport)}
+#dash07 .stats11d .table11c{margin:18px 0 8px}
+#dash07 .stats11d .table11c :is(th,td){display:table-cell}
+#dash07 .stats11d .table11c td small{font-size:12px}
+@media(max-width:600px){
+ #dash07 .tiles11d{grid-template-columns:1fr 1fr}
+ #dash07 .timer11d>div{width:100%;display:flex;align-items:center;justify-content:space-between}
+ #dash07 .timer11d button{flex:auto;font-size:14px;padding:8px}
+ #dash07 .stats11d .table11c th{white-space:normal}
+ #dash07 .stats11d .table11c td{padding:9px 3px}
 }
