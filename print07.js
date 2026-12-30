@@ -70,5 +70,5 @@ function tournamentPaper07(host,{title,event,dates,now=new Date()}){
   footers.forEach((e,i)=>e.textContent=(i+1)+' / '+pages.length)
   return pages
  }
- return {cards,note,table,finish}
+ return {cards,note,table,finish,page}
 }

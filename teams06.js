@@ -1,4 +1,4 @@
-function teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync}){
+function teams06({reviewPanel09,rosterOverview09,sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync}){
  const host=el('teams06'),money=n=>n.toLocaleString('cs-CZ')+' Kč'
  // Short editable planning labels, never billing identities.
  const clubs={
@@ -20,6 +20,7 @@ function teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end
  function draw(msg=''){
   editing=false
   const p=current.teamPlan,write=['open','draft'].includes(current.tournament.phase)
+  const expanded=!!host.querySelector('.review09[open]')
   host.hidden=false;host.replaceChildren()
   const confirmed=p.rows.filter(t=>t.status==='confirmed')
   node(host,'summary','Evidence týmů · 2027 · potvrzeno '+confirmed.length+' z '+p.rows.length)
@@ -53,6 +54,9 @@ function teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end
   }
   const normalized=s=>s.trim().toLowerCase().normalize('NFC').replace(/^(hc|zzs) +/,'').replace(/\s+/g,' ')
   const suggestions=p.history.filter(h=>!p.rows.some(t=>t.history===h.key||normalized(t.label)===normalized(h.label)))
+  const source=current
+  const review=reviewPanel09(box,rosterOverview09(source),()=>current===source&&current.manager)
+  review.open=expanded
   const quick=node(box,'div');quick.className='quick08'
   const filters=[
    ['asked','Oslovené',t=>t.status==='asked'],['pending','Čekají na potvrzení',t=>reg(t)?.status==='pending'],

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 09b · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 09c · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -510,3 +510,16 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .history09>small{font-size:12px}
 .history09>div:last-child label{padding:8px;gap:6px}
 }
+.review09{margin:14px 0;padding:0 14px;background:#081d30;border:1px solid #335571;border-radius:10px;overflow-wrap:anywhere}
+.review09 summary{cursor:pointer;color:#a6e2ff;padding:13px 0;font-weight:700}
+.review09 p,.review09 small,.audit09 small{display:block;color:#bdd2e5;font:14px/1.45 Arial;margin:5px 0}
+.review09 .matches09{background:#302c29;border-left:3px solid #ffdc81;padding:12px;margin:12px 0}
+.review09 .matches09 b,.review09 .watch09,.audit09 .watch09{color:#ffdc81}
+.review09 .clear09,.audit09 .clear09{color:#87edc9}
+.review09 .checkRow09{display:grid;grid-template-columns:1fr 1.15fr auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #31516a;font:14px/1.4 Arial}
+.exports09{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.exports09 button{min-height:44px;background:#173c58;color:#a6e2ff;border:1px solid #547690}
+.rosterPrint09 .columns4{grid-template-columns:45% 21% 17% 17%}
+.rosterPrint09 .topic07{overflow-wrap:anywhere}
+.rosterPrint09 .cell07{padding:5px 8px}
+@media(max-width:760px){.review09 .checkRow09{grid-template-columns:1fr;gap:4px}.review09{padding:0 10px}.review09 summary{font-size:14px}}

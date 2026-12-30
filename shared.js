@@ -51,7 +51,7 @@ async function prepareLeader(r){
  el('newName').focus()
  HokejDialog.notify('Formulář je předvyplněný. Pozvánka nebyla vytvořena.')
 }
-const registry=teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync})
+const registry=teams06({reviewPanel09,rosterOverview09,sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync})
 const economics=financePanel06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
@@ -1267,6 +1267,74 @@ function controlCenter07(box,go){
  }
 }
 const sheetLabels09={draft:'Koncept',sent:'Ke kontrole',returned:'Vrácena',approved:'Schválena'}
+function rosterOverview09(source){
+ return source.teamPlan.rows.filter(t=>!['no','out'].includes(t.status)).map(t=>{
+  const sheet=source.sheets?.find(s=>s.id===t.id)
+  const confirmed=source.teams.some(r=>'reg:'+r.team===t.id&&r.status==='confirmed')
+  const state=confirmed?(sheet?.state||(t.roster==='waiting'?'missing':'external')):
+   t.status==='confirmed'?'plan':'pending'
+  return {label:t.label,planned:t.players,state,players:confirmed?sheet?.players:[]}
+ })
+}
+const stages09={...sheetLabels09,missing:'Chybí',external:'Externí',plan:'Bez přihlášky',pending:'Nepotvrzeno',changed:'Neuložený koncept'}
+function reviewPanel09(host,entries,valid,model=false){
+ const {teams,matches}=checkTeams09(entries)
+ const approved=teams.filter(t=>t.state==='approved').length
+ const panel=node(host,'details');panel.className='review09'
+ node(panel,'summary','Kontrola soupisek · schváleno '+approved+' z '+teams.length+' · shody jmen '+matches.length)
+ if(!teams.length){node(panel,'p','Zatím nejsou žádné aktivní týmy.');return panel}
+ const tools=node(panel,'div');tools.className='exports09'
+ const pdf=button(tools,'Soupisky turnaje do PDF',()=>printRosters09(pdf,info,teams,true,model,valid))
+ const info=node(tools,'small');info.setAttribute('role','status')
+ node(panel,'p','Přehled zahrnuje i plánované týmy bez ohledu na filtry. PDF obsahuje dostupné jmenné seznamy včetně označených konceptů.')
+ if(matches.length){
+  const box=node(panel,'div');box.className='matches09'
+  node(box,'b','Možní jmenovci nebo hostování · ověř ručně')
+  for(const records of matches)node(box,'p',records.map(r=>r.name+' – '+r.team.label+' ('+(r.num==null?'řádek '+r.index:'č. '+r.num)+')').join('  /  '))
+ }
+ for(const t of teams){
+  const line=node(panel,'div');line.className='checkRow09'
+  const name=node(line,'div')
+  node(name,'b',t.label)
+  node(name,'small',stages09[t.state]+' · hráči '+t.rows.length+' · brankáři '+t.keepers+' · kapitáni '+t.captains)
+  node(line,'span',t.issues.join(' • ')||'Bez upozornění').className=t.issues.length?'watch09':'clear09'
+  if(t.rows.length){
+   const one=button(line,'PDF týmu',()=>printRosters09(one,info,[t],false,model,valid))
+   one.setAttribute('aria-label','PDF týmu '+t.label)
+  }
+ }
+ return panel
+}
+async function printRosters09(btn,status,teams,all,model,valid){
+ const current=()=>btn.isConnected&&valid()&&!document.hidden&&data?.expires*1000>Date.now()
+ if(btn.disabled||!current())return
+ btn.disabled=true;status.textContent='Připravuji PDF…'
+ const paper=node(document.body,'div');paper.className='print07 rosterPrint09';paper.setAttribute('aria-hidden','true')
+ try{
+  await document.fonts.ready
+  if(!current())throw Error()
+  const report=tournamentPaper07(paper,{title:all?'SOUPISKY TURNAJE':'SOUPISKA TÝMU',event:'Hokej ZZS 2027 · Kapka Resort',dates:(model?'GENERÁLKA   /   ':'')+'19.–21. dubna 2027'})
+  if(all){
+   report.cards([['TÝMY V PŘEHLEDU',teams.length,'blue07'],['SCHVÁLENO',teams.filter(t=>t.state==='approved').length,'green07'],['ZÁPISŮ HRÁČŮ',teams.reduce((n,t)=>n+t.rows.length,0),'blue07']])
+   report.note('Interní přehled všech aktivních týmů. Koncepty ani vrácené soupisky nejsou schválené.')
+   report.table('Přehled týmů',['Tým','Stav','Hráči','Brankáři'],teams.map(t=>[t.label,stages09[t.state],t.rows.length,t.keepers]))
+  }
+  for(const t of teams){
+   if(!t.rows.length)continue
+   if(all)report.page()
+   report.cards([['HRÁČI',t.rows.length,'blue07'],['BRANKÁŘI',t.keepers,'blue07'],['KAPITÁNI',t.captains,'blue07']])
+   report.table(t.label+'   /   '+stages09[t.state],['Jméno a příjmení','Dres','Post','Kapitán'],
+    [...t.rows].sort((a,b)=>(a.num??100)-(b.num??100)).map(p=>[p.name||'Chybí jméno',p.num??'—',({G:'Brankář',F:'Útočník',D:'Obránce'})[p.pos]||'—',p.captain?'C':'']))
+  }
+  const slug=all?'soupisky':('soupiska-'+taskText(teams[0].label).replace(/[^a-z0-9]+/g,'-').slice(0,55))
+  const file=await pdfFile(report.finish(),'Hokej-ZZS-2027-'+slug+(model?'-MODEL':'')+'-TEST.pdf',current)
+  if(!file||!current())throw Error()
+  const link=node(btn.parentNode,'a');link.href=URL.createObjectURL(file);link.download=file.name
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  link.click();link.remove();status.textContent='PDF připraveno.'
+ }catch{status.textContent='PDF se nepodařilo dokončit. Obnov přehled a zkus to znovu.'}
+ finally{paper.remove();btn.disabled=false}
+}
 function sheetButton09(box,t,manager,model){
  const sheet=model?model.sheet:data.sheets?.find(x=>x.id===t.id)
  if(!sheet&&!model&&(manager?t.roster!=='waiting':t.rosterKey&&t.rosterKey!=='waiting')){
@@ -1422,8 +1490,21 @@ function openSheet09(t,manager,sheet,model){
  node(body,'p',model?'Fiktivní hráči. Změny zůstanou jen v generálce.':'V TESTU používej pouze smyšlená jména.')
  if(sheet?.note)node(body,'p','Pokyn pořadatele · '+sheet.note).className='lateG3'
  if(edit)node(body,'p','Koncept můžeš uložit i bez čísla nebo postu. Před odevzdáním doplň zvýrazněné řádky. Dresy 0–99 se nesmí opakovat. Kapitán může být jeden.')
+ const audit=node(body,'div');audit.className='audit09'
+ const actions09=node(body,'div');actions09.className='exports09'
+ const pdfStatus=node(actions09,'small');pdfStatus.setAttribute('role','status')
  const fields=node(body,'fieldset')
  const list=node(fields,'div')
+ const snapshot=()=>({label:t.label,state:dirty&&edit?'changed':state,planned:t.players,players:[...list.children].map(row=>{
+  const [num,name,pos,cap]=row.querySelectorAll('input,select')
+  return {num:num.value===''?null:Number(num.value),name:name.value,pos:pos.value,captain:cap.checked}
+ })})
+ const pdf09=button(actions09,'Soupiska do PDF',()=>{
+  const entry=snapshot()
+  printRosters09(pdf09,pdfStatus,checkTeams09([entry]).teams,false,!!model,()=>data?.account===account&&
+   (model?data.manager:(data.sheets?.find(s=>s.id===t.id)?.rev??0)===version)&&JSON.stringify(snapshot())===JSON.stringify(entry))
+ })
+
  const pos={'':'Doplň post',G:'Brankář',D:'Obránce',F:'Útočník'}
  if(edit){
   const start=button(body,'Z minulých ročníků',async()=>{
@@ -1456,6 +1537,16 @@ function openSheet09(t,manager,sheet,model){
 
  function count(){
   const n=list.childElementCount
+  pdf09.disabled=!n
+  const entry=snapshot()
+  const others=manager&&!model?rosterOverview09(data).filter(x=>x.label!==t.label):[]
+  const {teams,matches}=checkTeams09([entry,...others])
+  const local=teams[0]
+  audit.replaceChildren()
+  node(audit,'small',local.issues.join('  •  ')||'Bez upozornění').className=local.issues.length?'watch09':'clear09'
+  for(const records of matches)if(records.some(r=>r.team===local)){
+   node(audit,'small','Ověř ručně · '+records.map(r=>r.name+' / '+r.team.label+' / '+(r.num??'—')).join(' • '))
+  }
   let incomplete=0
   for(const row of list.children){
    const gap=row.querySelector('input').value===''||!row.querySelector('select').value
@@ -1481,7 +1572,7 @@ function openSheet09(t,manager,sheet,model){
    if(name.value&&!confirm('Odebrat hráče '+name.value+' ze seznamu?'))return
    row.remove();dirty=true;count()
   })
-  count()
+  if(d.isConnected)count()
   return num
  }
  for(const x of sheet?.players||[])add(x)
@@ -1594,6 +1685,11 @@ function rehearse08(){
    if(next){sheet=next;saved=true;team.roster=sheetLabels09[next.state];team.approved=next.state==='approved'}
    preview(organizer)
   }})
+  if(organizer)reviewPanel09(body,[
+   {label:team.label,planned:team.players,...sheet},
+   {label:'HC Polární lišky',planned:2,state:'sent',players:[
+    {name:'Mráz Alex',num:6,pos:'D',captain:true},{name:'Max Zima',num:1,pos:'G',captain:false}]}
+  ],()=>data?.manager&&data.account===account,true)
   const foot=node(d,'div');foot.className='footG3'
   button(foot,'Ukončit',close)
   if(saved)button(foot,'Začít znovu',()=>{close();rehearse08()})
