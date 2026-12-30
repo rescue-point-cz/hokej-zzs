@@ -1,4 +1,5 @@
 'use strict'
+const printLogo07=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 116" role="img" aria-label="Hokej ZZS"><title>HOKEJ ZZS</title><path d="M4 63h26l10-23 12 53 14-87 13 60h24" fill="none" stroke="#f32446" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="114" y="62" font-family="Arial,sans-serif" font-size="55" font-weight="900" font-style="italic" fill="#102943">HOKEJ</text><text x="310" y="62" font-family="Arial,sans-serif" font-size="55" font-weight="900" font-style="italic" fill="#f32446">ZZS</text><path d="M115 74H485" stroke="#f32446" stroke-width="3"/><text x="116" y="94" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#344962">MEZINÁRODNÍ HOKEJOVÝ TURNAJ ZZS ČR</text></svg>`
 const $=id=>document.getElementById(id)
 const base='2027-04-19',key='hokej-zzs-11b-demo-2027-v1'
 const stages=[[180,'Pořadatel a místo'],[90,'Pozvánky a rozpočet'],[30,'Týmy a provoz'],[8,'Rozpis a zajištění'],[1,'Poslední týden'],[0,'Den zahájení']]
@@ -636,7 +637,7 @@ function buildPaper(start,full,finance=false){
   page=el(paper,'div','','sheet')
   const head=el(page,'div','','phead')
   const brand=el(head,'div','','pbrand')
-  brand.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 116" role="img" aria-label="Hokej ZZS"><title>HOKEJ ZZS</title><path d="M4 63h26l10-23 12 53 14-87 13 60h24" fill="none" stroke="#f32446" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="114" y="62" font-family="Arial,sans-serif" font-size="55" font-weight="900" font-style="italic" fill="#102943">HOKEJ</text><text x="310" y="62" font-family="Arial,sans-serif" font-size="55" font-weight="900" font-style="italic" fill="#f32446">ZZS</text><path d="M115 74H485" stroke="#f32446" stroke-width="3"/><text x="116" y="94" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2" fill="#344962">MEZINÁRODNÍ HOKEJOVÝ TURNAJ ZZS ČR</text></svg>`
+  brand.innerHTML=printLogo07
   const info=el(head,'div','','pinfo')
   el(info,'div','ZAHÁJENÍ TURNAJE')
   el(info,'strong',day)
@@ -781,6 +782,16 @@ function paintSheet(sheet,canvas){
   }
  }
  paint(sheet)
+ if(sheet.classList.contains('sheet07')){
+  // Crossed hockey sticks and puck, clear of the last row.
+  c.save();c.translate(base.width/2,base.height-97)
+  c.strokeStyle=c.fillStyle='rgba(22,74,114,.12)';c.lineWidth=4;c.lineCap='round'
+  for(const side of [-1,1]){
+   c.beginPath();c.moveTo(side*20,-21);c.lineTo(-side*20,15)
+   c.lineTo(-side*35,15);c.stroke()
+  }
+  c.fillRect(-6,11,12,5);c.restore()
+ }
 }
 async function pdfFile(sheets,filename,active){
  const bytes=[],offsets=[0],encoder=new TextEncoder()

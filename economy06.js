@@ -61,35 +61,40 @@ function financePanel06({el,call,node,button,end06,sync}){
   const pdf=button(nav,'Rozpočet do PDF',async()=>{
    pdf.disabled=true;status.textContent='Připravuji PDF…'
    const active=()=>epoch===token&&pdf.isConnected&&current?.manager&&!document.hidden
-   const paper=div(document.body,'');paper.id='financeSheet07';paper.setAttribute('aria-hidden','true')
+   const paper=div(document.body,'');paper.id='financeSheet07';paper.className='print07';paper.setAttribute('aria-hidden','true')
    try{
-    let sheet,page=0
-    function next(){
-     sheet=div(paper,'page07')
-     node(sheet,'strong','HOKEJ ZZS   /   KAPKA RESORT 2027     •     VELÍN TEST     /     INTERNÍ     •     '+new Date().toLocaleDateString('cs-CZ')+'     /     '+(++page))
-     node(sheet,'h2','Rozpočet turnaje')
+    const report=tournamentPaper07(paper,{title:'ROZPOČET TURNAJE',event:'Kapka Resort 2027   /   18. ročník',dates:'19.–21. dubna 2027   •   Lhota u Vsetína'})
+    const cols=['Položka','Plán','Skutečnost','Rozdíl']
+    const compare=(label,a,b,expense=false)=>{
+     const delta=a==null||b==null?null:b-a
+     return [label,cash(a),cash(b),[delta===null?'—':diff(delta),!delta?'':(expense?delta>0:delta<0)?'red07':'green07']]
     }
-    function row(...parts){
-     const r=div(sheet,'row07')
-     for(const v of parts)node(r,'span',v)
-     if(sheet.scrollHeight>sheet.clientHeight){r.remove();next();sheet.append(r)}
-    }
-    next()
-    row('Souhrn','Plán','Skutečnost')
-    for(const [key,label] of [['income','Příjmy'],['expense','Výdaje'],['net','Výsledek'],['fees','Z toho startovné'],['sponsor','Z toho finanční dary']]){
-     const pair=key==='fees'?[m.expected,m.received]:key==='sponsor'?[pledged,m.values.sponsor]:[m.planned[key],m.actual[key]]
-     row(label,...pair.map(cash))
-    }
-    row('Zbývá vybrat u známých sazeb',cash(m.outstanding))
-    row('Přeplatky',cash(m.overpaid))
-    for(const [k,v] of Object.entries(m.parties))row('Čisté pohyby · '+v,cash(m.balances[k]))
-    row('Věcné dary mimo rozpočet',cash(m.values.gift))
-    if(gap>0)row('Výdaje nad zadaný plán',cash(gap))
-    if(m.unknown||m.missing)row('Neúplný plán · neurčené sazby '+m.unknown+' · chybějící částky '+m.missing)
-    for(const f of m.fees)row('Startovné · '+f.label+' · '+f.status,'Plán '+cash(f.due),'Přijato '+cash(f.paid))
-    for(const [id,v] of costs)row('Výdaje · '+taskName(id),'Plán '+cash(v.plan),'Skut. '+cash(v.actual))
-    for(const e of p.ledger.filter(e=>['sponsor','income'].includes(e.kind)))row(m.kinds[e.kind]+' · '+e.label,'Plán '+cash(e.plan),'Skut. '+cash(e.actual))
-    const file=await pdfFile([...paper.children],'Hokej-ZZS-2027-rozpocet-TEST.pdf',active)
+    const {planned:l,actual:a}=m
+    report.cards([['PŘÍJMY',cash(a.income),'green07'],['VÝDAJE',cash(a.expense),'red07'],['VÝSLEDEK',diff(a.net),a.net<0?'red07':'blue07']])
+    if(!p.ledger.length&&!m.confirmed)report.note('Zatím bez záznamů. Rozpočet se naplní po potvrzení týmů nebo přidání položek.')
+    if(m.unknown||m.missing)report.note('Neúplný plán   •   Neurčené sazby týmů: '+m.unknown+'   /   Položky bez plánu: '+m.missing)
+    if(gap>0)report.note('Skutečné výdaje překročily zadaný plán o '+cash(gap)+'.')
+    report.table('Hospodaření turnaje',cols,[
+     compare('Příjmy celkem',l.income,a.income),
+     compare('Výdaje celkem',l.expense,a.expense,true),
+     compare('Výsledek',l.net,a.net),
+    ])
+    report.table('Složení příjmů',cols,[
+     compare('Startovné po vratkách',m.expected,m.received),
+     compare('Finanční dary',pledged,m.values.sponsor),
+     compare('Ostatní příjmy',l.income-m.expected-pledged,a.income-m.received-m.values.sponsor)
+    ])
+    report.table('Startovné',['Tým a stav úhrady','Předpis','Přijato','Rozdíl'],m.fees.map(f=>compare(f.label+' · '+f.status,f.due,f.paid).map((v,i)=>i===3?[v[0],f.due!==null&&f.paid!==f.due?'red07':'']:v)))
+    report.table('Sponzoři',cols,donations.map(e=>compare(e.label,e.plan,e.actual)))
+    report.table('Ostatní příjmy',cols,p.ledger.filter(e=>e.kind==='income').map(e=>compare(e.label,e.plan,e.actual)))
+    report.table('Výdaje podle organizačních úkolů',cols,[...costs].map(([id,v])=>compare(taskName(id),v.plan,v.actual,true)))
+    report.table('Vyúčtování pořadatelů',['Čisté pohyby včetně převodů','Částka'],Object.entries(m.parties).map(([k,v])=>[v,diff(m.balances[k])]))
+    report.table('Doplňující údaje',['Stav evidence','Částka'],[
+     ['Zbývá vybrat na startovném u známých sazeb',cash(m.outstanding)],
+     ['Přeplatky na startovném',cash(m.overpaid)],
+     ['Věcné dary mimo peněžní rozpočet',cash(m.values.gift)]
+    ])
+    const file=await pdfFile(report.finish(),'Hokej-ZZS-2027-rozpocet-TEST.pdf',active)
     if(!file||!active())return
     download=URL.createObjectURL(file)
     status.replaceChildren()
