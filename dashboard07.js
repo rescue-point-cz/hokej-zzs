@@ -50,13 +50,26 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   delete root.dataset.page;paint=navigate=()=>{}
   document.body.classList.remove('work07')
   toggleWrap.classList.remove('demo07')
-  box.hidden=true;box.replaceChildren();previous='';filter='all';section=0;menuOpen=false
+  box.classList.remove('open07');box.hidden=true;box.replaceChildren();previous='';filter='all';section=0;menuOpen=false
  }
  const div=(p,c,t)=>{const a=node(p,'div',t);a.className=c;return a}
  const icon=(p,i)=>p.insertAdjacentHTML('beforeend',ic(i))
  const jump=p=>{if(p){p.scrollIntoView({block:'start'});if(p.matches('summary,button'))p.focus({preventScroll:true})}}
- const setMenu=open=>{menuOpen=open;box.classList.toggle('open07',open);box.querySelectorAll('[aria-controls=side07]').forEach(b=>b.setAttribute('aria-expanded',String(open)))}
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(box.contains(actions)&&!actions.hidden){collapse();box.querySelector('.profile07')?.focus()}else if(menuOpen)setMenu(false)}})
+ let menuTrigger
+ const compact=matchMedia('(max-width:1040px)')
+ function setMenu(open,trigger){
+  menuOpen=open&&compact.matches
+  box.classList.toggle('open07',menuOpen)
+  box.querySelectorAll('[aria-controls=side07]').forEach(b=>b.setAttribute('aria-expanded',String(menuOpen)))
+  if(trigger)menuTrigger=trigger
+  if(menuOpen&&trigger)box.querySelector('.closeMenu07')?.focus({preventScroll:true})
+ }
+ function dismissMenu(){
+  collapse();setMenu(false)
+  if(menuTrigger?.isConnected)menuTrigger.focus({preventScroll:true})
+ }
+ compact.addEventListener('change',()=>{collapse();setMenu(false)})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(box.contains(actions)&&!actions.hidden){collapse();box.querySelector('.profile07')?.focus()}else if(menuOpen)dismissMenu()}})
  function show(data,day){
   if(data.roles.includes('consultant')){reset();return}
   const signature=JSON.stringify([day,data])
@@ -117,6 +130,9 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
      const tab=host.querySelector('.nav06 [data-book="true"]')
      const target=i===7?tab:tab?.getAttribute('aria-pressed')==='true'?host.querySelector('.nav06 button'):null
      if(target&&target.getAttribute('aria-pressed')!=='true')target.click()
+     if(!tab&&host.hasAttribute('aria-busy')&&!host.querySelector('.nav06')){
+      select(i);window.scrollTo(0,0);return
+     }
      if(i===7&&!tab){select(6);HokejDialog.notify('Kroniku otevři po načtení podkladů a uzavření náhledu.','red');return}
      i=host.querySelector('.nav06 [data-book="true"][aria-pressed=true]')?7:6
     }
@@ -129,12 +145,14 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   }
   navigate=go
   const side=div(box,'side07');side.id='side07'
+  side.setAttribute('role','navigation');side.setAttribute('aria-label','Sekce Velínu')
+  const close=button(side,'Zavřít menu  ×',dismissMenu);close.className='closeMenu07'
   const brand=node(side,'a');brand.href='/';brand.title='Zpět do aplikace TEST'
   const logo=node(brand,'img');logo.width=198;logo.height=45;logo.src='https://hokej-test.habza.cz/assets/logo-hokej-zzs.svg';logo.alt='Hokej ZZS'
-  const shade=button(box,'',()=>setMenu(false));shade.className='shade07';shade.setAttribute('aria-label','Zavřít navigaci')
+  const shade=button(box,'',dismissMenu);shade.className='shade07';shade.setAttribute('aria-label','Zavřít navigaci')
   const bottom=div(box,'bottom07')
   function nav(parent,i,label){
-   const b=button(parent,'',()=>i===8?setMenu(!menuOpen):go(i))
+   const b=button(parent,'',()=>i===8?setMenu(!menuOpen,b):go(i))
    icon(b,i);node(b,'span',label||names[i])
    if(i===8)b.setAttribute('aria-controls','side07')
    else b.dataset.nav=i

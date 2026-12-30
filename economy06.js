@@ -25,8 +25,9 @@ function financePanel06({el,call,node,button,end06,sync}){
   cleanup()
   epoch++;current=null;tab='overview';editing=false;host.open=false;host.hidden=true;host.replaceChildren()
  }
- function show(data){
+ function show(data,restoreTab){
   if(!data.manager||!data.teamPlan?.economy){reset();return}
+  if(!current&&['overview','fees','ledger','calc'].includes(restoreTab))tab=restoreTab
   const prev=current
   current=data
   if(!editing&&(!prev||prev.tournament.phase!==data.tournament.phase||JSON.stringify(prev.teamPlan)!==JSON.stringify(data.teamPlan)))draw()
@@ -349,5 +350,5 @@ function financePanel06({el,call,node,button,end06,sync}){
    }
   }
  }
- return {show,reset:()=>{host.removeAttribute('aria-busy');reset()}}
+ return {show,currentTab:()=>tab,reset:()=>{host.removeAttribute('aria-busy');reset()}}
 }

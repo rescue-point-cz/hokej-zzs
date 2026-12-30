@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07e · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07f · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -276,4 +276,16 @@ body.work07{padding-left:0}
  #shared #consult06 .nav06 button{font-size:14px;padding:8px 5px}
  #consult06 article{padding:12px}
  #consult06 article button+button{margin-left:0}
+}
+
+/* Velín 07f · navigace a ovládání dotykem */
+#dash07 .side07 button.closeMenu07{display:none}
+#dash07 .side07 button,#dash07 .bar07 button,#dash07 .routes07 button{min-height:44px}
+#dash07 .side07{overscroll-behavior:contain}
+#dash07 .side07 button:focus-visible{outline-offset:-2px}
+@media screen and (max-width:1040px){
+ #dash07 .side07 button.closeMenu07{display:flex;justify-content:flex-end;color:#a8e7ff;margin:0 0 8px}
+ #dash07 .side07{padding-top:calc(6px + env(safe-area-inset-top));padding-left:calc(12px + env(safe-area-inset-left));width:min(90vw,280px)}
+ #dash07 .tabs07 button{min-height:44px}
+ #dash07 .bottom07{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
 }

@@ -578,7 +578,7 @@ function captureView(){
   account:data.account,expires:data.expires,manager:data.manager,year:data.tournament.year,
   roles:JSON.stringify([...data.roles].sort()),y:typeof window!=='undefined'?window.scrollY:0,
   openDuty,drafts,detailHeight:thread?.container.offsetHeight,
-  page07:dashboard.current(),accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
+  page07:dashboard.current(),financeTab07:economics.currentTab(),consultTab07:consult06.currentTab(),accountsView:rememberAccounts(),signed:signed.open,groups:el('groupOverview').open,people:el('peopleOverview').open,
   search:search.value,scope:scope.value,order:el('taskOrder').value,timeline06d,
   group:el('groupFilter').value,person:selectedPerson,
   bulk:bulk.hidden?null:{who:bulkWho.value,group:bulkGroup.value,items:[...chosen],warning:el('bulkWarning').textContent},
@@ -617,7 +617,10 @@ function resumeView(){
   for(const [id,version] of v.bulk.items)chosen.set(id,version)
   el('bulkWarning').textContent=v.bulk.warning
  }else if(v.bulk)notice='Přiřazení už není dostupné.'
- render()
+ render(v)
+ // Only reopen the section after refreshing the role and tournament phase.
+ if(v.page07===4&&dashboard.current()===4&&writable&&data.manager)
+  el('teams06').querySelector('[data-beds]')?.click()
  if(thread&&v.detailHeight){
   thread.container.style.boxSizing="border-box"
   thread.container.style.minHeight=v.detailHeight+"px"
@@ -1154,12 +1157,12 @@ async function sendComment(t){
  if(t.loading)t.reload=true
  else if(currentThread(t))loadThread(t)
 }
-function render(){
+function render(restored){
  if(!data||editing)return
  identify()
- economics.show(data)
+ economics.show(data,restored?.financeTab07)
  registry.show(data)
- consult06.show(data)
+ consult06.show(data,restored?.consultTab07)
  if(data.roles.includes('consultant')){dashboard.reset();panel.hidden=true;renderedDay=pragueDay();return}
  const {items,manager,tournament:t,teams}=data
  const writable=['open','draft'].includes(t.phase)

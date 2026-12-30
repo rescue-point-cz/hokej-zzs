@@ -14,7 +14,6 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
  }
  const endpoint='/api/velin/consult'
  const stamp=n=>new Date(n*1000).toLocaleString('cs-CZ',{timeZone:'Europe/Prague'})
- let displayName
  let refreshButton,admin,account,sessionKey,seq=0,current,area=0,preview,error,summary,pane,loading=false
  function reset(){
   clearInterval(timer);filter="all";target=null;query=""
@@ -37,6 +36,11 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     const fresh=body?await call(null,endpoint):result
     if(seq!==token)return
     if(fresh.account!==account)throw 403
+    if(!current&&admin){
+     const page=el('shared').dataset.page
+     if(page==='7')area=7
+     else if(page==='6'&&area===7)area=0
+    }
     current=fresh;preview=null
     if(['note','start','reply','decision'].includes(body?.action)){area=5;filter='all';target=null}
     badge(current);alertBox.textContent=''
@@ -51,13 +55,13 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    error.textContent=!body?'Obnovení se nezdařilo. Zkontroluj připojení a zkus to znovu.':e===409?'Verze se změnila. Zkopíruj si rozepsaný text a obnov přehled.':e===400?'Zkontroluj obsah a délku podkladů.':'Přenos se nezdařil. Ověř stav obnovením přehledu.'
   }finally{if(seq===token){loading=false;spinning06(refreshButton,false);host.removeAttribute('aria-busy')}}
  }
- function show(user){
+ function show(user,restoreTab){
   const key=user.account+'|'+user.expires+'|'+user.roles.join(',')
   if(sessionKey===key)return
   reset()
-  displayName=user.name||user.account
   admin=user.roles.includes('admin')
   if(!admin&&!user.roles.includes('consultant'))return
+  if(admin&&Number.isInteger(restoreTab)&&restoreTab>=0&&restoreTab<=7)area=restoreTab
   sessionKey=key;account=user.account
   host.hidden=false;host.open=!admin
   el('syncToggle').hidden=!admin
@@ -313,5 +317,5 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   })
  }
  function refresh(){return freeToSwitch()&&request()}
- return {show,reset,refresh}
+ return {show,reset,refresh,currentTab:()=>preview?0:area}
 }
