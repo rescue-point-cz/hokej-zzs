@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 08a · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 08b · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -435,3 +435,26 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 @media(max-width:850px){#teams06 .quick08{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #teams06 .quick08 button{display:block;font:600 13px Arial;padding:8px}
 #teams06 .quick08 strong{display:block}}
+@media screen{
+.work07 #shared:not([data-page="0"]) #dash07>.leader08{display:none!important}
+#dash07 .leader08 .panel07{margin-top:16px}
+#dash07 .leader08 .top07{flex-wrap:wrap}
+#dash07 .leader08 .label07{flex:1 1 210px}
+#dash07 .leader08 .yes08{color:#86eac8;margin:0}
+#dash07 .leader08 .edit08{padding:10px 16px;min-height:44px;background:#ffdf80;color:#081b2a;font-weight:700}
+#dash07 .summary08{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#dash07 .summary08>div{border:1px solid #264760;background:#081b2e;border-radius:10px;padding:12px}
+#dash07 .summary08 b{display:block;font:700 19px/1.3 Arial;margin:5px 0}
+#dash07 .leader08 small{display:block}
+#dash07 .leader08 .needs08{color:#ffdc81}
+.groupDialog07.form08 fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.groupDialog07.form08 fieldset label{min-width:0}
+.groupDialog07.form08 :disabled{opacity:.7}
+@media(max-width:1050px){#dash07 .summary08{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+.groupDialog07.form08 fieldset{display:block}
+#dash07 .summary08{gap:6px}
+#dash07 .summary08>div{padding:9px}
+#dash07 .summary08 b{font-size:15px}
+}
+}

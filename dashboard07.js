@@ -1,5 +1,5 @@
 // Read-only overview. Navigation uses the existing controls and permission-scoped data.
-function dashboard07({staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
+function dashboard07({leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
  const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18H5z M8 8l2 2 5-5 M9 15h6','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 14h1 M14 14h1 M8 17h1','M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7','M2 5v15 M2 16h20v4 M2 13h20v3 M12 13V8h7q3 0 3 5 M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 5h17v15H3z M3 5l14-3v3 M15 10h7v5h-7z','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M3 6h18 M3 12h18 M3 18h18','M5 12h14 M14 6l6 6-6 6','M9 5l7 7-7 7','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0','M5 5l14 14M5 19L19 5','M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M4 12l5 5L20 5']
 const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
 
@@ -91,6 +91,8 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const t=data.tournament,p=data.manager?data.teamPlan:null,m=p?.economy
   const writable=['open','draft'].includes(t.phase)
   const names=['Přehled','Úkoly','Harmonogram','Týmy','Ubytování','Ekonomika','Spolupráce','Kronika']
+  const personal=data.myTeams&&!data.manager
+  if(personal)names[0]='Můj tým'
   const links=[0,1,2,...(p?[3]:[]),...(p&&writable?[4]:[]),...(m?[5]:[]),...(data.manager?[12]:[]),...(data.roles.includes('admin')?[6,7]:[])]
   const all=data.items,active=all.filter(d=>d.state!=='skipped'),done=active.filter(d=>d.state==='verified')
   const late=all.filter(d=>deadline(d)==='late')
@@ -196,7 +198,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   setMenu(menuOpen)
   const hero=div(box,'banner07')
   div(hero,'edition07',t.edition+'. ročník · Hokej ZZS')
-  const heroTitle=div(hero,'title07','Velín ');node(heroTitle,'span','pořadatele')
+  const heroTitle=div(hero,'title07',personal?'Můj ':'Velín ');node(heroTitle,'span',personal?'tým':'pořadatele')
   const sub=div(hero,'sub07')
   const period=div(sub,'');icon(period,2)
   node(period,'span',(t.starts.slice(0,7)===t.ends.slice(0,7)?Number(t.starts.slice(-2))+'.–':dt(t.starts)+' – ')+dt(t.ends,{day:'numeric',month:'long',year:'numeric'}))
@@ -205,6 +207,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const count=div(hero,'count07')
   node(count,'b',left>0?String(left):day>t.ends?'Ukončeno':'Probíhá')
   if(left>0)node(count,'span',left===1?'den do startu':left<5?'dny do startu':'dní do startu')
+  if(data.myTeams)leaderPanel08(box,data)
   const grid=div(box,'cards07')
   function card(i,title,value,total,desc,n,max,color){
    const b=button(grid,'',()=>go(i));b.style.setProperty('--tone',color)

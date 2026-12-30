@@ -22,7 +22,10 @@ const rules={pending:'K dohodě',include:'Výsledky započítat',exclude:'Pro po
 const norm=s=>s.toLocaleLowerCase('cs').normalize('NFC').trim().replace(/^(hc|zzs) +/,'').replace(/\s+/g,' ')
 const lodgingModes={unknown:'Zatím neurčeno',own:'Tým samostatně',suggested:'Tým podle doporučení',assigned:'Rozděluje pořadatel',resort:'Společný hotel / resort'}
 const accommodation={locked:false,lodging:'unknown',hotel:''}
-const blank={...accommodation,club:'',history:'',lead:'',contact:'',deputy:'',deputyContact:'',billing:'',status:'expected',roster:'waiting',players:null,beds:null,meals:null,kind:'regular',rule:'pending',feeMode:'standard',fee:null}
+
+// A leader receives a projected view, never the organizer's planning row.
+const contact08={captain:'',captainContact:'',alternate:'',alternateContact:''}
+const blank={...contact08,...accommodation,club:'',history:'',lead:'',contact:'',deputy:'',deputyContact:'',billing:'',status:'expected',roster:'waiting',players:null,beds:null,meals:null,kind:'regular',rule:'pending',feeMode:'standard',fee:null}
 const regStatus=r=>({confirmed:'confirmed',withdrawn:'out',cancelled:'out',pending:'talk'}[r.status]||'expected')
 const inScope=t=>t.status==='confirmed'&&['assigned','resort'].includes(t.lodging)&&t.beds!==0
 export async function register06(db,teams){
@@ -125,6 +128,7 @@ export async function save06(db,actor,hash,b){
   }
   const prev=items.find(t=>t.id===x.id)
   if(x.id&&!prev)return 409
+  if(Object.keys(contact08).some(k=>x[k]!== (prev?.[k]??contact08[k])))return 409
   if(x.locked!==(prev?.locked??false))return 400
   if(prev?.locked&&(x.hotel!==prev.hotel||x.lodging!==prev.lodging||x.beds!==prev.beds||x.status!==prev.status))return 409
   if(x.id.startsWith('reg:')&&(x.label!==prev.label||x.status!==prev.status))return 409
@@ -204,4 +208,55 @@ export async function register08(db,actor,hash,b){
  writes.push(db.prepare('INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,?,? WHERE changes()=1').bind(actor.id,b.action,id))
  const results=await db.batch(writes)
  return results[0].meta.changes===1?200:409
+}
+
+async function leaderRows08(db,account){
+ const regs=(await db.prepare(`SELECT team,label,status,code FROM registrations WHERE year=2027 ORDER BY label,team`).all()).results
+ const ids=new Set((await db.prepare("SELECT team FROM velin_roles WHERE role='leader' AND year=2027 AND account=?").bind(account).all()).results.map(r=>r.team))
+ return {plan:await register06(db,regs),selected:regs.filter(r=>ids.has(r.team)&&r.status==='confirmed')}
+}
+export async function leaderView08(db,account){
+ const {plan,selected}=await leaderRows08(db,account)
+ return selected.map(r=>{
+  const id='reg:'+r.team
+  const t=plan.rows.find(x=>x.id===id)
+  const {due,paid,status}=plan.economy.fees.find(x=>x.id===id)
+  const contacts=Object.fromEntries(Object.keys(contact08).map(k=>[k,t[k]]))
+  return {id,code:r.code,label:r.label,rev:plan.rev,contacts,players:t.players,beds:t.beds,meals:t.meals,
+   lodging:t.lodging,lodgingModes,locked:!!(t.locked||t.hotel),roster:rosters[t.roster],approved:t.roster==='approved',
+   fee:{due,paid,status}}
+ })
+}
+export async function saveLeader08(db,actor,hash,b){
+ const {plan:p,selected}=await leaderRows08(db,actor.id)
+ const reg=selected.find(r=>'reg:'+r.team===b.id)
+ if(!reg)return 403
+ if(b.rev!==p.rev)return 409
+ const row=p.rows.find(t=>t.id===b.id)
+ const contacts=b.contacts
+ if(!contacts||Object.keys(contacts).sort().join()!==Object.keys(contact08).sort().join())return 400
+ for(const key of Object.keys(contact08)){
+  const s=contacts[key]
+  if(typeof s!=='string'||s!==s.trim()||s.length>(key.endsWith('Contact')?120:80)||/[\x00-\x1f\x7f]/.test(s))return 400
+ }
+ const {players,beds,meals,lodging}=b
+ if([players,beds,meals].some(n=>n!==null&&(!Number.isInteger(n)||n<0||n>999))||
+    typeof lodging!=='string'||!Object.hasOwn(lodgingModes,lodging))return 400
+ if((row.locked||row.hotel)&&(row.beds!==beds||row.lodging!==lodging))return 409
+ if(row.roster==='approved'&&players!==row.players)return 409
+ if(!row.locked&&!row.hotel&&['own','suggested'].includes(lodging)&&beds!==0)return 400
+ Object.assign(row,contacts,{players,beds,meals,lodging})
+ await setupTeams06(db)
+ const body=JSON.stringify({rate:p.rate,items:p.rows,providers:p.providers,ledger:p.ledger})
+ const [saved]=await db.batch([
+  db.prepare(`INSERT INTO velin_teams06(rev,stamp,author,body)
+   SELECT ?,unixepoch(),?,? WHERE (SELECT COALESCE(MAX(rev),0) FROM velin_teams06)=?
+   AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles a ON u.id=a.account
+    JOIN registrations r ON r.year=a.year AND r.team=a.team JOIN tournaments v ON v.year=r.year
+    WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch() AND u.active=1 AND a.year=2027 AND a.role='leader'
+    AND a.team=? AND r.status='confirmed' AND v.phase='open')`)
+   .bind(p.rev+1,actor.id,body,p.rev,hash,actor.id,reg.team),
+  db.prepare("INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,'saveMyTeam',? WHERE changes()=1").bind(actor.id,reg.team)
+ ])
+ return saved.meta.changes===1?200:409
 }

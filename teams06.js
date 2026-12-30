@@ -39,8 +39,8 @@ function teams06({prepareLeader,el,call,node,button,end06,sync}){
   function gaps(t){
    if(!open(t))return []
    const missing=[]
-   if(!t.lead||!t.contact)missing.push('vedoucí nebo kontakt')
-   if(!t.deputy||!t.deputyContact)missing.push('zástupce nebo kontakt')
+   if(!(t.lead&&t.contact||t.captain&&t.captainContact))missing.push('vedoucí nebo kontakt')
+   if(!(t.deputy&&t.deputyContact||t.alternate&&t.alternateContact))missing.push('zástupce nebo kontakt')
    if(t.status==='confirmed'){
     if(t.roster==='waiting')missing.push('soupiska')
     if(t.players==null)missing.push('počet hráčů')
@@ -85,7 +85,7 @@ function teams06({prepareLeader,el,call,node,button,end06,sync}){
    for(const b of quick.children)b.setAttribute('aria-pressed',String(filter===b.dataset.key))
    const match=filters.find(([key])=>key===filter)?.[2]
    for(const t of [...p.rows].sort((a,b)=>a.label.localeCompare(b.label,'cs'))){
-    if(!fold([t.label,t.club,t.lead,t.deputy,reg(t)?.code].join(' ')).includes(fold(query.trim())))continue
+    if(!fold([t.label,t.club,t.lead,t.deputy,t.captain,t.alternate,reg(t)?.code].join(' ')).includes(fold(query.trim())))continue
     if(filter&&!(match?match(t):filter==='missing'?t.status==='confirmed'&&t.roster==='waiting':filter==='extra'?t.kind==='extra':filter===t.status))continue
     const row=node(cards,'article');row.dataset.state=t.status
     const r=reg(t)
@@ -98,8 +98,14 @@ function teams06({prepareLeader,el,call,node,button,end06,sync}){
     const fee={standard:money(p.rate),waived:'Osvobozeno',unknown:'K dohodě',custom:money(t.fee??0)}
     node(row,'small','Startovné · '+fee[t.feeMode])
     if(t.kind==='extra')node(row,'small','Doplňkový · '+p.rules[t.rule]).className='extra06'
-    node(row,'small','Vedoucí · '+(t.lead||'—'))
-    node(row,'small','Zástupce · '+(t.deputy||'—'))
+    node(row,'small','Vedoucí · '+(t.lead||t.captain||'—'))
+    node(row,'small','Zástupce · '+(t.deputy||t.alternate||'—'))
+    if(t.captain||t.captainContact||t.alternate||t.alternateContact){
+     const details=node(row,'details')
+     node(details,'summary','Kontakty od týmu')
+     node(details,'p',[t.captain||'Vedoucí neuveden',t.captainContact].filter(Boolean).join(' · '))
+     node(details,'p',[t.alternate||'Zástupce neuveden',t.alternateContact].filter(Boolean).join(' · '))
+    }
     const missing=gaps(t)
     if(open(t))node(row,'p',missing.length?'Doplnit · '+missing.join(', '):'Údaje doplněny').className=missing.length?'missing08':'ready08'
     if(write)button(row,'Upravit',()=>edit(t)).setAttribute('aria-label','Upravit '+t.label)

@@ -1266,7 +1266,124 @@ function controlCenter07(box,go){
   finally{paper.remove();pdf.disabled=false}
  }
 }
-const dashboard=dashboard07({staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+function leaderPanel08(box,source){
+ const host=node(box,'section');host.className='leader08'
+ if(!source.myTeams.length){
+  node(host,'p','K účtu není přiřazena potvrzená přihláška. Obrať se na pořadatele.').className='panel07'
+  return
+ }
+ const money=n=>n==null?'K dohodě':(n/100).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' Kč'
+ for(const t of source.myTeams){
+  const card=node(host,'article');card.className='panel07'
+  const top=node(card,'div');top.className='top07'
+  node(top,'strong',t.code+' · '+t.label).className='label07 grow07'
+  node(top,'small','Účast potvrzena').className='yes08'
+  if(source.tournament.phase==='open')button(top,'Upravit údaje',()=>editLeader08(t)).className='edit08'
+  else node(top,'small','Pouze pro čtení')
+  const grid=node(card,'div');grid.className='summary08'
+  const c=t.contacts
+  for(const [label,value,info] of [
+   ['Kontakty',c.captain||'Doplň vedoucího',c.alternate?'Zástupce · '+c.alternate:'Zástupce neuveden'],
+   ['Soupiska',t.roster,'Hráči · '+(t.players??'—')],
+   ['Ubytování a strava',t.lodgingModes[t.lodging],'Lůžka · '+(t.beds??'—')+'   /   Jídla · '+(t.meals??'—')],
+   ['Startovné',money(t.fee.due),'Přijato · '+money(t.fee.paid)+'   /   '+t.fee.status]
+  ]){
+   const cell=node(grid,'div');node(cell,'small',label);node(cell,'b',value);node(cell,'small',info)
+  }
+  const gaps=[]
+  if(!c.captain||!c.captainContact)gaps.push('vedoucí nebo kontakt')
+  if(!c.alternate||!c.alternateContact)gaps.push('zástupce nebo kontakt')
+  if(t.players==null&&!t.approved)gaps.push('počet hráčů')
+  if(t.lodging==='unknown')gaps.push('ubytování')
+  if(['assigned','resort'].includes(t.lodging)&&t.beds==null)gaps.push('počet lůžek')
+  if(t.meals==null)gaps.push('počet jídel')
+  if(gaps.length)node(card,'small','Doplnit · '+gaps.join(', ')).className='needs08'
+  if(t.locked)node(card,'small','Ubytování je přidělené. Změnu lůžek domluv s pořadatelem.')
+ }
+}
+let checkLeader08=()=>{}
+function editLeader08(t){
+ if(!data||editing||busy||authBusy)return
+ const account=data.account
+ let revision=t.rev
+ const dialog=node(document.body,'dialog');dialog.className='groupDialog07 form08'
+ dialog.setAttribute('aria-labelledby','titleTeam08')
+ const head=node(dialog,'div');head.className='headG3'
+ const label=node(head,'div');node(label,'small','MŮJ TÝM · 2027 · TEST')
+ node(label,'h2',t.label).id='titleTeam08'
+ function close(){
+  checkLeader08=()=>{}
+  dialog.close();dialog.remove();document.documentElement.classList.remove('hz5locked');dismissGroup07=()=>{}
+ }
+ dismissGroup07=close
+ const cancel=button(head,'×',close);cancel.setAttribute('aria-label','Zavřít')
+ dialog.oncancel=e=>{e.preventDefault();if(!save.disabled)close()}
+ const body=node(dialog,'div');body.className='bodyG3'
+ node(body,'p','V TESTU používej smyšlené údaje. Kontakty uvidí vedení tvého týmu a pořadatelé.')
+ const fields=node(body,'fieldset')
+ const inputs={}
+ function field(key,title,value,options){
+  const l=node(fields,'label',title)
+  const input=node(l,options?'select':'input');input.name=key;input.autocomplete='off'
+  if(options)for(const [v,s] of Object.entries(options))input.add(new Option(s,v))
+  else if(['beds','players','meals'].includes(key)){
+   input.type='number';input.min=0;input.max=999;input.step=1;input.placeholder='Nezadáno'
+  }else input.maxLength=key.endsWith('Contact')?120:80
+  input.value=value??''
+  inputs[key]=input
+  return input
+ }
+ for(const [k,name] of [['captain','Vedoucí týmu'],['captainContact','Telefon nebo e-mail vedoucího'],['alternate','Zástupce'],['alternateContact','Telefon nebo e-mail zástupce']])field(k,name,t.contacts[k])
+ const lodging=field('lodging','Ubytování',t.lodging,t.lodgingModes)
+ const beds=field('beds','Požadovaná lůžka',t.beds)
+ field('players','Počet hráčů',t.players).disabled=t.approved
+ field('meals','Počet jídel celkem',t.meals)
+ lodging.disabled=t.locked
+ const own=()=>!t.locked&&['own','suggested'].includes(lodging.value)
+ let lastBeds=beds.value
+ lodging.onchange=()=>{
+  if(own()){if(!beds.disabled)lastBeds=beds.value;beds.value='0'}
+  else if(beds.disabled&&!t.locked)beds.value=lastBeds
+  beds.disabled=t.locked||own()
+ }
+ lodging.onchange()
+ if(t.locked)node(body,'p','Přidělené ubytování a lůžka mění pořadatel.')
+ if(t.approved)node(body,'p','Počet hráčů je uzamčený po schválení soupisky.')
+ node(body,'p','Neznámé počty nech prázdné. Při vlastním zajištění ubytování se pořadateli nahlásí 0 lůžek.')
+ const foot=node(dialog,'div');foot.className='footG3'
+ const status=node(foot,'span');status.setAttribute('role','status')
+ const save=button(foot,'Uložit údaje',async()=>{
+  for(const input of Object.values(inputs))if(!input.reportValidity())return
+  if(busy||authBusy||data?.account!==account){status.textContent='Počkej na obnovení dat.';return}
+  const contacts={}
+  for(const k of Object.keys(t.contacts))contacts[k]=inputs[k].value.trim()
+  const number=k=>inputs[k].value===''?null:Number(inputs[k].value)
+  save.disabled=cancel.disabled=fields.disabled=true
+  try{
+   await call({action:'saveMyTeam',account,id:t.id,rev:revision,contacts,lodging:lodging.value,beds:number('beds'),players:number('players'),meals:number('meals')})
+   if(!dialog.isConnected)return
+   close();await sync();HokejDialog.notify('Údaje týmu uloženy')
+  }catch(e){
+   if(!dialog.isConnected)return
+   if(e===401||e===403){close();await sync();return}
+   status.textContent=e===409?'Evidence se změnila. Zavři okno a obnov přehled.':e===400?'Zkontroluj kontakty a počty.':'Zápis se nepodařilo ověřit. Obnov přehled.'
+  }finally{save.disabled=cancel.disabled=fields.disabled=false}
+ })
+ checkLeader08=()=>{
+  const latest=data.myTeams?.find(x=>x.id===t.id)
+  if(!latest||data.account!==account||data.tournament.phase!=='open'){close();return}
+  if(latest.rev===revision||fields.disabled)return
+  const editable=({contacts,players,beds,meals,lodging,locked,approved})=>JSON.stringify([contacts,players,beds,meals,lodging,locked,approved])
+  if(editable(latest)===editable(t))revision=latest.rev
+  else{
+   status.textContent='Údaje týmu se změnily. Zavři okno a otevři novou verzi.'
+   fields.disabled=true
+   save.hidden=true
+  }
+ }
+ dialog.showModal();document.documentElement.classList.add('hz5locked')
+}
+const dashboard=dashboard07({leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
   dashboard.select(timeline06d?2:1)
@@ -1832,6 +1949,7 @@ async function sync(body,entering=false){
     opening=false
    }
    data=fresh
+   checkLeader08()
    resumeView()
    if(entering&&typeof window!=='undefined'){
     // Demo anchors must not override the shared workspace on reload.
