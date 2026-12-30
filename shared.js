@@ -374,8 +374,9 @@ async function auth(action,fields={}){
  if(issued&&!exit){message('Nejdřív si ulož klíč nebo předej pozvánku.',true);return}
  const seq=++sequence
  authBusy=true
+ const entering=['login','activate','join'].includes(action)
  if(exit){issued=null;clear()}
- else if(['login','activate','join'].includes(action))resetWorkspace()
+ else if(entering)resetWorkspace()
  message('Ověřuji…')
  try{
   if(typeof fields.password==='string'){
@@ -406,7 +407,7 @@ async function auth(action,fields={}){
    return
   }
   manage.hidden=true;notice=result.disabled?'Účet byl zablokován.':''
-  authBusy=false;await sync()
+  authBusy=false;await sync(undefined,entering)
  }catch(e){
   if(seq!==sequence)return
   if(e===401&&action==='accounts'){end06();return}
@@ -1255,7 +1256,7 @@ async function call(body,path='/api/velin/2027'){
   return await res.json()
  }finally{clearTimeout(timer)}
 }
-async function sync(body){
+async function sync(body,entering=false){
  if(root.hidden||busy||editing||document.hidden||authBusy)return
  const wasSignedIn=!refreshTop.hidden||!!paused
  const seq=++sequence
@@ -1292,6 +1293,12 @@ async function sync(body){
    }
    data=fresh
    resumeView()
+   if(entering&&typeof window!=='undefined'){
+    // Demo anchors must not override the shared workspace on reload.
+    if(/^#(prehled|osa|tymy|ekonomika|web)$/.test(location.hash))
+     history.replaceState(history.state,'',location.pathname+location.search)
+    window.scrollTo({top:0,left:0,behavior:'instant'})
+   }
    if(!returningAccounts)void checkpoint()
    if(issued?.invite&&data.roles.includes("admin"))reveal()
   }else if(thread)loadThread(thread)
