@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07g.4 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07g.5 · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -113,7 +113,7 @@ body.work07{padding-left:0}
 }
 /* Each module keeps its own state while off screen. */
 .work07 #shared:not([data-page="9"]) #signed,
-.work07 #shared:not([data-page="0"]) #dash07>:is(.banner07,.cards07,.cols07),
+.work07 #shared:not([data-page="0"]) #dash07>:is(.banner07,.cards07,.controlG5,.cols07),
 .work07 #shared:not([data-page="1"]):not([data-page="2"]) #syncPanel,
 .work07 #shared:not([data-page="3"]):not([data-page="4"]) #teams06,
 .work07 #shared:not([data-page="5"]) #economy06,
@@ -377,4 +377,27 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .groupDialog07 button.rowG4>span:nth-child(2):before{content:'Řešitel'}
 .groupDialog07 button.rowG4 .dueG4:before{content:'Termín'}
 .groupDialog07 button.rowG4 .statusG4:before{content:'Stav'}
+}
+@media screen{
+#dash07 .controlG5{margin-bottom:16px}
+#dash07 .controlG5 .top07{flex-wrap:wrap}
+#dash07 .controlG5 .label07{flex:1 1 270px}
+#dash07 .controlG5 .top07 button{min-height:44px;padding:0 12px;border:1px solid #40617d}
+#dash07 .metricsG5{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+#dash07 .metricsG5 button{background:#102a43;border:1px solid #29455d;padding:8px 12px;min-height:52px;min-width:0}
+#dash07 .metricsG5 b{flex:none;white-space:nowrap;font:700 26px var(--sport)}
+#dash07 .metricsG5 button:is(:hover,[aria-expanded=true]){background:#1c405e;border-color:#76cbff}
+#resultsG5:not(:empty){margin-top:12px;max-height:42vh;overflow:auto;overscroll-behavior:auto}
+#resultsG5 button{width:100%;min-height:46px;padding:9px;border-top:1px solid var(--edge);border-radius:0}
+#resultsG5 span{flex:1;min-width:0}
+#resultsG5 small{margin:0;max-width:52%}
+#resultsG5 b{color:#77cbff;font-size:20px}
+@media(max-width:1300px){#dash07 .metricsG5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+#dash07 .metricsG5{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dash07 .metricsG5 button{font-size:13px;padding:6px;gap:7px}
+#resultsG5 button{display:grid;grid-template-columns:1fr auto;gap:4px}
+#resultsG5 small{grid-column:1;max-width:none}
+#resultsG5 b{grid-column:2;grid-row:1/3}
+}
 }

@@ -760,13 +760,14 @@ function resolveGroup07(value){
  return groups().find(g=>fold(g)===key||fold(groupLabel07(g))===key)||value.trim()||null
 }
 let dismissGroup07=()=>{}
+const eligibleStaff07=p=>['admin','organizer','crew','sport','finance'].includes(p.role)
 function openGroup07(original){
  if(!data?.manager||editing||authBusy||busy)return
  const source=data,profile=profile07(original),name=groupLabel07(original)
  const writable=['open','draft'].includes(source.tournament.phase)
  const tasks=source.items.filter(d=>fold(d.workgroup)===fold(original)).sort(byDeadline)
  const late=tasks.filter(d=>deadline(d)==='late').length
- const staff=[...new Set(source.people.filter(p=>['admin','organizer','crew','sport','finance'].includes(p.role)).map(p=>p.id))]
+ const staff=[...new Set(source.people.filter(eligibleStaff07).map(p=>p.id))]
  const dialog=node(document.body,'dialog');dialog.className='groupDialog07';dialog.setAttribute('aria-labelledby','profileTitle07')
  const head=node(dialog,'div');head.className='headG3'
  const title=node(head,'div')
@@ -1022,7 +1023,109 @@ const ownerKey=d=>{
 }
 const isMine=d=>ownerKey(d)===myKey()
 const canUseMine=()=>data.manager||data.roles.some(r=>['crew','sport','finance'].includes(r))
-const dashboard=dashboard07({el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+function workload07(){
+ const names=new Map(), buckets=new Map(), duplicates=new Map()
+ for(const p of data.people)names.set('p:'+p.id,p.name||p.id)
+ for(const d of data.items){
+  const key=ownerKey(d)
+  if(!buckets.has(key))buckets.set(key,[])
+  buckets.get(key).push(d)
+  if(key.startsWith('p:')&&!names.has(key))names.set(key,d.responsible)
+ }
+ for(const name of names.values())duplicates.set(fold(name),(duplicates.get(fold(name))||0)+1)
+ const entries=[...names].sort((a,b)=>a[1].localeCompare(b[1],'cs'))
+ if(buckets.has('none'))entries.push(['none','Bez řešitele'])
+ if(buckets.has('team'))entries.push(['team','Týmové úkoly'])
+ return {entries,buckets,duplicates}
+}
+function controlCenter07(box,go){
+ const active=d=>!['verified','skipped'].includes(d.state)
+ const pending=data.items.filter(active).sort(byDeadline)
+ const late=d=>deadline(d)==='late'
+ const overdue=pending.filter(late)
+ const soon=pending.filter(d=>['today','soon'].includes(deadline(d)))
+ const review=pending.filter(d=>d.state==='submitted')
+ const vacant=pending.filter(d=>ownerKey(d)==='none')
+ const staff=new Set(data.people.filter(eligibleStaff07).map(p=>p.id))
+ const missing=groups().filter(g=>!staff.has(profile07(g)?.lead)).map(g=>({
+  g,name:groupLabel07(g),count:data.items.filter(d=>fold(d.workgroup)===fold(g)).length
+ })).sort((a,b)=>b.count-a.count)
+ const {entries,buckets,duplicates}=workload07()
+ const people=entries.filter(([key])=>key.startsWith('p:')&&(staff.has(key.slice(2))||buckets.has(key))).map(([key,name])=>{
+  const rows=(buckets.get(key)||[]).filter(active)
+  return {key,name:duplicates.get(fold(name))>1?name+' ('+key.slice(2)+')':name,
+   count:rows.length,late:rows.filter(late).length,review:rows.filter(d=>d.state==='submitted').length}
+ }).sort((a,b)=>b.late-a.late||b.count-a.count)
+ const date=d=>d.due?d.due.split('-').reverse().join('. '):'Bez termínu'
+ const who=d=>d.team!=null?(d.teamLabel||'Tým'):(person(d.responsible)||'Bez řešitele')
+ const sections=[
+  ['Po termínu',overdue,'#ff91a4'],['Dnes a do 7 dnů',soon,'#ffda80'],
+  ['Ke kontrole',review,'#bca9ff'],['Bez řešitele',vacant,'#ffda80'],
+  ['Bez vedoucího',missing,'#ffda80'],['Vytížení týmu',people,'#81d6ff']]
+ const panel=node(box,'section');panel.className='panel07 controlG5'
+ const header=node(panel,'div');header.className='top07'
+ node(header,'div','Kontrolní centrum pořadatele').className='label07 grow07'
+ const pdf=button(header,'Připravenost do PDF',exportReport)
+ const status=node(panel,'small');status.setAttribute('role','status')
+ const bar=node(panel,'div');bar.className='metricsG5'
+ const body=node(panel,'div');body.id='resultsG5'
+ const buttons=sections.map(([title,rows,color])=>{
+  const btn=button(bar,'',()=>{
+   const expand=btn.getAttribute('aria-expanded')!=='true'
+   buttons.forEach(b=>b.setAttribute('aria-expanded',String(b===btn&&expand)))
+   body.replaceChildren()
+   if(!expand)return
+   const info=rows===missing?'Skupiny bez aktivního vedoucího včetně prázdných skupin.':rows===people?'Počty zbývajících úkolů jednotlivých pořadatelů.':rows===vacant?'Nedokončené úkoly bez řešitele kromě týmových úkolů.':'Výběrem úkolu otevřeš jeho detail.'
+   node(body,'small',info)
+   if(!rows.length)node(body,'p',rows===people?'Žádní pořadatelé.':'Žádné položky.')
+   for(const row of rows){
+    const link=button(body,'',()=>{
+     if(rows===missing){openGroup07(row.g);return}
+     if(rows===people){
+      if(editing||!bulk.hidden){go(1);return}
+      selectedPerson=row.key;search.value=scope.value=el('groupFilter').value=''
+      go(1);el('progressSummary').scrollIntoView({block:'center'});return
+     }
+     go(1,row.id)
+    })
+    node(link,'span',row.name||row.label)
+    node(link,'small',rows===missing?'Úkoly · '+row.count:rows===people?
+     'Zbývá '+row.count+' · Po termínu '+row.late+' · Ke kontrole '+row.review:
+     [who(row),date(row),labels[row.state]||row.state].join(' · '))
+    node(link,'b','›').setAttribute('aria-hidden','true')
+   }
+  })
+  btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls',body.id)
+  node(btn,'b',String(rows.length)).style.color=rows.length?color:'#78e4bf'
+  node(btn,'span',title)
+  return btn
+ })
+ async function exportReport(){
+  const current=()=>panel.isConnected&&data?.manager&&data.expires*1000>Date.now()&&!document.hidden&&renderedDay===pragueDay()
+  pdf.disabled=true;status.textContent='Připravuji PDF…'
+  const paper=node(document.body,'div');paper.className='print07 groupPrint07'
+  paper.setAttribute('aria-hidden','true')
+  try{
+   await document.fonts.ready
+   if(!current())throw Error()
+   const report=tournamentPaper07(paper,{title:'PŘIPRAVENOST TURNAJE',event:'Hokej ZZS 2027 · Kapka Resort',dates:'19.–21. dubna 2027'})
+   const verified=data.items.filter(d=>d.state==='verified').length
+   report.cards([['OVĚŘENO',verified+' / '+(verified+pending.length),'green07'],['PO TERMÍNU',overdue.length,overdue.length?'red07':'blue07'],['KE KONTROLE',review.length,'blue07']])
+   report.note('Dnes a do 7 dnů · '+soon.length+'    /    Bez řešitele mimo týmy · '+vacant.length+'    /    Bez vedoucího · '+missing.length)
+   report.table('Vytížení týmu',['Pořadatel','Zbývá','Po termínu','Ke kontrole'],people.map(p=>[p.name,p.count,p.late,p.review]))
+   report.table('Skupiny bez vedoucího',['Skupina','Úkoly'],missing.map(m=>[m.name,m.count]))
+   const attention=pending.filter(d=>deadline(d)||d.state==='submitted'||ownerKey(d)==='none')
+   report.table('Úkoly k řešení',['Úkol','Řešitel','Termín','Stav'],attention.map(d=>[d.label,who(d),late(d)?[date(d)+' · Po termínu','red07']:date(d),labels[d.state]||d.state]))
+   const file=await pdfFile(report.finish(),'Hokej-ZZS-2027-pripravenost-TEST.pdf',current)
+   if(!file||!current())throw Error()
+   const link=node(panel,'a');link.href=URL.createObjectURL(file);link.download=file.name
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+   link.click();link.remove();status.textContent=''
+  }catch{status.textContent='PDF se nepodařilo připravit. Obnov přehled a zkus to znovu.'}
+  finally{paper.remove();pdf.disabled=false}
+ }
+}
+const dashboard=dashboard07({controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
   dashboard.select(timeline06d?2:1)
@@ -1173,18 +1276,7 @@ function peopleOverview(){
  if(!data.manager){resetPeople(canUseMine()&&selectedPerson===myKey());return}
  const cards=el('peopleCards')
  cards.replaceChildren()
- const names=new Map(), buckets=new Map(), duplicates=new Map()
- for(const p of data.people)names.set('p:'+p.id,p.name||p.id)
- for(const d of data.items){
-  const key=ownerKey(d)
-  if(!buckets.has(key))buckets.set(key,[])
-  buckets.get(key).push(d)
-  if(key.startsWith('p:')&&!names.has(key))names.set(key,d.responsible)
- }
- for(const name of names.values())duplicates.set(fold(name),(duplicates.get(fold(name))||0)+1)
- const entries=[...names].sort((a,b)=>a[1].localeCompare(b[1],'cs'))
- if(buckets.has('none'))entries.push(['none','Bez řešitele'])
- if(buckets.has('team'))entries.push(['team','Týmové úkoly'])
+ const {entries,buckets,duplicates}=workload07()
  el('peopleOverview').hidden=!entries.length
  const found=entries.some(([key])=>key===selectedPerson)
  if(!found&&selectedPerson!==myKey())selectedPerson=''
