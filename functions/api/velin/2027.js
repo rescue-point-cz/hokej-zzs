@@ -1,5 +1,5 @@
 import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
-import {register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
+import {sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
 import {initialize,list,advance,assign,assignMany,fillGroups,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
@@ -27,10 +27,16 @@ export async function onRequest({request:r,env}){
   const leader=roles.some(r=>r.role==='leader')
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
-   const b=await payload(r,bulk?24576:manager?65536:2048)
-   if(!bulk&&!['saveGroup','saveLodging','saveTeam'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
+   const b=await payload(r,bulk?24576:manager?65536:leader?24576:2048)
+   if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='saveSheet'){
+    if(!(manager||leader)||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev','version','id','op','players','note'))return reply(400)
+    const result=await saveSheet09(db,actor,await cookieHash(r),b,manager)
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='saveMyTeam'){
     if(!leader||b.account!==actor.id)return reply(403)
     if(!exact('account','rev','id','contacts','lodging','beds','meals','players'))return reply(400)
@@ -152,7 +158,7 @@ export async function onRequest({request:r,env}){
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
   const items=roles[0].role==='consultant'?[]:await list(...args)
   const groupData=await groupView(db,items,manager)
-  return reply(200,{...workspace,...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
+  return reply(200,{...workspace,...(manager||leader?{sheets:await sheets09(db,actor,manager)}:{}),...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
  }catch{return reply(503)}
 }
 async function roster07(db){

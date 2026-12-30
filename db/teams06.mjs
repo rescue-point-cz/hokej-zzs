@@ -128,6 +128,10 @@ export async function save06(db,actor,hash,b){
   }
   const prev=items.find(t=>t.id===x.id)
   if(x.id&&!prev)return 409
+  // Legacy external lists may be reset to waiting before starting a named roster.
+  if(x.id.startsWith('reg:')&&x.roster!==prev.roster){
+   if(x.roster!=='waiting'||prev.status!=='confirmed'||(await sheets09(db,actor,true)).some(s=>s.id===x.id))return 409
+  }
   if(Object.keys(contact08).some(k=>x[k]!== (prev?.[k]??contact08[k])))return 409
   if(x.locked!==(prev?.locked??false))return 400
   if(prev?.locked&&(x.hotel!==prev.hotel||x.lodging!==prev.lodging||x.beds!==prev.beds||x.status!==prev.status))return 409
@@ -223,7 +227,7 @@ export async function leaderView08(db,account){
   const {due,paid,status}=plan.economy.fees.find(x=>x.id===id)
   const contacts=Object.fromEntries(Object.keys(contact08).map(k=>[k,t[k]]))
   return {id,code:r.code,label:r.label,rev:plan.rev,contacts,players:t.players,beds:t.beds,meals:t.meals,
-   lodging:t.lodging,lodgingModes,locked:!!(t.locked||t.hotel),roster:rosters[t.roster],approved:t.roster==='approved',
+   lodging:t.lodging,lodgingModes,locked:!!(t.locked||t.hotel),roster:rosters[t.roster],rosterKey:t.roster,approved:t.roster==='approved',
    fee:{due,paid,status}}
  })
 }
@@ -257,6 +261,61 @@ export async function saveLeader08(db,actor,hash,b){
     AND a.team=? AND r.status='confirmed' AND v.phase='open')`)
    .bind(p.rev+1,actor.id,body,p.rev,hash,actor.id,reg.team),
   db.prepare("INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,'saveMyTeam',? WHERE changes()=1").bind(actor.id,reg.team)
+ ])
+ return saved.meta.changes===1?200:409
+}
+
+// Private lineups are kept out of planning snapshots and consultant exports.
+export async function sheets09(db,actor,manager){
+ if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_rosters09'").first())return []
+ const rows=await db.prepare(`SELECT s.team,s.rev,s.body FROM velin_rosters09 s
+ JOIN registrations r ON r.team=s.team AND r.year=2027 AND r.status='confirmed'
+ WHERE ?=1 OR EXISTS(SELECT 1 FROM velin_roles a WHERE a.account=? AND a.role='leader' AND a.year=2027 AND a.team=s.team)`)
+ .bind(manager?1:0,actor.id).all()
+ return rows.results.map(r=>({id:'reg:'+r.team,rev:r.rev,...JSON.parse(r.body)}))
+}
+export async function saveSheet09(db,actor,hash,b,manager){
+ const {op,id,players,note}=b
+ const review=['approve','return'].includes(op)
+ if(!review&&!['draft','submit'].includes(op))return 400
+ if(!manager&&review)return 403
+ const {plan:p,selected}=await leaderRows08(db,actor.id)
+ if(!manager&&!selected.some(r=>'reg:'+r.team===id))return 403
+ const row=p.rows.find(t=>t.id===id&&id.startsWith('reg:')&&t.status==='confirmed')
+ if(!row||p.rev!==b.rev)return 409
+ const old=(await sheets09(db,actor,manager)).find(t=>t.id===id)
+ if((old?.rev??0)!==b.version)return 409
+ const state=old?.state??'draft'
+ if(review?(op==='approve'?state!=='sent':!['sent','approved'].includes(state)):!['draft','returned'].includes(state))return 409
+ if(!old&&row.roster!=='waiting')return 409
+ if(typeof note!=='string'||note.length>300||note!==note.trim()||/[\x00-\x1f\x7f]/.test(note)||(op==='return')!==!!note)return 400
+ if(!Array.isArray(players)||players.length>60||review&&players.length||op==='submit'&&!players.length)return 400
+ const numbers=new Set()
+ let captains=0
+ for(const x of players){
+  if(!x||Object.keys(x).sort().join()!=='captain,name,num,pos'||typeof x.name!=='string'||!x.name||x.name!==x.name.trim()||
+   x.name.length>80||/[\x00-\x1f\x7f]/.test(x.name)||!Number.isInteger(x.num)||x.num<0||x.num>99||numbers.has(x.num)||
+   !['G','D','F'].includes(x.pos)||typeof x.captain!=='boolean'||(x.captain&&++captains>1))return 400
+  numbers.add(x.num)
+ }
+ const next={players:review?old.players:players,state:({draft:'draft',submit:'sent',approve:'approved',return:'returned'})[op],
+  note:op==='draft'?old?.note||'':note}
+ row.roster=['approved','sent'].includes(next.state)?next.state:'waiting'
+ await setupTeams06(db)
+ await db.prepare('CREATE TABLE IF NOT EXISTS velin_rosters09(team TEXT PRIMARY KEY,rev INTEGER NOT NULL,body TEXT NOT NULL)').run()
+ const team=id.slice(4)
+ const [saved]=await db.batch([
+  db.prepare(`INSERT INTO velin_teams06(rev,stamp,author,body)
+   SELECT ?,unixepoch(),?,? WHERE (SELECT COALESCE(MAX(rev),0) FROM velin_teams06)=?
+   AND COALESCE((SELECT rev FROM velin_rosters09 WHERE team=?),0)=?
+   AND EXISTS(SELECT 1 FROM velin_sessions s JOIN users u ON u.id=s.account JOIN velin_roles a ON u.id=a.account
+    JOIN registrations r ON r.year=a.year JOIN tournaments v ON v.year=r.year
+    WHERE s.digest=? AND u.id=? AND s.expires_at>unixepoch() AND u.active=1 AND a.year=2027
+    AND ${manager?"a.role IN ('admin','organizer')":"a.role='leader' AND a.team=r.team"}
+    AND r.team=? AND r.status='confirmed' AND v.phase='open')`)
+   .bind(p.rev+1,actor.id,JSON.stringify({rate:p.rate,items:p.rows,providers:p.providers,ledger:p.ledger}),p.rev,team,b.version,hash,actor.id,team),
+  db.prepare('INSERT OR REPLACE INTO velin_rosters09(team,rev,body) SELECT ?,?,? WHERE changes()=1').bind(team,b.version+1,JSON.stringify(next)),
+  db.prepare('INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,?,? WHERE changes()=1').bind(actor.id,'roster09-'+op,team)
  ])
  return saved.meta.changes===1?200:409
 }

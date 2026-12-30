@@ -51,7 +51,7 @@ async function prepareLeader(r){
  el('newName').focus()
  HokejDialog.notify('Formulář je předvyplněný. Pozvánka nebyla vytvořena.')
 }
-const registry=teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync})
+const registry=teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync})
 const economics=financePanel06({el,call,node,button,end06,sync})
 const consult06=consultation06({el,call,node,button,end06,updated06,spinning06})
 const roles={admin:'Správce',crew:'Organizační tým',leader:'Vedoucí týmu',organizer:'Pořadatel',finance:'Finance',sport:'Sport',consultant:'Spolupořadatel ZZS JMK · konzultant včetně financí'}
@@ -1266,13 +1266,147 @@ function controlCenter07(box,go){
   finally{paper.remove();pdf.disabled=false}
  }
 }
+const sheetLabels09={draft:'Koncept',sent:'Ke kontrole',returned:'Vrácena',approved:'Schválena'}
+function sheetButton09(box,t,manager,model){
+ const sheet=model?model.sheet:data.sheets?.find(x=>x.id===t.id)
+ if(!sheet&&!model&&(manager?t.roster!=='waiting':t.rosterKey&&t.rosterKey!=='waiting')){
+  node(box,'small',manager?'Externí soupiska. Pro jmenný seznam změň v úpravě týmu stav na Čeká se.':'Externí soupiska · změnu domluv s pořadatelem.')
+  return
+ }
+ const btn=button(box,'Soupiska'+(sheet?' · '+sheetLabels09[sheet.state]+' ('+sheet.players.length+')':''),()=>{
+  if(model)model.close()
+  openSheet09(t,manager,sheet,model)
+ })
+ btn.className='open09'
+}
+function openSheet09(t,manager,sheet,model){
+ const account=data.account,version=sheet?.rev??0,rev=manager?data.teamPlan.rev:t.rev
+ const state=sheet?.state||'draft'
+ const writable=model||data.tournament.phase==='open'
+ const edit=writable&&['draft','returned'].includes(state)
+ const review=writable&&manager&&['sent','approved'].includes(state)
+ const d=node(document.body,'dialog');d.className='groupDialog07 lineup09'
+ d.setAttribute('aria-labelledby','title09')
+ const head=node(d,'div');head.className='headG3'
+ const title=node(head,'div')
+ node(title,'small',(model?'GENERÁLKA':'TEST')+' · '+(manager?'POŘADATEL':'VEDOUCÍ')+' · '+sheetLabels09[state])
+ node(title,'h2','Soupiska · '+t.label).id='title09'
+ let sending=false,dirty=false
+ function close(){
+  d.close();d.remove();document.documentElement.classList.remove('hz5locked')
+  dismissGroup07=checkLeader08=()=>{}
+ }
+ function back(){
+  if(sending||dirty&&!confirm('Zahodit neuložené změny soupisky?'))return
+  close();model?.done()
+ }
+ dismissGroup07=close
+ checkLeader08=()=>{
+  const allowed=model?data?.manager:manager?data?.manager&&data.teams.some(r=>'reg:'+r.team===t.id&&r.status==='confirmed'):data?.myTeams?.some(x=>x.id===t.id)
+  if(!allowed||data.account!==account)close()
+ }
+ d.oncancel=e=>{e.preventDefault();back()}
+ button(head,'×',back).setAttribute('aria-label','Zavřít')
+ const body=node(d,'div');body.className='bodyG3'
+ const stats=node(body,'strong')
+ node(body,'p',model?'Fiktivní hráči. Změny zůstanou jen v generálce.':'V TESTU používej pouze smyšlená jména.')
+ if(sheet?.note)node(body,'p','Pokyn pořadatele · '+sheet.note).className='lateG3'
+ if(edit)node(body,'p','Každý dres musí mít jiné číslo od 0 do 99. Kapitán může být jeden. Odevzdáním uzamkneš soupisku ke kontrole.')
+ const fields=node(body,'fieldset')
+ const list=node(fields,'div')
+ const pos={G:'Brankář',D:'Obránce',F:'Útočník'}
+ function count(){
+  const n=list.childElementCount
+  stats.textContent='Na soupisce '+n+'  ·  Plán '+(t.players??'—')+'  ·  Brankáři '+[...list.children].filter(x=>x.querySelector('select').value==='G').length
+ }
+ function add(x={}){
+  const row=node(list,'div');row.className='player09'
+  function field(title,tag='input'){
+   const label=node(row,'label',title)
+   const f=node(label,tag);f.disabled=!edit;f.autocomplete='off'
+   return f
+  }
+  const num=field('Dres');num.type='number';num.min=0;num.max=99;num.required=true;num.value=x.num??''
+  const name=field('Jméno a příjmení');name.maxLength=80;name.required=true;name.value=x.name||''
+  const role=field('Post','select')
+  for(const [k,v] of Object.entries(pos))role.add(new Option(v,k))
+  role.value=x.pos||'F'
+  const cap=field('Kapitán');cap.type='checkbox';cap.checked=!!x.captain
+  if(edit)button(row,'Odebrat',()=>{
+   if(name.value&&!confirm('Odebrat hráče '+name.value+' ze seznamu?'))return
+   row.remove();dirty=true;count()
+  })
+  count()
+  return num
+ }
+ for(const x of sheet?.players||[])add(x)
+ count()
+ fields.oninput=()=>{dirty=true;count()}
+ if(edit)button(fields,'+ Přidat hráče',()=>{
+  if(list.childElementCount>=60){status.textContent='V TESTU lze zadat až 60 hráčů.';return}
+  dirty=true;add().focus()
+ })
+ let reason
+ if(review){
+  reason=node(node(fields,'label','Důvod vrácení k opravě'),'input')
+  reason.maxLength=300;reason.placeholder='Vyplň při vrácení vedoucímu'
+ }
+ const foot=node(d,'div');foot.className='footG3'
+ const status=node(foot,'span');status.setAttribute('role','status')
+ async function save(op){
+  if(sending||!d.isConnected)return
+  const players=[],nums=new Set()
+  const fail=(msg,f)=>{status.textContent=msg;f?.focus()}
+  if(edit)for(const row of list.children){
+   const [number,name,role,cap]=row.querySelectorAll('input,select')
+   if(!number.reportValidity())return fail('Zkontroluj číslo dresu.',number)
+   if(!name.value.trim())return fail('Doplň jméno hráče.',name)
+   const num=Number(number.value)
+   if(nums.has(num))return fail('Dres č. '+num+' je zadaný dvakrát.',number)
+   if(cap.checked&&players.some(p=>p.captain))return fail('Vyber jen jednoho kapitána.',cap)
+   nums.add(num);players.push({num,name:name.value.trim(),pos:role.value,captain:cap.checked})
+  }
+  if(op==='submit'&&!players.length)return fail('Nejdřív přidej hráče.')
+  const note=reason?.value.trim()||''
+  if(op==='return'&&!note)return fail('Doplň důvod vrácení.',reason)
+  if(op==='approve'&&note)return fail('Před schválením vymaž důvod vrácení.',reason)
+  if(model){
+   close()
+   model.done({players:edit?players:sheet.players,state:({draft:'draft',submit:'sent',return:'returned',approve:'approved'})[op],note:op==='draft'?sheet?.note||'':note})
+   return
+  }
+  if(busy||authBusy)return fail('Probíhá obnova. Zkus to za chvíli.')
+  sending=fields.disabled=true
+  try{
+   await call({action:'saveSheet',id:t.id,op,players,note,rev,version,account})
+   if(!d.isConnected)return
+   close();await sync();HokejDialog.notify('Soupiska uložena')
+  }catch(e){
+   if(!d.isConnected)return
+   if(e===401||e===403){close();await sync();return}
+   fail(e===409?'Data se změnila. Obnov přehled a znovu otevři soupisku.':'Uložení se nepodařilo ověřit.')
+  }finally{sending=fields.disabled=false}
+ }
+ if(edit){
+  button(foot,'Uložit koncept',()=>save('draft'))
+  button(foot,'Odevzdat ke kontrole',()=>save('submit'))
+ }else if(review){
+  button(foot,'Vrátit k opravě',()=>save('return'))
+  if(state==='sent')button(foot,'Schválit soupisku',()=>save('approve'))
+ }else button(foot,'Zavřít soupisku',back)
+ d.showModal();document.documentElement.classList.add('hz5locked')
+}
 // The model exists only in this dialog flow. No account switch or registration ID.
 function rehearse08(){
  if(!data?.manager||!data.teamPlan||editing||authBusy)return
  const account=data.account
  const team={code:'TST',label:'HC Ledoví medvědi',contacts:{captain:'Alex Test',captainContact:'alex@example.test',alternate:'',alternateContact:''},
   lodgingModes:{...data.teamPlan.lodgingModes},lodging:'unknown',beds:null,players:16,meals:null,
-  roster:'Čeká na soupisku',fee:{due:800000,paid:300000,status:'Částečně uhrazeno'}}
+  roster:'Koncept',fee:{due:800000,paid:300000,status:'Částečně uhrazeno'}}
+ let sheet={state:'draft',players:[
+  {num:1,name:'Robin Led',pos:'G',captain:false},
+  {num:12,name:'Alex Mráz',pos:'D',captain:true},
+  {num:23,name:'Sam Sníh',pos:'F',captain:false}]}
  let saved=false
  function preview(organizer=false){
   if(!data?.manager||data.account!==account)return
@@ -1309,6 +1443,10 @@ function rehearse08(){
     })
    })
   }
+  sheetButton09(body,team,organizer,{sheet,close,done(next){
+   if(next){sheet=next;saved=true;team.roster=sheetLabels09[next.state];team.approved=next.state==='approved'}
+   preview(organizer)
+  }})
   const foot=node(d,'div');foot.className='footG3'
   button(foot,'Ukončit',close)
   if(saved)button(foot,'Začít znovu',()=>{close();rehearse08()})
@@ -1331,11 +1469,12 @@ function leaderPanel08(box,source,modelEdit){
   node(top,'small','Účast potvrzena').className='yes08'
   if(source.tournament.phase==='open')button(top,'Upravit údaje',modelEdit||(()=>editLeader08(t))).className='edit08'
   else node(top,'small','Pouze pro čtení')
+  if(!modelEdit)sheetButton09(top,t,false)
   const grid=node(card,'div');grid.className='summary08'
   const c=t.contacts
   for(const [label,value,info] of [
    ['Kontakty',c.captain||'Doplň vedoucího',c.alternate?'Zástupce · '+c.alternate:'Zástupce neuveden'],
-   ['Soupiska',t.roster,'Hráči · '+(t.players??'—')],
+   ['Soupiska',t.roster,'Plán hráčů · '+(t.players??'—')],
    ['Ubytování a strava',t.lodgingModes[t.lodging],'Lůžka · '+(t.beds??'—')+'   /   Jídla · '+(t.meals??'—')],
    ['Startovné',money(t.fee.due),'Přijato · '+money(t.fee.paid)+'   /   '+t.fee.status]
   ]){

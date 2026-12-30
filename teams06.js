@@ -1,4 +1,4 @@
-function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
+function teams06({sheetButton09,rehearse08,prepareLeader,el,call,node,button,end06,sync}){
  const host=el('teams06'),money=n=>n.toLocaleString('cs-CZ')+' Kč'
  // Short editable planning labels, never billing identities.
  const clubs={
@@ -57,6 +57,7 @@ function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
   const filters=[
    ['asked','Oslovené',t=>t.status==='asked'],['pending','Čekají na potvrzení',t=>reg(t)?.status==='pending'],
    ['registered','Potvrzené přihlášky',t=>reg(t)?.status==='confirmed'],
+   ['review09','Soupisky ke kontrole',t=>current.sheets?.some(s=>s.id===t.id&&s.state==='sent')],
    ['gaps','Chybějí údaje',t=>gaps(t).length>0]]
   const bar=node(box,'div');bar.className='ops'
   if(write){
@@ -71,9 +72,9 @@ function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
   }else node(bar,'strong','Pouze ke čtení')
   button(bar,"Vyzkoušet jako vedoucí",rehearse08).className="trial08"
   const tools=node(box,'div');tools.className='ops'
-  const search=node(tools,'input');search.type='search';search.placeholder='Hledat tým, ZZS nebo vedoucího';search.setAttribute('aria-label',search.placeholder);search.value=query
+  const search=node(tools,'input');search.type='search';search.placeholder='Hledat tým, hráče, ZZS nebo vedoucího';search.setAttribute('aria-label',search.placeholder);search.value=query
   const select=node(tools,'select');select.setAttribute('aria-label','Filtr účasti')
-  for(const [key,value] of Object.entries({'':'Všechny týmy',...p.states,pending:'Čekají na potvrzení',registered:'Potvrzené přihlášky',gaps:'Chybějí údaje',history:'Historické návrhy',missing:'Chybí soupiska',extra:'Doplňkové'}))select.add(new Option(value,key))
+  for(const [key,value] of Object.entries({'':'Všechny týmy',...p.states,pending:'Čekají na potvrzení',registered:'Potvrzené přihlášky',review09:'Soupisky ke kontrole',gaps:'Chybějí údaje',history:'Historické návrhy',missing:'Chybí soupiska',extra:'Doplňkové'}))select.add(new Option(value,key))
   select.value=filter
   const cards=node(box,'div');cards.className='cards06'
   const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -86,14 +87,14 @@ function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
    for(const b of quick.children)b.setAttribute('aria-pressed',String(filter===b.dataset.key))
    const match=filters.find(([key])=>key===filter)?.[2]
    for(const t of [...p.rows].sort((a,b)=>a.label.localeCompare(b.label,'cs'))){
-    if(!fold([t.label,t.club,t.lead,t.deputy,t.captain,t.alternate,reg(t)?.code].join(' ')).includes(fold(query.trim())))continue
+    if(!fold([t.label,t.club,t.lead,t.deputy,t.captain,t.alternate,reg(t)?.code,...(current.sheets?.find(s=>s.id===t.id)?.players||[]).map(x=>x.name)].join(' ')).includes(fold(query.trim())))continue
     if(filter&&!(match?match(t):filter==='missing'?t.status==='confirmed'&&t.roster==='waiting':filter==='extra'?t.kind==='extra':filter===t.status))continue
     const row=node(cards,'article');row.dataset.state=t.status
     const r=reg(t)
     node(row,'small',r?(r.code+' · '+(r.status==='pending'?'Čeká na potvrzení':p.states[t.status])):'Plán · '+p.states[t.status]).className='state08'
     node(row,'h3',t.label)
     if(t.club)node(row,'small',t.club)
-    node(row,'p','Soupiska · '+p.rosters[t.roster]+' · hráči '+(t.players??'—'))
+    node(row,'p','Soupiska · '+p.rosters[t.roster]+' · plán hráčů '+(t.players??'—'))
     node(row,'small',(t.locked?'🔒 ':'')+p.lodgingModes[t.lodging]+(t.hotel?' · '+t.hotel:''))
     node(row,'small','Lůžka '+(t.beds??'—')+' · jídla '+(t.meals??'—'))
     const fee={standard:money(p.rate),waived:'Osvobozeno',unknown:'K dohodě',custom:money(t.fee??0)}
@@ -110,6 +111,8 @@ function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
     const missing=gaps(t)
     if(open(t))node(row,'p',missing.length?'Doplnit · '+missing.join(', '):'Údaje doplněny').className=missing.length?'missing08':'ready08'
     if(write)button(row,'Upravit',()=>edit(t)).setAttribute('aria-label','Upravit '+t.label)
+    if(r?.status==='confirmed')sheetButton09(row,t,true)
+    else if(!r&&t.status==='confirmed')node(row,'small','Pro jmennou soupisku nejdřív založ přihlášku.')
     if(write&&!r&&open(t)){
      const detail=node(row,'details')
      node(detail,'summary','Založit přihlášku')
@@ -204,8 +207,11 @@ function teams06({rehearse08,prepareLeader,el,call,node,button,end06,sync}){
      const available=p.rows.filter(r=>r.id.startsWith('reg:')&&!r.history&&Object.keys(p.blank).every(k=>k==='status'||r[k]===p.blank[k]))
      if(available.length)link=field('link','Sloučit s dosud nedoplněnou přihláškou · převezme její název a účast',{'':'Neslučovat',...Object.fromEntries(available.map(r=>[r.id,r.label]))})
     }
-    field('roster','Soupiska',p.rosters)
-    field('players','Hráči',null,999)
+    const named=current.sheets?.some(s=>s.id===t.id)
+    const roster=field('roster','Soupiska',p.rosters)
+    roster.disabled=!!named||linked&&t.roster==='waiting'
+    if(linked&&!named)for(const option of roster.options)option.disabled=!['waiting',t.roster].includes(option.value)
+    field('players','Plán hráčů',null,999)
     kind=field('kind','Typ pro rok 2027',{regular:'Řádný',extra:'Doplňkový'})
     rule=field('rule','Zápasy pro postup',p.rules)
     const hint=node(group,'small','Výsledky zapisujeme. Doplňkový tým nepostupuje, nezíská titul ani individuální ceny. Volba je podkladem pro pravidla ročníku.')

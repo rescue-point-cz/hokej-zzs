@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 08c · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 09a · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -421,7 +421,7 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .gridH details small{display:block}
 #dash07 .staffH .lateG3{color:#ff98a7}
 }
-#teams06 .quick08{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#teams06 .quick08{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
 #teams06 .quick08 button{display:flex;align-items:center;gap:12px;padding:12px;background:#0a1c30;text-align:left;color:#c6e4ff;min-width:0;white-space:normal}
 #teams06 .quick08 strong{font:700 26px var(--sport);color:#ffdc81;flex:none}
 #teams06 .quick08 button[aria-pressed=true]{background:#20405b;border-color:#79d3ff}
@@ -470,3 +470,17 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .trialView08 dd{margin:0;overflow-wrap:anywhere}
 .trialView08 dt,.trialView08 dd{border-top:1px solid #31516a;padding-top:7px}
 @media(max-width:600px){.trialView08 .summary08{grid-template-columns:1fr}.trialView08 .footG3 button:last-child{flex-basis:100%}}
+#teams06 button.open09,.groupDialog07 button.open09,#dash07 button.open09{color:#8be8ff;background:#12324a;border:1px solid #4880a1;min-height:44px;font-weight:bold}
+.lineup09 .bodyG3>strong{color:#83edc7}
+.lineup09 .player09{display:grid;grid-template-columns:78px minmax(0,1fr) 150px 74px 96px;align-items:end;gap:12px;padding:12px 0;border-top:1px solid #31516a}
+.lineup09 .player09 label{display:block;color:#ffdf80;font-size:14px;min-width:0}
+.lineup09 .player09 :is(input,select){box-sizing:border-box;min-width:0}
+.lineup09 .player09 :disabled{opacity:1;-webkit-text-fill-color:white}
+.lineup09 .player09 input[type=checkbox]{display:block;margin:16px auto 12px}
+.lineup09 .player09 button{color:#ffb1b1;padding:6px;min-height:44px}
+@media(max-width:850px){
+.lineup09 .player09{grid-template-columns:66px minmax(0,1fr) 88px;gap:7px}
+.lineup09 .player09 label:nth-child(2){grid-column:span 2}
+.lineup09 .player09 label:nth-child(3){grid-column:span 2}
+.lineup09 .player09 button{grid-column:1/-1}
+}
