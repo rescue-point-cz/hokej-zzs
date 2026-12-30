@@ -62,6 +62,10 @@ function checkDraw10({draw,seeds,groups:g}){
  if(!['free','snake','last','rating','pots','live','custom'].includes(mode)||
     !Array.isArray(order)||order.length!==seeds.length||new Set(order).size!==order.length||
     !order.every(id=>seeds.includes(id)))throw Error('Zkontroluj pořadí týmů pro losování.')
+ if(draw.rating!==undefined){
+  const rows=rating10b(order,draw.rating)
+  if(!['rating','live','pots'].includes(mode)||(!draw.rating.manual&&rows.some((r,i)=>r.id!==order[i])))throw Error('Pořadí neodpovídá ratingu.')
+ }
  if(['snake','last','rating'].includes(mode)&&order.some((id,i)=>seeds[i]!==id))
   throw Error('Rozdělení neodpovídá nasazení.')
  if(['live','pots'].includes(mode)&&seeds.some((id,i)=>Math.floor(order.indexOf(id)/g)!==Math.floor(i/g)))
@@ -78,4 +82,51 @@ function shuffle10(ids,width){
   }
  }
  return out
+}
+
+// Archive v1. Columns 2026..2023. Null means no recorded participation.
+// Zlín standings.cjs, Klášterec archive games 31/32/37–39, history medals
+// and registered appearances in teams06. Intervals are not exact placings.
+const archive10b=[
+ ['moravskoslezsky',1,3,1,1],
+ ['bratislava',2,2,[4,9],[5,10]],
+ ['jihomoravsky',3,[5,8],2,[5,10]],
+ ['bohemia',4,1,[4,9],null],
+ ['vysocina',5,3,[4,9],3],
+ ['praha',6,[5,8],3,2],
+ ['jihocesky',7,9,null,4],
+ ['zlinsky',8,10,[4,9],[5,10]],
+ ['olomoucky',9,[5,8],[4,9],[5,10]],
+ ['zlin-b',10,null,null,null],
+ ['pardubicky',11,[5,8],null,[5,10]],
+ ['ustecky',12,11,[4,9],[5,10]],
+ ['mz',null,12,null,null]
+]
+export function rating10b(ids,config){
+ const {weights,bonus,keys,manual}=config||{}
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=10
+ if(!Array.isArray(weights)||weights.length!==4||!weights.every(valid)||!weights.some(Boolean)||
+    !valid(bonus)||typeof manual!=='boolean'||!Array.isArray(keys)||keys.length!==ids.length||
+    new Set(keys.filter(Boolean)).size!==keys.filter(Boolean).length)
+   throw Error('Zkontroluj váhy ročníků a propojení týmů.')
+ const rows=ids.map((id,i)=>{
+  const key=keys[i],record=archive10b.find(a=>a[0]===key)
+  if(!record&&key!=='')throw Error('Neznámý archivní tým.')
+  const parts=weights.map((weight,j)=>{
+   const place=record?.[j+1]??null
+   const rank=Array.isArray(place)?(place[0]+place[1])/2:place
+   return {place,rank,points:rank?weight*(13-rank):0}
+  })
+  const count=parts.filter((p,j)=>weights[j]&&p.rank).length
+  const total=parts.reduce((s,p)=>s+p.points,count*bonus)
+  return {id,key,parts,count,total}
+ })
+ return rows.sort((a,b)=>{
+  if(a.total!==b.total)return b.total-a.total
+  for(let j=0;j<4;j++)if(weights[j]){
+   const diff=(a.parts[j].rank||99)-(b.parts[j].rank||99)
+   if(diff)return diff
+  }
+  return a.id<b.id?-1:a.id>b.id?1:0
+ })
 }

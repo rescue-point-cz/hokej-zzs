@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 10a · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 10b · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -571,3 +571,23 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .matches10 button:enabled{cursor:pointer}
 #dash07 .matches10 button:enabled:hover{border-color:#ffdc81}
 @media(max-width:570px){#dash07 .matches10 .drawSetup .drawModes{grid-template-columns:1fr}#dash07 .matches10 .drawSetup{padding:10px}}
+#dash07 .rating10b{margin:12px 0}
+#dash07 .weights10b{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px}
+#dash07 .rating10b summary{color:#a7daff;cursor:pointer;padding:8px 0}
+#dash07 .scores10b{background:#0e273e;border-radius:10px;overflow:hidden;margin:12px 0}
+#dash07 .line10b{display:grid;align-items:center;gap:8px;padding:12px;grid-template-columns:2fr repeat(var(--years),1fr) .85fr .8fr;border-bottom:1px solid #26445c;font:14px Arial}
+#dash07 .line10b b:last-child{color:#83f0d0;text-align:right;font-size:16px}
+#dash07 .header10b{background:#183955;color:#ffdc81;font-weight:bold}
+#dash07 .line10b span small{display:none}
+@media(max-width:1100px){
+ #dash07 .line10b span small{display:block;margin-bottom:4px}
+ #dash07 .header10b{display:none}
+}
+@media(max-width:1100px){
+ #dash07 .line10b:not(.header10b){display:flex;flex-wrap:wrap}
+ #dash07 .line10b b:first-child{flex:1}
+ #dash07 .line10b b:last-child{order:-1;min-width:48px;text-align:left}
+ #dash07 .line10b b:first-child{order:-2}
+ #dash07 .line10b:not(.header10b)::before{content:'';flex-basis:100%;height:0}
+ #dash07 .line10b span{flex:1 0 89px}
+}

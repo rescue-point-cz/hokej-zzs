@@ -52,7 +52,7 @@ function matchPlanner10({node,button,call,refresh}){
     free:'Všechny týmy losuješ z jednoho společného koše bez ohledu na výsledky.',
     snake:'Seřaď týmy od nejsilnějšího. První řada jde od A, druhá v opačném směru a tak dál.',
     last:'Předvyplněno podle závěrečných tabulek Zlína 2026. Zkontroluj pořadí a zařazení nováčků. Použije se hadové nasazení.',
-    rating:'Zadej konečné pořadí podle vlastního ratingu od nejlepšího po nejslabší. Body se zatím nepočítají. Použije se hadové nasazení.',
+    rating:'Pracovní výpočet pro nasazení týmů. Pravidla ratingu pro rok 2027 zatím nejsou schválená.',
     pots:'Seřaď týmy podle výkonnosti. Z každého koše se náhodně vylosuje jeden tým do každé skupiny.',
     live:'Připrav stejně složené misky. Po každém tahu vyber vylosovaný tým. Skupiny se střídají od A v každém kole.',
     custom:'Vyber tým v libovolné skupině. Oba týmy si vymění místa.'
@@ -80,9 +80,24 @@ function matchPlanner10({node,button,call,refresh}){
      target?.scrollIntoView({block:'center',behavior:'instant'})
     }
    }
+   // Store the mapping used for the draw. A later archive link must not silently reseed it.
+   const linked=id=>demo?last[(Number(id.slice(1))*5+2)%12]:source.teamPlan.rows.find(t=>t.id==='reg:'+id)?.history||''
+   const original=p.draw?.rating
+   const cfg=state.cfg??={
+    weights:original?.weights.slice()||[3,2,1,0],bonus:original?.bonus??1,
+    manual:original?.manual??(mode==='rating'&&!original),enabled:!!original||mode==='rating',
+    links:new Map(order.map((id,i)=>[id,original?.keys[i]??linked(id)]))
+   }
+   const settings=ids=>({weights:cfg.weights.slice(),bonus:cfg.bonus,manual:cfg.manual,keys:ids.map(id=>cfg.links.get(id))})
+   function recalc(){
+    if(!cfg.manual)state.order=rating10b(state.order,settings(state.order)).map(row=>row.id)
+    state.pending=true;rerender()
+   }
    function apply(mode,ids){
     p.seeds=ids.slice()
     p.draw={mode,order:mode==='custom'?ids.slice():order.slice()}
+    if(cfg.enabled&&['rating','pots','live'].includes(mode))p.draw.rating=settings(order)
+    if(mode==='custom')cfg.enabled=false
     state.mode=mode;state.picks=null;state.pending=false
     if(mode==='custom')state.order=ids.slice()
     rerender()
@@ -93,6 +108,12 @@ function matchPlanner10({node,button,call,refresh}){
    method.onchange=()=>{
     if(!abandon()){method.value=mode;return}
     state.mode=method.value;state.picks=null;state.pending=true
+    state.archive=false
+    if(state.mode==='rating'){
+     if(!cfg.enabled)cfg.manual=false
+     cfg.enabled=true;return recalc()
+    }
+    if(!['live','pots'].includes(state.mode))cfg.enabled=false
     if(state.mode==='last')state.order=teams.map(t=>t.id).sort((a,b)=>(place(a)||99)-(place(b)||99))
     if(state.mode==='custom')return apply('custom',p.seeds)
     rerender()
@@ -111,11 +132,71 @@ function matchPlanner10({node,button,call,refresh}){
     if(missing.length)node(setup,'p','Bez výsledku 2026 · zařaď ručně · '+missing.map(label).join(', ')).className='warn10'
    }
    const bowls=['pots','live'].includes(mode)
+   if(mode==='rating'){
+    const panel=node(setup,'div');panel.className='rating10b'
+    const controls=node(panel,'div');controls.className='weights10b'
+    function field(name,value,fn){
+     const select=node(node(controls,'label',name),'select')
+     for(let i=0;i<=10;i++)select.add(new Option(String(i),i))
+     select.value=value
+     select.onchange=()=>{fn(Number(select.value));recalc()}
+     return select
+    }
+    cfg.weights.forEach((v,i)=>{
+     const select=field('Váha '+(2026-i),v,n=>cfg.weights[i]=n)
+     select.options[0].disabled=!!v&&cfg.weights.filter(Boolean).length===1
+    })
+    field('Bonus za účast',cfg.bonus,n=>cfg.bonus=n)
+    node(panel,'p','Za 1. místo je 12 bodů, za každé další o bod méně. Body násobíme váhou ročníku a přičteme bonus za každou započtenou účast. Váha 0 ročník vynechá.')
+    const explain=node(panel,'details')
+    node(explain,'summary','Odkud jsou výsledky a jak řešíme shodu?')
+    node(explain,'p','Zlín 2026 má úplné pořadí. V Klášterci 2025 mají oba bronzoví 3. místo. U neznámých pořadí dělíme body rovnoměrně podle pásma 5.–8. v roce 2025, 4.–9. v Karviné 2024 a 5.–10. v Blansku 2023. Jde o odhad. Účast vychází z archivních soupisek.')
+    node(explain,'p','Při rovnosti rozhoduje lepší umístění od nejnovějšího započteného ročníku. Pokud shoda trvá, pořadí podle ID je předběžné. Můžeš jej upravit ručně. Týmy bez propojení mají 0 bodů.')
+    const fmt=n=>n.toLocaleString('cs-CZ')
+    function table(rows,getLabel){
+     const list=node(panel,'div');list.className='scores10b'
+     const years=cfg.weights.map((w,j)=>w?j:null).filter(j=>j!==null)
+     const line=(values,header=false)=>{
+      const row=node(list,'div');row.className='line10b'+(header?' header10b':'')
+      row.style.setProperty('--years',years.length)
+      values.forEach((value,i)=>{
+       const cell=node(row,i===0||i===values.length-1?'b':'span')
+       if(!header&&i>0&&i<values.length-1)node(cell,'small',i===values.length-2?'Účast':String(2026-years[i-1]))
+       cell.append(value)
+      })
+     }
+     line(['Tým',...years.map(j=>(2026-j)+' × '+cfg.weights[j]),'Účast','Body'],true)
+     rows.forEach(({id,key,total,count,parts},index)=>{
+      const tie=rows.some(t=>t.id!==id&&t.total===total&&years.every(j=>parts[j].rank===t.parts[j].rank))
+      line([(index+1)+'. '+getLabel(id)+(!key?' · bez propojení':tie?' · shoda':''),
+       ...years.map(j=>{
+        const {place,points}=parts[j]
+        if(!place)return '—'
+        return (Array.isArray(place)?place.join('.–')+'.*':place+'.')+' → '+fmt(points)
+       }),count+' × '+cfg.bonus,fmt(total)+' b.'])
+     })
+    }
+    if(demo)node(panel,'p',state.archive?'Archiv HOKEJ ZZS · pouze náhled. Pro losování se vrať k modelu.':'Generálka · fiktivní týmy mají pro ukázku přiřazené výsledky archivních týmů.').className='warn10'
+    if(!demo&&order.some(id=>cfg.links.get(id)!==linked(id))){
+     node(panel,'p','Propojení s archivem se od uložení změnilo. Zobrazuje se původní výpočet.').className='warn10'
+     button(panel,'Převzít aktuální propojení',()=>{cfg.links=new Map(order.map(id=>[id,linked(id)]));recalc()})
+    }
+    const nav=node(panel,'div');nav.className='tools10'
+    if(demo)button(nav,state.archive?'Zpět k modelu':'Ukázat archiv HOKEJ ZZS',()=>{state.archive=!state.archive;render()}).className='secondary10'
+    if(!state.archive)button(nav,cfg.manual?'Seřadit podle bodů':'Zadat vlastní pořadí',()=>{cfg.manual=!cfg.manual;recalc()}).className='secondary10'
+    const keys=archive10b.map(a=>a[0])
+    if(state.archive)table(rating10b(keys,{...settings(order),keys}),id=>source.teamPlan.history.find(x=>x.key===id)?.label||id)
+    else table(rating10b(order,settings(order)),label)
+    node(panel,'small','Umístění → body po vynásobení váhou. Hvězdička označuje průměr za celé pásmo. Pomlčka znamená bez doložené účasti.')
+    if(state.archive)return
+    node(panel,'p',cfg.manual?'Vlastní pořadí · tabulka bodů je orientační. Nasazení uprav dole.':'Pro nasazení podle bodů zvol Použít pořadí. Pro los z misek nebo košů přepni způsob rozdělení. Pořadí se přenese.').className='ok10'
+   }
+   if(bowls&&cfg.enabled)node(setup,'small',cfg.manual?'Koše podle vlastního pořadí.':'Koše podle historického ratingu. Ruční výměna přepne na vlastní pořadí.')
    if(picks){
     const status=node(setup,'p','Tah '+(picks.length+1)+' z '+order.length+' · miska '+(1+Math.floor(picks.length/g))+' → skupina '+'ABC'[picks.length%g])
     status.className='ok10';status.setAttribute('role','status')
    }
-   if(!['free','custom'].includes(mode)){
+   if(!['free','custom'].includes(mode)&&(mode!=='rating'||cfg.manual)){
     const list=node(setup,'div');list.className='pots10'
     for(let i=0;i<order.length;i+=g){
      if(picks&&(i>picks.length||i+g<=picks.length))continue
@@ -142,6 +223,7 @@ function matchPlanner10({node,button,call,refresh}){
       s.value=id
       s.onchange=()=>{
        const k=order.indexOf(s.value)
+       if(cfg.enabled)cfg.manual=true
        order[k]=id;order[i+j]=s.value;state.pending=true;rerender()
       }
      })
@@ -179,7 +261,7 @@ function matchPlanner10({node,button,call,refresh}){
     }
     return
    }
-   const title=p.draw?modes[p.draw.mode]:'Výchozí rozdělení bez losu'
+   const title=p.draw?modes[p.draw.mode]+(p.draw.rating?.manual?' · vlastní pořadí':''):'Výchozí rozdělení bez losu'
    node(seedBox,'h3','Skupiny · '+title)
    node(seedBox,'small','Číslo označuje pozici v rozpisu. Ruční výměna týmů přepne na vlastní sestavení.')
    const grid=node(seedBox,'div');grid.className='groups10'
@@ -244,6 +326,10 @@ function matchPlanner10({node,button,call,refresh}){
      const report=tournamentPaper07(paper,{title:'ROZPIS UTKÁNÍ',event:'Hokej ZZS 2027 · Kapka Resort',dates:demo?'GENERÁLKA · FIKTIVNÍ TÝMY':'INTERNÍ NÁVRH · '+(draft.dirty||!compatible?'neuloženo':'verze '+rev)})
      report.cards([['TÝMY',teams.length,'blue07'],['UTKÁNÍ',schedule.games.length,'green07'],['BLOK S ROLBOU',(p.game+p.ice)+' min','blue07']])
      report.table('Rozdělení týmů · '+title,['Skupina','Pozice','Tým'],schedule.groups.flatMap((ids,j)=>ids.map(id=>['ABC'[j],p.seeds.indexOf(id)+1,label(id)])))
+     if(p.draw?.rating){
+      const {weights,bonus}=p.draw.rating
+      report.note('Rating · váhy '+weights.map((w,i)=>(2026-i)+' × '+w).join(', ')+' · bonus za účast '+bonus)
+     }
      if(extra.length)report.note('U doplňkových týmů ověř pravidla postupu.')
      p.days.forEach((day,i)=>{
       report.page()

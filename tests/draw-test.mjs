@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {plan10} from '../db/draw10.mjs'
+import {plan10,rating10b} from '../db/draw10.mjs'
 for(const groups of [2,3])for(let size=3;size<=6;size++){
  const n=groups*size,total=n*(groups+size-2)/2,first=Math.round(total/3)
  const seeds=Array.from({length:n},(_,i)=>'id'+i)
@@ -45,3 +45,25 @@ for(const g of [2,3])for(let n=3;n<=6;n++){
 }
 assert.throws(()=>plan10({...p,draw:{mode:'invalid',order:p.seeds}}))
 console.log('7 methods × 8 formats including invalid inputs OK')
+const keys=['moravskoslezsky','bratislava','jihomoravsky','bohemia','vysocina','praha','jihocesky','zlinsky','olomoucky','zlin-b','pardubicky','ustecky','mz']
+const weights=[3,2,1,0],cfg={keys,weights,bonus:1,manual:false}
+const scored=rating10b(keys,cfg)
+assert.equal(scored[0].total,71)
+assert.equal(scored.find(r=>r.id==='vysocina').parts[1].points,20)
+assert.equal(scored.find(r=>r.id==='praha').parts[1].points,13)
+assert.equal(scored.find(r=>r.id==='bratislava').parts[2].points,6.5)
+assert.equal(scored.find(r=>r.id==='mz').total,3)
+assert.equal(rating10b(['x'],{...cfg,keys:['']})[0].total,0)
+assert.deepEqual(rating10b(['b','a'],{...cfg,keys:['','']}).map(x=>x.id),['a','b'])
+for(let i=0;i<4;i++){
+ const year=rating10b(keys,{...cfg,weights:weights.map((_,j)=>Number(j===i)),bonus:0})
+ assert.equal(year.filter(x=>x.total).length,[12,12,9,10][i])
+ assert.equal(year[0].id,['moravskoslezsky','bohemia','moravskoslezsky','moravskoslezsky'][i])
+}
+for(const patch of [{weights:[0,0,0,0]},{weights:[1]},{bonus:-1},{bonus:11},{manual:'yes'},{keys:keys.map(()=>keys[0])}])assert.throws(()=>rating10b(keys,{...cfg,...patch}))
+const rated={...cfg,keys:keys.slice(0,12),weights:[1,0,0,0]}
+const ranked={mode:'rating',order:p.seeds,rating:rated}
+assert.equal(plan10({...p,draw:ranked}).games.length,30)
+assert.throws(()=>plan10({...p,draw:{...ranked,rating:{...rated,weights}}}))
+assert.equal(plan10({...p,draw:{...ranked,rating:{...rated,weights,manual:true}}}).games.length,30)
+console.log('10b rating, archive coverage, ties, ranges, draft validation OK')
