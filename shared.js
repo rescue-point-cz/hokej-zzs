@@ -645,6 +645,7 @@ function resumeView(){
  if(v.accountsView)void restoreAccounts(v)
 }
 function clear(keep=false){
+ dismissGroup07()
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
  dashboard.reset()
@@ -683,7 +684,7 @@ function edit(row,d,resuming=false){
  button(form,'Zrušit',()=>{editing=false;render();sync()})
  form.onsubmit=e=>{
   e.preventDefault();editing=false
-  sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:groups().find(g=>fold(g)===fold(group.value))||group.value.trim()||null})
+  sync({action:'assign',id:d.id,version:d.version,account:who.value||null,group:resolveGroup07(group.value)})
  }
  if(!resuming)who.focus()
 }
@@ -735,7 +736,7 @@ function groupPicker(input,task){
  const custom=!input.hidden&&select.value==='new'
  select.replaceChildren(new Option(single?'Bez skupiny':'Ponechat skupinu',''))
  const proposed=single&&suggestion(task)
- for(const name of groups())select.add(new Option(name+(name===proposed?' · návrh':''),'g:'+fold(name)))
+ for(const name of groups())select.add(new Option(groupLabel07(name)+(name===proposed?' · návrh':''),'g:'+fold(name)))
  select.add(new Option('＋ Vlastní skupina','new'))
  select.value=custom?'new':input.value?'g:'+fold(input.value):''
  if(select.selectedIndex<0)select.value='new'
@@ -750,8 +751,136 @@ function groupPicker(input,task){
   void checkpoint()
  }
 }
+function profile07(original){
+ return (data?.profiles||[]).find(p=>fold(p.original)===fold(original))
+}
+function groupLabel07(original){return profile07(original)?.name||original}
+function resolveGroup07(value){
+ const key=fold(value)
+ return groups().find(g=>fold(g)===key||fold(groupLabel07(g))===key)||value.trim()||null
+}
+let dismissGroup07=()=>{}
+function openGroup07(original){
+ if(!data?.manager||editing||authBusy||busy)return
+ const source=data,profile=profile07(original),name=groupLabel07(original)
+ const writable=['open','draft'].includes(source.tournament.phase)
+ const tasks=source.items.filter(d=>fold(d.workgroup)===fold(original)).sort(byDeadline)
+ const late=tasks.filter(d=>deadline(d)==='late').length
+ const staff=[...new Set(source.people.filter(p=>['admin','organizer','crew','sport','finance'].includes(p.role)).map(p=>p.id))]
+ const dialog=node(document.body,'dialog');dialog.className='groupDialog07';dialog.setAttribute('aria-labelledby','profileTitle07')
+ const head=node(dialog,'div');head.className='headG3'
+ const title=node(head,'div')
+ node(title,'small','VELÍN · PRACOVNÍ SKUPINA · TEST')
+ node(title,'h2',name).id='profileTitle07'
+ let url,saving=false
+ function close(){
+  if(!dialog.isConnected)return
+  if(url)URL.revokeObjectURL(url)
+  if(dialog.open)dialog.close()
+  dialog.remove();document.documentElement.classList.remove('hz5locked')
+  dismissGroup07=()=>{}
+ }
+ dismissGroup07=close
+ const cancel=button(head,'×',close);cancel.setAttribute('aria-label','Zavřít')
+ dialog.oncancel=e=>{e.preventDefault();if(!saving)close()}
+ const body=node(dialog,'div');body.className='bodyG3'
+ const panel=node(body,'div');panel.className='statsG3'
+ for(const [label,num] of [['Úkoly',tasks.length],['Ověřeno',tasks.filter(d=>d.state==='verified').length],['Po termínu',late]]){
+  const cell=node(panel,'div');node(cell,'small',label);node(cell,'strong',num)
+  if(label==='Po termínu'&&num)cell.className='lateG3'
+ }
+ const controls=node(body,'fieldset');controls.disabled=!writable
+ let rename
+ if(!groupIcons.has(fold(original))){
+  rename=node(node(controls,'label','Název vlastní skupiny'),'input')
+  rename.value=name;rename.maxLength=80
+ }
+ const lead=node(node(controls,'label','Vedoucí skupiny'),'select')
+ lead.add(new Option('Bez vedoucího',''))
+ for(const id of staff)lead.add(new Option(person(id,true),id))
+ lead.value=profile?.lead||''
+ const team=node(controls,'details'),summary=node(team,'summary')
+ const choices=node(team,'div');choices.className='membersG3'
+ const checks=staff.map(id=>{
+  const label=node(choices,'label')
+  const box=node(label,'input');box.type='checkbox';box.value=id;box.checked=!!profile?.members.includes(id)
+  node(label,'span',person(id,true));return box
+ })
+ const members=()=>checks.filter(c=>c.checked&&c.value!==lead.value).map(c=>c.value)
+ function update(){
+  for(const c of checks)c.disabled=c.value===lead.value
+  summary.textContent='Členové ('+members().length+')'+(members().length?' · '+members().map(id=>person(id)).join(', '):'')
+ }
+ team.onchange=lead.onchange=update;update()
+ if(profile&&[profile.lead,...profile.members].some(id=>id&&!staff.includes(id)))
+  node(body,'p','Neaktivní účty už nelze vybrat. Uložením je ze skupiny odstraníš.').className='lateG3'
+ node(body,'p','Vedoucí je součástí skupiny. Složení skupiny nemění řešitele úkolů ani přístupová práva.')
+ node(body,'h3','Povinnosti skupiny')
+ const list=node(body,'div');list.className='dutiesG3'
+ const date=d=>d.due?d.due.split('-').reverse().join('. '):'Bez termínu'
+ const owner=d=>d.responsible?person(d.responsible):'Bez řešitele'
+ const state=d=>labels[d.state]||d.state
+ if(!tasks.length)node(list,'p','Skupina zatím nemá přiřazené úkoly.')
+ for(const d of tasks){
+  const row=node(list,'div')
+  node(row,'b',d.label);node(row,'span',owner(d));node(row,'span',date(d))
+  const status=node(row,'span',state(d))
+  if(deadline(d)==='late'){status.className='lateG3';status.textContent+=' · Po termínu'}
+ }
+ const foot=node(dialog,'div');foot.className='footG3'
+ const note=node(foot,'span');note.setAttribute('role','status')
+ const current=()=>dialog.isConnected&&data===source&&!document.hidden&&source.expires*1000>Date.now()
+ const pdf=button(foot,'Povinnosti do PDF',async()=>{
+  if(!current()){note.textContent='Obnov přehled a otevři skupinu znovu.';return}
+  pdf.disabled=true;note.textContent='Připravuji PDF…'
+  const paper=node(document.body,'div');paper.className='print07 groupPrint07';paper.setAttribute('aria-hidden','true')
+  try{
+   await document.fonts.ready
+   if(!current())return
+   const report=tournamentPaper07(paper,{title:'POVINNOSTI SKUPINY',event:name,dates:'Kapka Resort 2027   /   19.–21. dubna 2027'})
+   report.cards([['ÚKOLY',tasks.length,'blue07'],['OVĚŘENO',tasks.filter(d=>d.state==='verified').length,'green07'],['PO TERMÍNU',late,late?'red07':'blue07']])
+   report.note('Vedoucí skupiny · '+(profile?.lead&&staff.includes(profile.lead)?person(profile.lead):'Neurčen'))
+   report.table('Povinnosti',['Úkol','Řešitel','Termín','Stav'],tasks.map(d=>[d.label,owner(d),date(d),deadline(d)==='late'?[state(d)+' · Po termínu','red07']:state(d)]))
+   const people=(profile?.members||[]).filter(id=>staff.includes(id))
+   report.table('Členové skupiny',['Jméno','Počet úkolů'],people.map(id=>[person(id),tasks.filter(d=>d.responsible===id).length]))
+   const slug=taskText(name).replace(/[^a-z0-9]+/g,'-').slice(0,55)
+   const file=await pdfFile(report.finish(),'Hokej-ZZS-2027-skupina-'+slug+'-TEST.pdf',current)
+   if(!file||!current())return
+   url=URL.createObjectURL(file)
+   const link=node(foot,'a','Stáhnout PDF');link.href=url;link.download=file.name
+   pdf.replaceWith(link);note.textContent='';link.focus()
+  }catch{note.textContent='PDF se nepodařilo připravit.'}
+  finally{paper.remove();pdf.disabled=false;if(!current())note.textContent='Otevři skupinu znovu.'}
+ })
+ pdf.disabled=!tasks.length
+ const save=button(foot,'Uložit skupinu',async()=>{
+  if(saving||!writable)return
+  if(!current()||busy||editing||authBusy){note.textContent='Obnov přehled a otevři skupinu znovu.';return}
+  const label=rename?rename.value.trim():name
+  if(!label||['bez skupiny','všechny skupiny'].includes(fold(label))||groups().some(g=>fold(g)!==fold(original)&&[fold(g),fold(groupLabel07(g))].includes(fold(label)))){
+   note.textContent='Zadej jedinečný název skupiny.';rename?.focus();return
+  }
+  saving=true;save.disabled=cancel.disabled=controls.disabled=true;note.textContent='Ukládám…'
+  try{
+   await call({action:'saveGroup',account:source.account,original,name:label,lead:lead.value||null,members:members(),rev:profile?.rev||0})
+   if(!dialog.isConnected)return
+   close();notice='Skupina uložena.';HokejDialog.notify(notice);await sync()
+  }catch(e){
+   if(!dialog.isConnected)return
+   if(e===401||e===403){close();await sync();return}
+   note.textContent=e===409?'Změna se neuložila. Obnov přehled a zkontroluj členy.':e===422?'Název už používá jiná skupina.':'Uložení se nepodařilo ověřit. Obnov přehled.'
+  }finally{saving=false;save.disabled=cancel.disabled=controls.disabled=false}
+ })
+ save.hidden=!writable
+ body.oninput=()=>{
+  if(url){URL.revokeObjectURL(url);url=null;foot.querySelector('a')?.replaceWith(pdf)}
+  pdf.disabled=true;note.textContent='Před exportem ulož změny.'
+ }
+ dialog.showModal();document.documentElement.classList.add('hz5locked')
+}
+
 function groups(){
- const unique=new Map()
+ const unique=new Map((data.profiles||[]).map(p=>[fold(p.original),p.original]))
  for(const d of data.items)if(d.workgroup)unique.set(fold(d.workgroup),d.workgroup)
  const names=[...unique.values()].filter(g=>!groupIcons.has(fold(g))).sort((a,b)=>a.localeCompare(b,'cs'))
  return [...catalog07.values(),...names]
@@ -762,8 +891,8 @@ function groupMenu(){
  select.replaceChildren();choices.replaceChildren()
  select.add(new Option('Všechny skupiny',''))
  for(const g of options){
-  select.add(new Option(g,'g:'+fold(g)))
-  node(choices,'option').value=g
+  select.add(new Option(groupLabel07(g),'g:'+fold(g)))
+  node(choices,'option').value=groupLabel07(g)
  }
  select.add(new Option('Bez skupiny','none'))
  select.value=[...select.options].some(o=>o.value===previous)?previous:''
@@ -895,7 +1024,8 @@ function groupOverview(selected){
  for(const option of el('groupFilter').options){
   const key=option.value
   if(!key)continue
-  const card=button(cards,'',()=>{
+  const wrap=node(cards,'div');wrap.className='groupBox07'
+  const card=button(wrap,'',()=>{
    if(!data||editing)return
    search.value=scope.value=''
    selectedPerson=''
@@ -910,6 +1040,16 @@ function groupOverview(selected){
   node(title,'b',option.text+' ('+(byGroup.get(key)?.length||0)+')')
   const rows=byGroup.get(key)||[]
   progress(card,rows)
+  const late=rows.filter(d=>deadline(d)==='late').length
+  if(late)node(card,'span','Po termínu · '+late).className='lateG3'
+  if(data.manager&&key!=='none'){
+   const original=groups().find(g=>'g:'+fold(g)===key)
+   const profile=profile07(original)
+   const lead=profile?.lead
+   if(lead)node(card,'span','Vedoucí · '+(data.people.some(p=>p.id===lead)?person(lead):'Neaktivní účet')).className='leadG3'
+   const detail=button(wrap,'Detail skupiny  ›',()=>openGroup07(original))
+   detail.className='detailG3';detail.setAttribute('aria-label','Detail skupiny '+option.text)
+  }
   const suggested=writable&&proposals.filter(d=>suggestion(d)===option.text).length
   if(suggested)node(card,'em','Navrženo +'+suggested)
   card.disabled=!rows.length&&selected!==key
@@ -1010,7 +1150,7 @@ function eligible(d){
 }
 function bulkPlan(){
  const account=bulkWho.value||null
- const group=groups().find(g=>fold(g)===fold(bulkGroup.value))||bulkGroup.value.trim()||null
+ const group=resolveGroup07(bulkGroup.value)
  const tasks=available.filter(d=>chosen.has(d.id))
  const changes=tasks.filter(d=>(account&&account!==d.responsible)||(group&&group!==d.workgroup))
  const allowed=!account||data.people.some(p=>p.id===account&&
@@ -1067,7 +1207,7 @@ el('bulkSave').onclick=async()=>{
  if(!allowed||!changes.length||tasks.length>100||el('bulkSave').disabled)return
  const reset=changes.filter(d=>account&&account!==d.responsible&&d.state!=='open').length
  const lines=['Změnit úkoly ('+changes.length+' z '+tasks.length+' vybraných)?',
-  'Řešitel: '+(account?person(account,true):'beze změny'),'Skupina: '+(group||'beze změny')]
+  'Řešitel: '+(account?person(account,true):'beze změny'),'Skupina: '+(groupLabel07(group)||'beze změny')]
  if(reset)lines.push('Změna řešitele vrátí do stavu Čeká '+reset+' úkolů a odstraní případný důvod vrácení.')
  const reassign=changes.filter(d=>account&&d.responsible&&account!==d.responsible).length
  if(reassign)lines.push('Úkoly převedené od jiného řešitele: '+reassign)
@@ -1130,7 +1270,7 @@ function showDescription(t,x){
   if(value){const line=node(box,'div');node(line,'b',name+' · ');node(line,'span',value)}
  }
  field('Řešitel',x.owner||'Bez řešitele')
- field('Pracovní skupina',d.workgroup||'Bez skupiny')
+ field('Pracovní skupina',groupLabel07(d.workgroup)||'Bez skupiny')
  field('Termín',d.due?.split('-').reverse().join('. ')||'Bez termínu')
  field('Pokyny',x.instructions||'Pokyny zatím nejsou vyplněné.')
  field('Cíl',x.goal)
@@ -1246,7 +1386,7 @@ function render(restored){
  clearFilters.hidden=!(selectedPerson||selected||q||scope.value)
  peopleOverview()
  const base=items.filter(d=>(!selectedPerson||ownerKey(d)===selectedPerson)&&(!selected||selected===groupKey(d))&&
- taskText([d.label,d.teamLabel,d.area,d.workgroup,d.responsible,person(d.responsible)].join(' ')).includes(q))
+ taskText([d.label,d.teamLabel,d.area,groupLabel07(d.workgroup),d.responsible,person(d.responsible)].join(' ')).includes(q))
  const rows=base.filter(d=>!scope.value||[d.audience,d.state,deadline(d)].includes(scope.value))
  el('time06d').setAttribute('aria-pressed',String(timeline06d))
  el('list06d').setAttribute('aria-pressed',String(!timeline06d))
@@ -1287,7 +1427,7 @@ function render(restored){
   const row=node(list,'article');row.className='syncItem';row.dataset.state=d.state;row.dataset.id=d.id
   const info=dutyTitle(node(row,'div'),d)
   node(info,'span',labels[d.state]||d.state).className='state07'
-  const meta=node(info,'small',[d.teamLabel||d.area,d.workgroup===d.area?null:d.workgroup,person(d.responsible)].filter(Boolean).join(' · '))
+  const meta=node(info,'small',[d.teamLabel||d.area,groupLabel07(d.workgroup)===d.area?null:groupLabel07(d.workgroup),person(d.responsible)].filter(Boolean).join(' · '))
   const flag=deadline(d),delta=days(d)
   const date=d.due?.split('-').reverse().join('. ')||'Bez termínu'
   const note=flag==='late'?'Po termínu · '+(-delta)+' d':flag==='today'?'Termín dnes':flag==='soon'?'Za '+delta+' d':''

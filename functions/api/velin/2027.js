@@ -1,3 +1,4 @@
+import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
 import {register06,save06} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
 import {initialize,list,advance,assign,assignMany,fillGroups,dutyDetail,commentDuty} from '../../../db/duties.mjs'
@@ -26,9 +27,15 @@ export async function onRequest({request:r,env}){
   const args=[db,actor.subject,year]
   if(r.method==='POST'){
    const b=await payload(r,bulk?24576:manager?65536:2048)
-   if(!bulk&&b?.action!=='saveLodging'&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
+   if(!bulk&&!['saveGroup','saveLodging'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='saveGroup'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account','original','name','lead','members','rev'))return reply(400)
+    const result=await saveGroup(db,b,await cookieHash(r))
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(['saveFinance','removeFinance'].includes(b.action)){
     if(!manager||b.account!==actor.id)return reply(403)
     if(!exact('account','rev',b.action==='saveFinance'?'entry':'id'))return reply(400)
@@ -109,6 +116,8 @@ export async function onRequest({request:r,env}){
   // Only for the TEST client. Separate from the bearer token and database lookup hash.
   const workspace=r.headers.get('X-Velin-Workspace')==='05d'
    ?{workspaceKey:await digest('velin/workspace/2027/v1:'+await cookieHash(r))}:{}
-  return reply(200,{...workspace,...(manager?{teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items:roles[0].role==='consultant'?[]:await list(...args)})
+  const items=roles[0].role==='consultant'?[]:await list(...args)
+  const groupData=await groupView(db,items,manager)
+  return reply(200,{...workspace,...groupData,...(manager?{teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
  }catch{return reply(503)}
 }

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07g.2 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07g.3 · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -306,3 +306,47 @@ body.work07{padding-left:0}
 .hz5article .hz5desc dd{white-space:pre-line}
 @media(max-width:520px){#shared .groupTools07 button,#shared form.ops .picker07{width:100%}}
 @media(max-width:365px){#shared #groupCards{grid-template-columns:minmax(0,1fr)}}
+.groupBox07{display:flex;flex-direction:column;min-width:0;background:#102a43;border-radius:10px}
+#shared #groupCards .groupBox07>button:first-child{flex:1}
+#shared #groupCards .detailG3{color:#a7e2ff;background:#0a2136;font:700 14px Arial;align-content:center;border:1px solid #335571;padding:9px 12px}
+#shared #groupCards .detailG3:hover{background:#193952}
+#shared #groupCards .leadG3{font-size:14px;color:#c5dced}
+#shared #groupCards .lateG3,dialog.groupDialog07 .lateG3{color:#ff979e;font-weight:700}
+dialog.groupDialog07[open]{display:flex;flex-direction:column;background:#0c2338;color:#f5fbff;border:1px solid #395775;border-top:4px solid #ffdc81;border-radius:15px;width:min(900px,85vw);max-width:100%;max-height:90vh;max-height:90dvh;padding:0;box-shadow:0 12px 50px #010811ab;font:16px/1.45 Arial;overflow:hidden;overflow-wrap:anywhere}
+dialog.groupDialog07::backdrop{background:#010a18ce;backdrop-filter:blur(5px)}
+.groupDialog07 .headG3,.groupDialog07 .footG3{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 22px;background:#102c45;flex:none}
+.groupDialog07 .headG3 small{color:#ffdc81;font:bold 12px Arial;letter-spacing:1px}
+.groupDialog07 .headG3 h2{margin:4px 0 0;font:italic 700 25px/1.1 var(--sport);text-transform:uppercase}
+.groupDialog07 .headG3 h2:after,.groupDialog07 .headG3 h2:before{display:none}
+.groupDialog07 .bodyG3{padding:18px 22px;overscroll-behavior:contain;overflow:auto;min-height:0}
+.groupDialog07 .statsG3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.groupDialog07 .statsG3>div{background:#07192d;border-radius:8px;padding:10px 12px}
+.groupDialog07 .statsG3 strong{display:block;font:bold 26px var(--sport)}
+.groupDialog07 fieldset{border:0;padding:0;min-width:0;margin:14px 0}
+.groupDialog07 fieldset>label{display:block;margin:10px 0;color:#ffdc81;font-weight:bold}
+.groupDialog07 select,.groupDialog07 input:not([type=checkbox]){width:100%;padding:9px;margin-top:5px;font:16px Arial;color:white;background:#07192d;border-radius:8px;border:1px solid #47708f;min-height:44px}
+.groupDialog07 summary{cursor:pointer;color:#a6e2ff;font-weight:700;padding:10px 0}
+.groupDialog07 .membersG3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:5px}
+.groupDialog07 .membersG3 label{display:flex;align-items:center;gap:9px;min-height:44px;background:#102e48;border-radius:8px;padding:6px}
+.groupDialog07 input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#74e9c2}
+.groupDialog07 p,.groupDialog07 .dutiesG3,.groupDialog07 .footG3 span{color:#c1d9ee;font-size:14px}
+.groupDialog07 .dutiesG3>div{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;padding:11px 0;border-top:1px solid #31516a}
+.groupDialog07 .dutiesG3 b{color:#fff}
+.groupDialog07 .footG3{flex-wrap:wrap;border-top:1px solid #31516a}
+.groupDialog07 .footG3 span{flex:1 1 180px}
+.groupDialog07 button,.groupDialog07 a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;text-decoration:none;background:#102033;color:#cce9ff;border:1px solid #547792;padding:9px 14px;font:bold 15px Arial;border-radius:9px;cursor:pointer}
+.groupDialog07 .footG3 button:last-child{background:#ffdf80;color:#081b2a}
+.groupDialog07 button:disabled{opacity:.55}
+.groupDialog07 [hidden]{display:none}
+.groupDialog07 .headG3 button{font-size:22px;border:0;background:transparent}
+.groupPrint07 .title07{max-width:415px;overflow-wrap:anywhere}
+.groupPrint07 .note07{overflow-wrap:anywhere}
+@media(max-width:660px){
+dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:95dvh}
+.groupDialog07 .headG3,.groupDialog07 .bodyG3,.groupDialog07 .footG3{padding:10px 12px;gap:6px}
+.groupDialog07 .statsG3>div{padding:7px}.groupDialog07 .statsG3 small{font-size:12px}
+.groupDialog07 .dutiesG3>div{grid-template-columns:1fr 1fr}
+.groupDialog07 .dutiesG3 b{grid-column:1/-1}
+.groupDialog07 .footG3 span{flex-basis:100%}.groupDialog07 .footG3 span:empty{display:none}
+.groupDialog07 .footG3 button,.groupDialog07 .footG3 a{flex:auto;font-size:13px;padding:7px}
+}
