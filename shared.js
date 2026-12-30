@@ -668,6 +668,7 @@ function clear(keep=false){
  dismissGroup07()
  refreshTop.hidden=true;usersStatus.textContent=''
  spinning06(refreshTop,false);spinning06(refreshUsers,false)
+ if(!keep)matches10.reset()
  dashboard.reset()
  months07.replaceChildren()
  economics.reset()
@@ -1820,7 +1821,8 @@ function editLeader08(t,model){
  }
  dialog.showModal();document.documentElement.classList.add('hz5locked')
 }
-const dashboard=dashboard07({leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+const matches10=matchPlanner10({node,button,call,refresh:()=>sync()})
+const dashboard=dashboard07({matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
   dashboard.select(timeline06d?2:1)

@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 09c · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 10 · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -523,3 +523,36 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .rosterPrint09 .topic07{overflow-wrap:anywhere}
 .rosterPrint09 .cell07{padding:5px 8px}
 @media(max-width:760px){.review09 .checkRow09{grid-template-columns:1fr;gap:4px}.review09{padding:0 10px}.review09 summary{font-size:14px}}
+.work07 #shared:not([data-page="13"]) #dash07>.matches10{display:none!important}
+#dash07 .matches10{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}
+#dash07 .matches10 .panel07{min-width:0}
+#dash07 .matches10 h3{margin:16px 0 10px;font:italic 700 22px var(--sport);text-transform:uppercase}
+#dash07 .matches10 p{font-size:14px;line-height:1.55}
+#dash07 .matches10 small{display:block;color:#a8cbe7}
+#dash07 .matches10 :is(.warn10,.tools10 strong){color:#ffdc81}
+#dash07 .matches10 .ok10{color:#82efcc;font-weight:700}
+#dash07 .matches10 .tools10{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#dash07 .matches10 .tools10 :is(span,strong){margin-right:auto}
+#dash07 .matches10 button{min-height:44px;background:#153955;border:1px solid #527590;padding:9px 14px;border-radius:8px;color:#dcf4ff;font:bold 14px Arial;white-space:normal}
+#dash07 .matches10 button:last-child{background:#ffdf80;color:#081b2a}
+#dash07 .matches10 :disabled{opacity:.52}
+#dash07 .matches10 :is(input,select){min-width:0;width:100%;min-height:44px;background:#07192d;border:1px solid #47708f;color:#fff;font:16px Arial;box-sizing:border-box;padding:7px;border-radius:8px}
+#dash07 .matches10 label{min-width:0;display:block;font:14px/1.6 Arial;color:#afcde4}
+#dash07 .matches10 .tools10 select{width:auto}
+#dash07 .groups10{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}
+#dash07 .groups10>div{background:#081c30;padding:14px;border-radius:10px;color:#ffdc81}
+#dash07 .groups10 label{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;margin-top:8px}
+#dash07 .matches10 .day10,#dash07 .matches10 .dur10,#dash07 .matches10 .game10{display:grid;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #274760}
+#dash07 .dur10{grid-template-columns:repeat(3,minmax(0,1fr))}
+#dash07 .day10{grid-template-columns:1.2fr 1.2fr repeat(3,minmax(0,1fr))}
+#dash07 .game10{grid-template-columns:155px 110px 1fr 1fr;font-size:15px}
+#dash07 .game10 b{color:#ffdc81}
+@media(max-width:850px){
+ #dash07 .day10,#dash07 .game10{grid-template-columns:1fr 1fr}
+ #dash07 .day10 b{grid-column:1/-1}
+ #dash07 .matches10 .dur10{align-items:end}
+ #dash07 .matches10 .tools10 button{flex:auto}
+ #dash07 .matches10 .day10{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.drawPaper10 .columns4{grid-template-columns:22% 20% 29% 29%}
+.drawPaper10 .columns3{grid-template-columns:22% 20% 58%}
