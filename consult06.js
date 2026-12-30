@@ -14,6 +14,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
  }
  const endpoint='/api/velin/consult'
  const stamp=n=>new Date(n*1000).toLocaleString('cs-CZ',{timeZone:'Europe/Prague'})
+ let displayName
  let refreshButton,admin,account,sessionKey,seq=0,current,area=0,preview,error,summary,pane,loading=false
  function reset(){
   clearInterval(timer);filter="all";target=null;query=""
@@ -37,7 +38,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     if(seq!==token)return
     if(fresh.account!==account)throw 403
     current=fresh;preview=null
-    if(['note','start'].includes(body?.action)){area=5;filter='all';target=null}
+    if(['note','start','reply','decision'].includes(body?.action)){area=5;filter='all';target=null}
     badge(current);alertBox.textContent=''
    }
    render()
@@ -54,6 +55,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   const key=user.account+'|'+user.expires+'|'+user.roles.join(',')
   if(sessionKey===key)return
   reset()
+  displayName=user.name||user.account
   admin=user.roles.includes('admin')
   if(!admin&&!user.roles.includes('consultant'))return
   sessionKey=key;account=user.account
@@ -81,6 +83,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
    if(seq!==token)return
    if(fresh.account!==account)throw 403
    if(!admin&&!fresh.plan&&current.plan){
+    badge(fresh);target=null;filter='all';query='';alertBox.textContent=''
     current=fresh;render();error.textContent='Správce stáhl podklady ze sdílení.';return
    }
    badge(fresh)
@@ -155,6 +158,8 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     if(e.kind==='state')node(block,'p','Změna stavu · '+states06[e.state])
     else node(block,'p',e.body)
    }
+   if(n.rev!==current.rev)node(row,'small','Diskuse ke starší verzi podkladů')
+   row.dataset.state=n.state>=2?'closed':n.unread?'unread':'open'
    node(row,'strong',(n.state>=2?'Vyřešeno · ':'')+states06[n.state])
    const tools=node(row,'div');tools.className='toolsG'
    if(n.unread)button(tools,'Označit jako přečtené',()=>freeToSwitch()&&request({...ref,action:'read'}))
@@ -184,7 +189,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     node(row,'small','2027 · Verze '+n.rev+' · '+e.author+' · '+stamp(e.stamp))
     node(row,'h4',n.topic);node(row,'p',e.body)
     node(row,'strong',n.state<2?'Znovu otevřeno':'Vyřešeno')
-    button(row,'Zapsat do kroniky',()=>{
+    if(admin||current.plan)button(row,'Zapsat do kroniky',()=>{
      if(!loading){area=7;render({thread:n.id,event:e.version,title:n.topic.slice(0,240),tip:e.body})}
     })
     button(row,'Zobrazit diskusi',()=>{if(!loading){area=5;target=[n.id];render()}})
@@ -193,9 +198,43 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   }
   input.oninput()
  }
+ function overview(plan){
+  const panel=node(pane,'div');panel.className='partner07'
+  const head=node(panel,'div');head.className='partnerTitle07'
+  node(head,'small',preview?'KONTROLA PŘED SDÍLENÍM':admin?'SPRÁVCE · 2027':'SPOLUPOŘADATEL · ZZS JMK · 2027')
+  node(head,'h3',preview?'Náhled pro konzultanty':admin?'Spolupráce pořadatelů':'Vítej ve Velínu')
+  const badge=node(head,'span',preview?'Nesdílený náhled':plan?'Sdílená verze '+current.rev:'Bez sdíleného plánu')
+  if(plan&&!preview)badge.className='live07'
+  if(!preview&&plan)node(panel,'small','Schváleno '+stamp(current.stamp))
+  node(panel,'p',preview?'Zkontroluj všech pět částí včetně financí a volných textů. Po schválení je uvidí všichni konzultanti ročníku. Náhled nic nesdílí.':
+   admin?(plan?'Zobrazuje se poslední schválená verze včetně financí. Živé změny zůstávají interní do dalšího schválení.':'Připrav náhled podkladů. O jejich zpřístupnění rozhodneš samostatně.') :
+   plan?'Schválené podklady včetně financí můžeš číst. Připomínku přidej přímo k položce nebo celé části. Diskusi vidíš ty a správce.':'Správce zatím nesdílí podklady. Až budou připravené, použij Obnovit přehled.')
+  if(preview){
+   const counts=node(panel,'div');counts.className='counts07'
+   sections.forEach((name,i)=>node(counts,'span',name+' · '+plan[i].length))
+   return
+  }
+  if(admin&&plan)node(panel,'small','Schválené účty pro diskusi · '+(current.recipients?.length||0)+'   /   Sdílením se neposílá pozvánka.')
+  if(!admin&&!plan)return
+  const grid=node(panel,'div');grid.className='quick07'
+  const notes=current.notes
+  for(const [label,count,id,mode] of [
+   ['Nepřečtené',notes.filter(n=>n.unread).length,5,'new'],
+   ['K řešení',notes.filter(n=>n.state<2).length,5,'open'],
+   ['Rozhodnutí',notes.reduce((s,n)=>s+n.events.filter(e=>e.kind==='decision').length,0),6,'all'],
+   ['Kronika','→',7,'all']]){
+   const b=button(grid,'',()=>{
+    if(loading||!freeToSwitch())return
+    target=null;filter=mode;query='';area=id;render()
+    pane.querySelector('.nav06 [aria-pressed=true]')?.focus({preventScroll:true})
+   })
+   node(b,'span',label);node(b,'strong',count)
+  }
+ }
  function render(decision=null){
   pane.replaceChildren()
   const plan=preview?preview.plan:current?.plan
+  overview(plan)
   if(admin){
    const bar=node(pane,'div');bar.className='ops'
    if(!preview){
@@ -212,9 +251,8 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
     button(bar,'Zrušit náhled',()=>{preview=null;render()})
    }
   }
-  node(pane,'h3',preview?'Náhled před sdílením':plan?'Verze '+current.rev+' · '+stamp(current.stamp):'Zatím bez sdíleného plánu')
-  node(pane,'p',preview?'Harmonogram a společné úkoly čerpají ze stejných záznamů. Týmy i ekonomika vycházejí ze sdílené evidence. Interní poznámky, kontakty a simulace se nesdílejí. Zkontroluj všech pět částí.':admin?'Sdílí se jen schválená verze pro rok 2027. Úpravy se projeví po dalším schválení.':'Podklady včetně financí jsou pouze ke čtení. Připomínky vidíš ty a správce.')
   const nav=node(pane,'div');nav.className='nav06'
+  if(!admin&&!plan){nav.remove();return}
   const options=plan?[0,1,2,3,4]:[]
   if(!preview){options.push(5,6);if(admin||plan)options.push(7)}
   if(!options.includes(area))area=options[0]
@@ -239,6 +277,23 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
   if(area===6)return archive()
   if(area===0||area===4)node(pane,'p',preview?'Stav při přípravě náhledu.':'Stav ke dni sdílení této verze. Novější změny se projeví až v další schválené verzi.')
   if(area===2)node(pane,'p','Částky v Kč. Pomlčka znamená, že částka není zadaná. Součty zahrnují jen zadané částky.')
+  const cards=[]
+  if(plan[area].length){
+   const search=node(pane,'input');search.type='search';search.className='searchG'
+   search.placeholder='Hledat v části · '+sections[area];search.setAttribute('aria-label',search.placeholder)
+   const count=node(pane,'small');count.setAttribute('aria-live','polite')
+   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   search.oninput=()=>{
+    const q=norm(search.value.trim())
+    let shown=0
+    for(const [card,text] of cards){
+     card.hidden=!norm(text).includes(q)&&!card.querySelector('form')
+     if(!card.hidden)shown++
+    }
+    count.textContent='Zobrazeno '+shown+' z '+cards.length
+   }
+   count.textContent='Počet položek · '+plan[area].length
+  }
   respond(pane,-1)
   if(!plan[area].length)node(pane,'p','V této verzi nejsou žádné položky.')
   plan[area].forEach(([name,detail],i)=>{
@@ -253,6 +308,7 @@ function consultation06({el,call,node,button,end06,updated06,spinning06}){
      detail=lines.join('\n')
     }
    }
+   cards.push([row,name+' '+detail])
    node(row,'h4',name);node(row,'p',detail);respond(row,i)
   })
  }

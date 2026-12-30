@@ -1,5 +1,6 @@
 function chronicle06({parent,node,button,admin,send,stamp,decision,openThread}){
  const root=node(parent,'div');root.className='bookH'
+ let filters={}
  let data,mode='Kronika',year=2028,busy=false
  const areas=['Organizace','Ubytování','Stravování','Sport','Led a stadion','Finance','Doprava','Zdravotní zajištění','Komunikace','Ostatní']
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -22,7 +23,7 @@ function chronicle06({parent,node,button,admin,send,stamp,decision,openThread}){
   controls.forEach(e=>e.disabled=true)
   let written=false
   try{
-   if(change){await send(change);written=true}
+   if(change){await send(change);written=true;if(change.action==='lesson')delete filters.Kronika}
    if(!root.isConnected)return
    data=await send({action:'book'})
    if(!root.isConnected)return
@@ -110,17 +111,32 @@ function chronicle06({parent,node,button,admin,send,stamp,decision,openThread}){
   }
   const task=mode==='Převzít úkol',items=task?data.duties:data.lessons
   node(page,'p',task?'Vyber úkol z harmonogramu 2027. Do přípravy se přenese název a návod.':admin?'Vidíš své zápisy i návrhy konzultantů. Z rozhodnutí můžeš vytvořit zkušenost na kartě Rozhodnutí.':'Tvé zkušenosti uvidíš ty a správce.')
+  if(!task){
+   const stats=node(page,'div');stats.className='counts07'
+   for(const text of ['Zkušenosti · '+items.length,'Ročníky · '+new Set(items.map(l=>l.year)).size,'Z rozhodnutí · '+items.filter(l=>l.thread).length])node(stats,'span',text)
+  }
   if(!task)button(page,'＋ Přidat zkušenost',()=>edit()).className='red'
   const g=node(page,'div');g.className='gridH'
   const q=field(g,'Hledat','search','',160,'search')
   const category=field(g,'Oblast','category','Všechny',80,['Všechny',...new Set(items.map(l=>l.area).filter(Boolean))])
   const yr=task?null:field(g,'Ročník','filterYear','Všechny',10,['Všechny',...new Set(items.map(l=>l.year))])
+  const who=!task&&admin?field(g,'Autor','authorFilter','Všichni',100,['Všichni',...new Set(items.map(l=>l.author))]):null
+  const source=!task?field(g,'Zdroj','sourceFilter','Vše',50,['Vše','Z rozhodnutí','Samostatný zápis']):null
+  const picks=[q,category,yr,who,source].filter(Boolean)
+  const last=filters[mode]||{}
+  for(const i of picks)if(last[i.name]!==undefined){
+   const initial=i.value;i.value=last[i.name];if(i.selectedIndex===-1)i.value=initial
+  }
+  const total=node(page,'small');total.setAttribute('aria-live','polite')
   const box=node(page,'div')
   function list(){
+   filters[mode]=Object.fromEntries(picks.map(i=>[i.name,i.value]))
    box.replaceChildren()
    for(const l of items){
+    if(who&&who.value!=='Všichni'&&who.value!==l.author)continue
+    if(source&&source.value!=='Vše'&&!!l.thread!==(source.value==='Z rozhodnutí'))continue
     if(category.value!=='Všechny'&&l.area!==category.value||yr&&yr.value!=='Všechny'&&String(l.year)!==yr.value)continue
-    if(!norm([l.label,l.club,l.title,l.venue,l.area,l.problem,l.success,l.solution,l.tip,l.instructions].join(' ')).includes(norm(q.value.trim())))continue
+    if(!norm([l.label,l.club,l.author,l.title,l.venue,l.area,l.problem,l.success,l.solution,l.tip,l.instructions].join(' ')).includes(norm(q.value.trim())))continue
     const row=node(box,'article')
     if(task){
      node(row,'small',[l.area,l.club].filter(Boolean).join(' · '));node(row,'h4',l.label)
@@ -128,16 +144,23 @@ function chronicle06({parent,node,button,admin,send,stamp,decision,openThread}){
      node(row,'small',[l.year,l.venue,l.area,l.author,stamp(l.stamp)].filter(Boolean).join(' · '))
      node(row,'h4',l.title)
      for(const [k,label] of Object.entries({success:'Osvědčilo se',problem:'Problém',solution:'Řešení',tip:'Doporučení pro příště'})){
-      if(l[k]){node(row,'strong',label);node(row,'p',l[k])}
+      if(l[k]){
+       const block=node(row,'div')
+       if(k==='tip')block.className='tip07'
+       node(block,'strong',label);node(block,'p',l[k])
+      }
      }
      if(l.thread)button(row,'Zdrojová diskuse',()=>openThread(l.thread))
      if(l.author===data.account)button(row,'Upravit',()=>edit(l))
     }
     if(admin&&(task||l.year<2100))button(row,'Převzít do přípravy',()=>transfer(l,task?'task':'lesson'))
    }
+   total.textContent='Zobrazeno '+box.childElementCount+' z '+items.length
    if(!box.childElementCount)node(box,'p',items.length?'Žádná shoda.':task?'Zatím bez úkolů.':'Kronika čeká na první zkušenost.')
   }
-  q.oninput=category.onchange=list;if(yr)yr.onchange=list
+  q.oninput=list
+  for(const i of picks.slice(1))i.onchange=list
+  button(g,'Zrušit filtry',()=>{delete filters[mode];view()})
   list()
  }
  load()

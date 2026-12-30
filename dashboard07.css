@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07d.1 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07e · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -247,3 +247,33 @@ body.work07{padding-left:0}
 .print07 .tint07{background:#f1f5f9}
 .print07 .bar07{font:bold 13px Arial;color:white;background:#143653}
 .print07 .bar07 .cell07{padding-block:6px}
+
+/* Velín 07e · Spolupráce a kronika */
+#shared #consult06{min-width:0;overflow-wrap:anywhere}
+#consult06 .partner07{background:linear-gradient(115deg,#153b5c,#0b2137);border:1px solid #375d7a;border-radius:12px;padding:clamp(12px,2vw,22px);margin:10px 0 16px}
+#consult06 .partnerTitle07{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+#consult06 .partnerTitle07 small{flex:1 0 100%;font:bold 12px Arial;color:#ffdb81;letter-spacing:1.2px;margin:0}
+#consult06 .partnerTitle07 h3{margin:0 auto 0 0;font:italic 800 clamp(22px,3vw,30px)/1.15 var(--sport,Arial);color:white}
+#consult06 .partnerTitle07 span,#consult06 .counts07 span{color:#ffdc81;background:#0a1c30;border:1px solid #526478;padding:7px 12px;font:700 14px Arial;border-radius:8px}
+#consult06 .partnerTitle07 .live07{color:#98f1c8;border-color:#368771}
+#consult06 .counts07{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#consult06 .counts07 span{color:#bcdef6}
+#consult06 .quick07{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+#shared #consult06 .quick07 button{background:#0b2239;border:1px solid #416887;color:#e3f3ff;padding:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;min-width:0;text-align:left;font:bold 15px Arial}
+#shared #consult06 .quick07 button:hover{border-color:#ffdc81;background:#163a56}
+#consult06 .quick07 strong{font:bold 22px Arial;color:#ffdc81}
+#consult06 article[data-state=unread]{border-color:#ffdc81}
+#consult06 article[data-state=closed]{border-color:#64ddb1}
+#consult06 .tip07{padding:10px 14px;background:#0b2338;border-left:3px solid #79e7bd;margin-bottom:12px}
+#consult06 .tip07 p{margin-bottom:0}
+#consult06 .gridH button{align-self:end}
+#consult06 article[hidden]{display:none!important}
+#consult06 .searchG,#consult06 textarea{box-sizing:border-box;min-width:0}
+#consult06 :focus-visible{outline:2px solid #ffdc81;outline-offset:3px}
+@media(max-width:900px){#consult06 .quick07{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ #shared #consult06 .quick07 button{display:grid;padding:9px;font-size:14px}
+ #shared #consult06 .nav06 button{font-size:14px;padding:8px 5px}
+ #consult06 article{padding:12px}
+ #consult06 article button+button{margin-left:0}
+}
