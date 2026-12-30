@@ -28,7 +28,7 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'){
    const b=await payload(r,bulk?24576:manager?65536:2048)
    if(!bulk&&!['saveGroup','saveLodging'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
-   if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups'].includes(b.action))return reply(400)
+   if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
    if(b.action==='saveGroup'){
     if(!manager||b.account!==actor.id)return reply(403)
@@ -66,6 +66,21 @@ export async function onRequest({request:r,env}){
         !Number.isSafeInteger(x[1])||x[1]<1||typeof x[2]!=='string'||x[2].length>80)||
        new Set(items.map(x=>x[0])).size!==items.length)return reply(400)
     const saved=await fillGroups(...args,items)
+    return saved===items.length?reply(200,{saved}):reply(409)
+   }
+   if(b.action==='groupAssign'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    const {items,target,mode,rev}=b
+    if(!exact('items','account','target','mode','rev')||!Array.isArray(items)||!items.length||items.length>100||
+       !['single','lead'].includes(mode)||(mode==='single'&&items.length!==1)||
+       typeof target!=='string'||!target||target.length>128||!Number.isSafeInteger(rev)||rev<1||
+       items.some(x=>!Array.isArray(x)||x.length!==3||typeof x[0]!=='string'||!x[0]||x[0].length>128||
+        !Number.isSafeInteger(x[1])||x[1]<1||typeof x[2]!=='string'||!x[2].trim()||x[2].length>80)||
+       new Set(items.map(x=>x[0])).size!==items.length)return reply(400)
+    const keys=new Set(items.map(x=>x[2].trim().normalize('NFC').toLocaleLowerCase('cs')))
+    if(keys.size!==1)return reply(400)
+    if(!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_groups07'").first())return reply(409)
+    const saved=await assignMany(...args,items,target,null,{code:[...keys][0],rev,mode})
     return saved===items.length?reply(200,{saved}):reply(409)
    }
    if(b.action==='assignMany'){

@@ -820,12 +820,107 @@ function openGroup07(original){
  const date=d=>d.due?d.due.split('-').reverse().join('. '):'Bez termínu'
  const owner=d=>d.responsible?person(d.responsible):'Bez řešitele'
  const state=d=>labels[d.state]||d.state
- if(!tasks.length)node(list,'p','Skupina zatím nemá přiřazené úkoly.')
+ let dirty=false,opened=null
+ const roster=profile?[profile.lead,...profile.members].filter(id=>id&&staff.includes(id)):[]
+ const allowed=(d,id)=>roster.includes(id)&&source.people.some(p=>p.id===id&&(d.audience==='crew'||['admin','organizer'].includes(p.role)))
+ const vacant=tasks.filter(d=>eligible(d)&&!d.responsible)
+ const batch=vacant.filter(d=>allowed(d,profile?.lead))
+ function feedback(text){note.textContent=text}
+ async function assignFromGroup(rows,target,mode){
+  if(!writable||!rows.length||saving||dirty||!current()||busy||authBusy||editing){
+   feedback(dirty?'Nejdřív ulož změny skupiny.':'Obnov přehled a otevři skupinu znovu.');return
+  }
+  const many=mode==='lead'
+  const reset=rows.filter(d=>d.state!=='open').length
+  const warning=reset?' Do stavu Čeká se vrátí '+reset+' úkolů. U vrácených úkolů se vymaže důvod vrácení.':''
+  const yes=await HokejDialog.ask({article:many,scope:'Velín · TEST · '+name,
+   title:many?'Přiřadit úkoly vedoucímu?':'Změnit řešitele?',
+   text:(many?'Vedoucí skupiny '+person(target,true)+' převezme jen níže uvedené úkoly bez řešitele. Obsazené úkoly zůstanou beze změny.':rows[0].label)+warning,
+   rows:many?rows.map(d=>[date(d),d.label]):[['Dosavadní řešitel',owner(rows[0])],['Nový řešitel',person(target,true)]],
+   ok:many?'Přiřadit ('+rows.length+')':'Potvrdit přiřazení',cancel:'Zrušit'})
+  if(!dialog.isConnected)return
+  document.documentElement.classList.add('hz5locked')
+  if(!yes)return
+  if(!current()||dirty||busy||saving||authBusy||editing){feedback('Podklady se změnily. Obnov přehled.');return}
+  const y=body.scrollTop
+  saving=true;cancel.disabled=save.disabled=controls.disabled=true
+  feedback('Ukládám přiřazení…')
+  try{
+   const result=await call({action:'groupAssign',mode,target,account:source.account,rev:profile.rev,items:rows.map(d=>[d.id,d.version,d.workgroup])})
+   if(!dialog.isConnected)return
+   close()
+   notice='Přiřazeno úkolů · '+result.saved
+   HokejDialog.notify(notice)
+   if(await sync()&&data?.manager&&data.account===source.account&&el('groupOverview').open&&!document.querySelector('dialog[open]')){
+    openGroup07(original)
+    const next=document.querySelector('.groupDialog07 .bodyG3')
+    if(next)next.scrollTop=y
+   }
+  }catch(e){
+   if(!dialog.isConnected)return
+   if(e===401||e===403){close();await sync();return}
+   feedback(e===409?'Nic se neuložilo. Úkoly nebo skupina se změnily. Zavři detail a obnov přehled.':'Výsledek se nepodařilo ověřit. Obnov přehled.')
+  }finally{saving=false;cancel.disabled=save.disabled=controls.disabled=false}
+ }
+ const tools=node(body,'div');tools.className='batchG4'
+ if(writable&&vacant.length){
+  if(batch.length&&batch.length<=100){
+   button(tools,'Přiřadit vedoucímu ('+batch.length+')',()=>assignFromGroup(batch,profile.lead,'lead'))
+   node(tools,'small','Pouze neobsazené úkoly · '+person(profile.lead)+(batch.length<vacant.length?' · Mimo oprávnění vedoucího '+(vacant.length-batch.length):''))
+  }else node(tools,'small',!profile?.lead?'Pro hromadné přiřazení nejdřív ulož vedoucího skupiny.':batch.length?'Vyber nejvýše 100 úkolů v seznamu.':'Vedoucí nemá oprávnění k neobsazeným úkolům.')
+ }
+ function expand(d,row,toggle){
+  if(saving)return
+  const previous=opened
+  if(previous){previous.toggle.setAttribute('aria-expanded','false');previous.box.remove();opened=null}
+  if(previous?.toggle===toggle)return
+  const box=node(row,'section');box.className='taskG4'
+  opened={box,toggle};toggle.setAttribute('aria-expanded','true')
+  const info=node(box,'div','Načítám podrobnosti…');info.setAttribute('role','status')
+  const form=node(box,'div');form.className='assignG4'
+  const candidates=roster.filter(id=>id!==d.responsible&&allowed(d,id))
+  if(dirty)node(form,'small','Nejdřív ulož změny skupiny.')
+  else if(writable&&eligible(d)&&candidates.length){
+   const select=node(form,'select');select.setAttribute('aria-label','Nový řešitel')
+   select.add(new Option('Vyber řešitele…',''))
+   for(const id of candidates)select.add(new Option(person(id,true)+(id===profile.lead?' · vedoucí':''),id))
+   const apply=button(form,'Přiřadit',()=>assignFromGroup([d],select.value,'single'))
+   apply.disabled=true
+   select.onchange=()=>apply.disabled=!select.value
+  }else node(form,'small',!writable||!eligible(d)?'Tento úkol je pouze ke čtení.':!roster.length?'Nejdřív ulož vedoucího nebo členy skupiny.':'Ve skupině není další oprávněný řešitel.')
+  if(d.return_reason)node(box,'p','Důvod vrácení · '+d.return_reason)
+  call({action:'detail',account:source.account,id:d.id,before:null}).then(detail=>{
+   if(!box.isConnected)return
+   if(!current()||detail.version!==d.version){form.remove();info.textContent='Úkol se změnil. Obnov přehled.';return}
+   info.replaceChildren()
+   for(const [title,value] of [['Postup',detail.instructions],['Cíl',detail.goal],['Tip',detail.tip]]){
+    if(value){node(info,'b',title);node(info,'p',value)}
+   }
+   if(!info.childElementCount)info.textContent='Úkol nemá doplňující pokyny.'
+   const events=detail.events.filter(e=>e.body).slice(0,3)
+   if(events.length){
+    node(info,'b','Poslední poznámky')
+    for(const e of events)node(info,'p',e.author+' · '+e.body)
+   }
+  }).catch(e=>{
+   if(!box.isConnected)return
+   if(e===401||e===403){close();void sync();return}
+   info.textContent='Podrobnosti se nepodařilo načíst. Zavři a znovu otevři úkol.'
+  })
+ }
+ if(tasks.length){
+  const header=node(list,'header')
+  for(const label of ['Úkol','Řešitel','Termín','Stav'])node(header,'span',label)
+ }else node(list,'p','Skupina zatím nemá přiřazené úkoly.')
+ list.before(tools)
  for(const d of tasks){
   const row=node(list,'div')
-  node(row,'b',d.label);node(row,'span',owner(d));node(row,'span',date(d))
-  const status=node(row,'span',state(d))
-  if(deadline(d)==='late'){status.className='lateG3';status.textContent+=' · Po termínu'}
+  const toggle=button(row,'',()=>expand(d,row,toggle));toggle.className='rowG4'
+  toggle.setAttribute('aria-expanded','false')
+  node(toggle,'b',d.label);node(toggle,'span',owner(d))
+  const due=node(toggle,'span',date(d));due.className='dueG4 '+deadline(d)
+  const status=node(toggle,'span',state(d));status.className='statusG4 '+d.state
+  if(deadline(d)==='late')due.textContent+=' · Po termínu'
  }
  const foot=node(dialog,'div');foot.className='footG3'
  const note=node(foot,'span');note.setAttribute('role','status')
@@ -872,7 +967,9 @@ function openGroup07(original){
   }finally{saving=false;save.disabled=cancel.disabled=controls.disabled=false}
  })
  save.hidden=!writable
- body.oninput=()=>{
+ controls.oninput=()=>{
+  dirty=true
+  for(const b of body.querySelectorAll('.batchG4 button,.assignG4 select,.assignG4 button'))b.disabled=true
   if(url){URL.revokeObjectURL(url);url=null;foot.querySelector('a')?.replaceWith(pdf)}
   pdf.disabled=true;note.textContent='Před exportem ulož změny.'
  }
@@ -1461,7 +1558,7 @@ async function call(body,path='/api/velin/2027'){
  try{
   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
     ...(!body?{headers:{'X-Velin-Workspace':'05d'}}:{}),
-    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(['assignMany','fillGroups'].includes(body.action)?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(['assignMany','fillGroups','groupAssign'].includes(body.action)?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw res.status
   return await res.json()
  }finally{clearTimeout(timer)}

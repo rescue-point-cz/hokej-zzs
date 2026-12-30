@@ -66,14 +66,20 @@ export function advance(db,subject,year,id,version,next,reason=null){
 }
 
 // Null preserves the existing field. Check the entire selection in the same statement.
-export async function assignMany(db,subject,year,items,account,group){
+export async function assignMany(db,subject,year,items,account,group,profile=null){
+ // Bind the current roster, task group and unassigned status in the same write.
+ const guard=profile?`AND d.workgroup=p.original AND d.responsible IS NOT ?4
+  AND (?8='single' OR d.responsible IS NULL)
+  AND EXISTS(SELECT 1 FROM velin_groups07 g WHERE g.year=?2 AND g.code=?6 AND g.rev=?7
+   AND (g.lead=?4 OR (?8='single' AND EXISTS(SELECT 1 FROM json_each(g.members) WHERE value=?4))))`:''
  const selection=JSON.stringify(items)
  const stmt=db.prepare(`WITH picked AS MATERIALIZED (
-  SELECT json_extract(value,'$[0]') AS id,json_extract(value,'$[1]') AS version FROM json_each(?3)
+  SELECT json_extract(value,'$[0]') AS id,json_extract(value,'$[1]') AS version,json_extract(value,'$[2]') AS original FROM json_each(?3)
  ), eligible AS MATERIALIZED (
   SELECT d.id FROM duties d JOIN picked p ON d.id=p.id AND d.version=p.version
   JOIN duty_templates t ON t.id=d.template
   WHERE d.year=?2 AND d.team IS NULL AND d.state IN ('open','accepted','returned')
+  ${guard}
   AND (?4 IS NULL OR EXISTS (SELECT 1 FROM users u JOIN velin_roles a ON u.id=a.account
     WHERE a.year=?2 AND u.active=1 AND u.id=?4 AND
     (a.role IN ('admin','organizer') OR (t.audience='crew' AND a.role IN ('sport','finance','crew')))))
@@ -83,7 +89,7 @@ export async function assignMany(db,subject,year,items,account,group){
  return_reason=CASE WHEN ?4 IS NULL OR responsible IS ?4 THEN return_reason END,version=version+1
  WHERE year=?2 AND ${admin} AND ${editable} AND id IN (SELECT id FROM eligible)
  AND (SELECT count(*) FROM eligible)=json_array_length(?3)`)
- .bind(subject,year,selection,account,group?.trim()??null)
+ .bind(subject,year,selection,account,group?.trim()??null,...(profile?[profile.code,profile.rev,profile.mode]:[]))
  const audit=db.prepare(`INSERT INTO audit_log(year,actor,action,object_id)
  SELECT ?2,u.id,'duties.assign',json_extract(j.value,'$[0]') FROM users u,json_each(?3) j
  WHERE u.subject=?1 AND changes()=json_array_length(?3)`).bind(subject,year,selection)

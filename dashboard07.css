@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 07g.3 · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 07g.4 · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -349,4 +349,32 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .groupDialog07 .dutiesG3 b{grid-column:1/-1}
 .groupDialog07 .footG3 span{flex-basis:100%}.groupDialog07 .footG3 span:empty{display:none}
 .groupDialog07 .footG3 button,.groupDialog07 .footG3 a{flex:auto;font-size:13px;padding:7px}
+}
+.groupDialog07 .batchG4,.groupDialog07 .assignG4{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.groupDialog07 .batchG4:not(:empty){margin:0 0 14px;color:#c3def0}
+.groupDialog07 .batchG4 button,.groupDialog07 .assignG4 button{background:#183c59;border-color:#6292b1;color:#def3ff}
+.groupDialog07 .dutiesG3>div{display:block;padding:0}
+.groupDialog07 .dutiesG3>header,.groupDialog07 button.rowG4{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;align-items:center;text-align:left;width:100%;padding:12px;border:0;border-radius:0;font:14px/1.45 Arial;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+.groupDialog07 .dutiesG3>header{background:#163652;color:#ffdf83;font-weight:bold}
+.groupDialog07 button.rowG4{background:transparent;color:#cde2f3}
+.groupDialog07 button.rowG4:hover,.groupDialog07 button.rowG4[aria-expanded=true]{background:#153552}
+.groupDialog07 button.rowG4 b:before{content:'▸ ';color:#8edcff}
+.groupDialog07 button.rowG4[aria-expanded=true] b:before{content:'▾ '}
+.groupDialog07 .statusG4{color:#c3dcf1;font-weight:bold}
+.groupDialog07 .statusG4.verified{color:#80efc4}
+.groupDialog07 .statusG4.accepted{color:#89d7ff}
+.groupDialog07 .statusG4.submitted,.groupDialog07 .dueG4.soon,.groupDialog07 .dueG4.today{color:#ffdc81}
+.groupDialog07 .statusG4.returned,.groupDialog07 .dueG4.late{color:#ff9d9f;font-weight:bold}
+.groupDialog07 .statusG4.skipped{color:#a7bac9}
+.groupDialog07 .taskG4{padding:14px;background:#081c30;border-left:3px solid #78c8ec}
+.groupDialog07 .taskG4 p{margin:4px 0 12px;white-space:pre-line}
+.groupDialog07 .assignG4{margin-top:12px}
+.groupDialog07 .assignG4 select{flex:1 1 200px;min-width:0;margin:0}
+@media(max-width:660px){
+.groupDialog07 .dutiesG3>header{display:none}
+.groupDialog07 button.rowG4{grid-template-columns:1fr 1fr;gap:6px;padding:12px 6px}
+.groupDialog07 button.rowG4>span:before{display:block;color:#a8c1d9;font-size:12px;font-weight:400}
+.groupDialog07 button.rowG4>span:nth-child(2):before{content:'Řešitel'}
+.groupDialog07 button.rowG4 .dueG4:before{content:'Termín'}
+.groupDialog07 button.rowG4 .statusG4:before{content:'Stav'}
 }
