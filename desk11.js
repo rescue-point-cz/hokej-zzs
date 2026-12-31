@@ -334,6 +334,24 @@ function desk11({box,data,invalidate,node,button,call,model}){
   })
   if(!sim)button(head,'Generálka celého turnaje',startTour).classList.add('go11')
   node(top,'small',sim?'Zkouška zůstane jen tady. Ukončením nebo obnovením stránky se smaže.':!s?'Pro zápis přihlášených týmů nejprve potvrď a uzamkni rozpis v Losovacím centru. Zatím můžeš vyzkoušet modelový zápis.':'Každou změnu ukládáme do TESTU. První zahájené utkání trvale zablokuje odemčení tohoto rozpisu.')
+  if(!tour&&typeof pad13==='function'){
+   if(!sim){
+    let saved=false
+    try{saved=!!localStorage.getItem('hokej13.demo')}catch{}
+    button(head,saved?'Pokračovat u stolku · generálka':'Vyzkoušet stolek · iPad',()=>{
+     const practice={records:{1:step11(null,'start',true,null,practice13())},rules:s?.rules||preset12('clean')}
+     pad13({board:top,data,s:practice,m:{no:1},pair:['HC Ledoví medvědi','HC Rysi'],sim:true,call,node,button,practice:true,close:()=>render()})
+    }).classList.add('go11')
+    if(saved)button(head,'Smazat zkoušku stolku',()=>{
+     if(confirm('Smazat pouze zkušební zápas Medvědi – Rysi?')){localStorage.removeItem('hokej13.demo');render()}
+    })
+    for(const g of s?.games||[]){
+     try{
+      if(localStorage.getItem(padKey13(data,s,g.no)))button(head,'Místní zápis · #'+g.no,()=>{tables=false;selected=g.no;day=g.day;render();host.querySelector('.open13')?.click()})
+     }catch{}
+    }
+   }
+  }
   screens(top)
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
@@ -573,6 +591,19 @@ function desk11({box,data,invalidate,node,button,call,model}){
   const note=node(board,'small',error||(!sim&&stale?'Zkontroluj uložený stav tlačítkem Obnovit.':m.blocked?'':r.v?(sim?'V modelu':'Uloženo v TESTU')+' · změna '+r.v:'Zkontroluj oba týmy před zahájením.'))
   note.setAttribute('role','status')
   if(error)note.className='issue11'
+  if(!tour&&typeof pad13==='function'&&!m.blocked&&r.v){
+   let pending=false
+   try{pending=!sim&&!!localStorage.getItem(padKey13(data,s,m.no))}catch{}
+   if(active||pending){
+    if(pending)board.querySelectorAll('button').forEach(b=>b.disabled=true)
+    const open=button(controls,'Stolek · iPad',()=>pad13({board,data,s,m,pair,sim,call,node,button,close:bad=>{
+     if(bad&&!sim){invalidate();stale=true;error='Obnov zápis a zkontroluj místní změny.'}
+     render()
+    }}))
+    open.className='open13 go11'
+    if(pending)return
+   }
+  }
   eventsPanel()
   function eventsPanel(){
    if(!r.v||m.blocked)return

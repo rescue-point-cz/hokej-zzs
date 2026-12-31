@@ -1,6 +1,6 @@
 import {standings11,decision11} from './standings11.mjs'
 import {sheets09} from './teams06.mjs'
-import {step11,finish12} from './score11.mjs'
+import {step11,finish12,padStep13} from './score11.mjs'
 export async function setup11(db){
  await db.prepare(`CREATE TABLE IF NOT EXISTS velin_reports11(
  year INTEGER,rev INTEGER,game INTEGER,v INTEGER,body TEXT,op TEXT,actor TEXT,stamp INTEGER,
@@ -46,10 +46,10 @@ export async function record11(db,b,s,hash,admin){
  if(!prev?.squads){
   const sheets=await sheets09(db,{id:account},true)
   squads=m.pair.map(team=>(sheets.find(t=>t.id==='reg:'+team&&t.state==='approved')?.players||[])
-   .map(({name,num,pos})=>({name,num,pos})))
+   .map(({name,num,pos,captain})=>({name,num,pos,...(captain?{captain:true}:{})})))
  }
  if(!finish12(desk.rules,m,prev,op,b.event))return 400
- const next=op==='order'?decision11(table,prev,b.event):step11(prev,op==='advance'?'start':op,admin,b.event,squads)
+ const next=op==='pad13'?padStep13(prev,b.event,desk.rules,m):op==='order'?decision11(table,prev,b.event):step11(prev,op==='advance'?'start':op,admin,b.event,squads)
  if(next&&op==='end'){next.finished=next.v;if(b.event)next.sn=b.event}
  if(next&&op==='advance')next.eligibility=chart.frozen?Object.values(records).find(x=>x.eligibility).eligibility:extras
  if(!next)return 400

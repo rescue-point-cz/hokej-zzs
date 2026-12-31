@@ -1,0 +1,263 @@
+function padKey13(data,s,no){
+ return 'hokej13.2027.'+encodeURIComponent(data.account)+'.'+s.rev+'.'+no
+}
+function practice13(){
+ return ['Ledoví medvědi','Rysi'].map((team,i)=>{
+  const nums=i?[1,2,4,6,8,11,13,15,17,19,20,24,28,35,55,88]:[1,3,5,7,9,10,12,14,16,18,21,23,26,33,44,81]
+  const names=i?'Čech Marek Malý Liška Černý Bláha Šimek Polák Kovář Vlček Němec Kohout Janda Beran Ježek Vlk':'Led Král Novák Veselý Nový Adámek Mráz Jelínek Říha Holý Dvořák Sníh Vaněk Havel Matějka Bílý'
+  return nums.map((num,j)=>({num,pos:j===0||j===13?'G':j<7?'D':'F',captain:j===2,name:names.split(' ')[j]}))
+ })
+}
+function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
+ const wrap=node(board,'section');wrap.className='pad13'
+ wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','Zapisovatelský stolek')
+ const key=practice?'hokej13.demo':padKey13(data,s,m.no)
+ const sides=['home','away'],teams=pair.map(x=>x.replace(/^HC /,''))
+ const part=(p,c,t='')=>{const el=node(p,'div',t);el.className=c;return el}
+ const btn=(p,t,fn,c='')=>{const b=button(p,t,fn);b.className=c;return b}
+ const title=e=>({goal:'Gól',penalty:'Trest',keeper:'Brankář',delete:'Odebrat'})[e.kind]
+ const player=(i,n)=>r.squads[i].find(x=>x.num===n)
+ const name=(i,n)=>n==null?'—':'#'+n+' '+(player(i,n)?.name||'').split(' ').pop()
+ const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+ let r=s.records[m.no],queue=[],draft=null,raw=null,fault='',sending=false,again=0,paintTime,notice,guard=0
+ const valid=()=>wrap.isConnected&&Date.now()<data.expires*1000
+ const save=()=>{
+  if(sim&&!practice)return true
+  try{
+   if(localStorage.getItem(key)!==raw)throw Error()
+   const value=practice?{r,draft}:queue.length||draft?{queue,draft,v:r.v}:null
+   const next=value?JSON.stringify(value):null
+   if(next)localStorage.setItem(key,next);else localStorage.removeItem(key)
+   raw=next;return true
+  }catch{fault='Změna v jiném okně nebo nedostupná paměť. Obnov zápis.';return false}
+ }
+ try{
+  if(!sim||practice)raw=localStorage.getItem(key)
+  if(raw){
+   const saved=JSON.parse(raw)
+   draft=saved.draft
+   if(practice)r=saved.r
+   else{
+    queue=saved.queue
+    if(queue[0]?.packet.id===r.padId&&queue[0].v+1===r.v)queue.shift()
+    for(const a of queue){
+     const next=a.v===r.v&&padStep13(r,a.packet,s.rules,m)
+     if(!next)throw Error()
+     r=next
+    }
+    if(saved.v!==r.v)throw Error()
+    save()
+   }
+  }
+ }catch{fault='Jiná verze zápisu. Místní změny čekají na kontrolu.'}
+ function status(){
+  if(!notice)return
+  notice.textContent=fault|| (sim?(practice?'Generálka · v zařízení':'Generálka · do zavření'):
+   queue.length?(sending?'Ukládám':'V zařízení')+' · '+queue.length: navigator.onLine?'✓ Synchronizováno':'Offline · v zařízení')
+  notice.classList.toggle('warn13',!!fault||!sim&&(!navigator.onLine||queue.length>0))
+ }
+ async function flush(){
+  if(!valid()||fault||sim||sending||!queue.length||!navigator.onLine||Date.now()<again)return
+  sending=true;status()
+  const a=queue[0]
+  try{
+   let res
+   try{
+    res=await call({action:'record11',account:data.account,rev:s.rev,game:m.no,v:a.v,op:'pad13',event:a.packet})
+   }catch(code){
+    if(code!==409)throw code
+    // A disconnected client may have missed the acknowledgement for its own write.
+    const snapshot=await call()
+    if(snapshot.account!==data.account||snapshot.desk11?.rev!==s.rev)throw code
+    res={record:snapshot.desk11.records[m.no]}
+   }
+   if(!valid())return
+   if(res.record?.padId!==a.packet.id||res.record.v!==a.v+1)throw 409
+   queue.shift();s.records[m.no]=res.record
+   if(!queue.length)r=res.record
+   save()
+  }catch(code){
+   if([400,401,403,409].includes(code))fault='Zápis pozastaven · obnov data a zkontroluj změny'
+   again=Date.now()+5000
+  }finally{sending=false;status();if(valid()&&fault)draw()}
+  if(valid()&&!fault&&queue.length)void flush()
+ }
+ function commit(op,value=null){
+  if(!valid()||fault)return
+  const packet={op,value,id:uid(),at:Date.now()}
+  const next=padStep13(r,packet,s.rules,m)
+  if(!next){notice.textContent='Zkontroluj čas části a údaje';return}
+  const before=r,old=draft
+  if(!sim)queue.push({v:r.v,packet})
+  r=next;draft=null
+  if(!save()){r=before;draft=old;if(!sim)queue.pop()}
+  else if(sim)s.records[m.no]=r
+  guard=Date.now()+300
+  draw();void flush()
+ }
+ function edit(d){draft=d;save();draw()}
+ function start(i,kind){
+  if(draft||Date.now()<guard)return
+  edit({kind,i,id:0,time:format11(elapsed11(r)),nums:[],minutes:2,reason:'',confirmed:false})
+ }
+ function pick(i,num){
+  if(!draft||draft.i!==i)return
+  const a=draft.nums
+  if(a.includes(num))a.splice(a.indexOf(num),1)
+  else if(draft.kind!=='goal')draft.nums=[num]
+  else if(a.length<3)a.push(num)
+  edit(draft)
+ }
+ function last(){
+  const e=r.events.at(-1)
+  if(!e)return
+  edit({...e,i:sides.indexOf(e.side),nums:[e.player,...e.assists||[]].filter(n=>n!=null)})
+ }
+ function form(p){
+  const d=draft
+  if(!d){
+   const e=r.events.at(-1)
+   part(p,'hint13',e?e.time+' · '+title(e)+' · '+teams[sides.indexOf(e.side)]+' '+name(sides.indexOf(e.side),e.player):'Vyber gól nebo trest u týmu.')
+   const row=part(p,'line13')
+   btn(row,'Srovnat čas',()=>edit({kind:'clock',time:format11(elapsed11(r))}))
+   if(r.state==='live')btn(row,'Přestávka',()=>commit('pause'))
+   else{
+    btn(row,'Pokračovat',()=>commit('resume'))
+    if(r.period<(s.rules?.periods||3))btn(row,'Další část',()=>edit({kind:'next'}))
+   }
+   if(e)btn(p,'↶ Opravit poslední událost',last)
+   return
+  }
+  const line=part(p,'line13')
+  if(['next','delete'].includes(d.kind)){
+   part(line,'',d.kind==='next'?'Začít další část?':'Odebrat událost ze zápisu?')
+   btn(p,'Potvrdit',()=>d.kind==='next'?commit('next'):commit('event',{kind:'delete',id:d.id}),'yes13')
+   btn(p,'Zrušit',()=>edit(null));return
+  }
+  part(line,'head13',d.kind==='clock'?'Čas v hale':title(d)+' · '+teams[d.i])
+  const t=node(line,'input');t.value=d.time;t.maxLength=5;t.setAttribute('aria-label','Čas MM:SS')
+  t.oninput=()=>{d.time=t.value;d.confirmed=false;save();if(check)check.checked=false}
+  let check
+  const [n,...assists]=d.nums||[]
+  if(d.kind==='goal'){
+   part(p,'','Střelec · '+(n==null?'Vyber vpravo →':name(d.i,n)))
+   part(p,'hint13','Asistence · '+(assists.map(x=>name(d.i,x)).join(', ')||'Vyber vpravo nebo vynech'))
+   const l=node(p,'label');check=node(l,'input');check.type='checkbox';check.checked=!!d.confirmed
+   l.append(' Čas ověřen v hale');check.onchange=()=>{d.confirmed=check.checked;save()}
+  }else if(d.kind==='penalty'){
+   const row=part(p,'line13')
+   part(row,'',n==null?'Hráč →':'#'+n)
+   for(const v of [1,2,5,10,20])btn(row,v+'′',()=>edit({...d,minutes:v}),d.minutes===v?'yes13':'')
+   const reason=node(p,'select');reason.setAttribute('aria-label','Provinění')
+   for(const v of new Set(['','Podražení','Hákování','Držení','Sekání','Nedovolené bránění','Hrubost','Vysoká hůl','Krosček','Napadení','Příliš mnoho hráčů','Nesportovní chování',d.reason]))reason.add(new Option(v||'Vyber provinění',v))
+   reason.value=d.reason;reason.onchange=()=>edit({...d,reason:reason.value})
+  }else if(d.kind==='keeper')part(p,'',name(d.i,n))
+  const actions=part(p,'line13')
+  btn(actions,'Zrušit',()=>edit(null))
+  if(d.id)btn(actions,'Odebrat',()=>edit({kind:'delete',id:d.id}))
+  const ok=btn(actions,d.id?'Uložit':d.kind==='goal'?'Potvrdit gól':d.kind==='clock'?'Nastavit':'Potvrdit trest',()=>{
+   if(!/^\d{2}:[0-5]\d$/.test(d.time)){notice.textContent='Zadej čas MM:SS';return}
+   if(d.kind==='clock')return commit('setClock',d.time)
+   const e={kind:d.kind,id:d.id,time:d.time,side:sides[d.i],player:n??null}
+   if(d.kind==='goal')Object.assign(e,{assists,confirmed:d.confirmed})
+   if(d.kind==='penalty')Object.assign(e,{minutes:d.minutes,reason:d.reason})
+   commit('event',e)
+  },'yes13')
+  ok.disabled=d.kind!=='clock'&&(n==null||d.kind==='penalty'&&!d.reason)
+ }
+ function draw(){
+  wrap.replaceChildren()
+  const bar=part(wrap,'bar13')
+  part(bar,'brand13','HOKEJ ZZS')
+  part(bar,'','ZAPISOVATEL · #'+m.no)
+  notice=part(bar,'');notice.setAttribute('role','status');status()
+  btn(bar,'Zpět',()=>{
+   if(!fault&&(queue.length||sending)){
+    if(!confirm('V zařízení čeká na odeslání '+queue.length+' změn. Odejdeš ze stolku? Synchronizace se obnoví až po jeho otevření.'))return
+    wrap.remove();close(true);return
+   }
+   if(!fault&&draft){notice.textContent='Nejdřív dokonči nebo zruš změnu';return}
+   wrap.remove();close(!!fault)
+  })
+  if(fault){
+   const log=part(wrap,'review13')
+   part(log,'',fault+' · Nic dalšího se neodesílá. Vrať se zpět a obnov Velín.')
+   for(const {packet} of queue){
+    const e=packet.value
+    part(log,'',packet.op==='event'?[title(e),e.time,e.side,e.player,e.assists?.join(', '),e.minutes,e.reason].join(' · '):packet.op+' '+(e||''))
+   }
+   if(draft)part(log,'','Rozpracováno · '+draft.kind+' '+(draft.time||'')+' '+(draft.nums||[]))
+   if(!sending&&raw)btn(log,'Zahodit místní kopii…',()=>{
+    if(confirm('Opravdu zahodit neodeslané změny z tohoto zařízení?')&&localStorage.getItem(key)===raw){
+     localStorage.removeItem(key);wrap.remove();close(true)
+    }
+   })
+   paintTime=null;return
+  }
+  const left=part(wrap,'left13')
+  const score=part(left,'score13')
+  teams.forEach((name,i)=>part(score,'club13 '+sides[i],name))
+  part(score,'big13',r.home+' : '+r.away)
+  part(score,'period13',r.period+'. '+(s.rules?.periods===2?'POLOČAS':'TŘETINA')+(r.state==='pause'?' · PŘESTÁVKA':''))
+  const timer=part(score,'time13')
+  const out=part(timer,'')
+  const run=r.timer?.since!=null
+  const pause=btn(timer,run?'Ⅱ':'▶',()=>commit(run?'stopClock':'runClock'))
+  pause.setAttribute('aria-label',run?'Zastavit čas':'Spustit čas');pause.disabled=r.state!=='live'
+  const controls=part(left,'actions13')
+  for(const kind of ['goal','penalty'])sides.forEach((side,i)=>{
+   const b=btn(controls,kind==='goal'?'+ GÓL':'+ TREST',()=>start(i,kind),side+' '+kind)
+   b.setAttribute('aria-label',b.textContent+' '+teams[i])
+   b.disabled=!!draft||!r.squads[i].length
+  })
+  form(part(left,'form13'+(draft?' editing13':'')))
+  const right=part(wrap,'right13'),counters=[]
+  r.squads.forEach((players,i)=>{
+   const section=part(right,'team13 '+sides[i])
+   part(section,'head13',pair[i])
+   if(!players.length){part(section,'','Bez schválené soupisky · použij běžný zápis');return}
+   const grid=part(section,'grid13')
+   grid.style.setProperty('--cols',players.length>20?6:players.length>16?5:4)
+   for(const x of [...players].sort((a,b)=>a.num-b.num)){
+    const index=draft?.i===i?draft.nums?.indexOf(x.num):-1
+    const b=btn(grid,'',()=>pick(i,x.num))
+    b.disabled=draft?.i!==i||draft.kind==='keeper'&&x.pos!=='G'
+    b.setAttribute('aria-pressed',String(index>=0))
+    b.setAttribute('aria-label',teams[i]+' '+x.num+' '+x.name)
+    node(b,'strong',String(x.num))
+    node(b,'small',x.name.split(' ').pop())
+    const badge=node(b,'span',index>=0?(draft.kind==='goal'?['G','A1','A2'][index]:'✓'):x.pos==='G'?'B':x.captain?'C':'')
+    const penalties=r.events.filter(e=>e.kind==='penalty'&&e.player===x.num&&e.side===sides[i]&&e.time)
+    if(penalties.length&&index<0)counters.push({badge,base:badge.textContent,penalties})
+   }
+  })
+  paintTime=()=>{
+   const elapsed=elapsed11(r),limit=s.rules?.minutes*60000
+   out.textContent=format11(elapsed)
+   out.className=elapsed>=limit?'warn13':''
+   for(const {badge,base,penalties} of counters){
+    let left=0
+    for(const e of penalties){
+     const [a,b]=e.time.split(':').map(Number)
+     if(e.period!==r.period&&!limit)continue
+     left=Math.max(left,(a*60+b+60*e.minutes)*1000-elapsed-(r.period-e.period)*(limit||0))
+    }
+    badge.textContent=left?'~'+format11(left):base
+   }
+  }
+  paintTime()
+ }
+ if(practice&&!fault)save()
+ draw();void flush()
+ const ticker=setInterval(()=>{
+  if(!valid()){clearInterval(ticker);wrap.remove();return}
+  paintTime?.();if(!fault&&queue.length)void flush()
+ },400)
+ const online=()=>{again=0;status();void flush()}
+ window.addEventListener('online',online);window.addEventListener('offline',status)
+ const obs=new MutationObserver(()=>{
+  if(wrap.isConnected)return
+  obs.disconnect();clearInterval(ticker);window.removeEventListener('online',online);window.removeEventListener('offline',status)
+ })
+ obs.observe(document.body,{childList:true,subtree:true})
+}

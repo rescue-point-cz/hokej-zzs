@@ -452,6 +452,21 @@ const [left11,right11]=frozen.lock.schedule.games[1].pair
 const sheet11=(team,state)=>sql.prepare('INSERT OR REPLACE INTO velin_rosters09 VALUES(?,1,?)').run(team,JSON.stringify({state,note:'PRIVATE',players:[...lineup,{name:'Zero',num:0,pos:'F'},{name:'Two',num:2,pos:'F'}]}))
 sheet11(left11,'approved');sheet11(right11,'sent')
 const open11=(await admin(cmd11('start',0,{game:2}))).record
+sql.exec('SAVEPOINT padtest')
+const tablet=(v,value,status=200)=>admin(cmd11('pad13',v,{game:2,event:{id:String(v).padStart(32,'0'),op:'event',value,at:Date.now()}}),status)
+const goal13={kind:'goal',side:'home',id:0,player:0,time:'04:59',assists:[7,2],confirmed:true}
+await tablet(1,{...goal13,assists:[0]},400)
+await tablet(1,{...goal13,side:'away'},400)
+const p13=(await tablet(1,goal13)).record
+assert.equal(p13.home,1)
+assert.equal(p13.events[0].player,0)
+assert.equal(p13.v,2)
+await tablet(1,goal13,409)
+const correction=(await tablet(2,{...goal13,id:2,player:7,assists:[]})).record
+assert.equal(correction.home,1)
+assert.equal(correction.events[0].player,7)
+assert.equal((await tablet(3,{kind:'delete',id:2})).record.home,0)
+sql.exec('ROLLBACK TO padtest; RELEASE padtest')
 assert.equal(open11.squads[1].length,0)
 assert.equal(open11.squads[0].length,4)
 assert(!JSON.stringify(open11).includes('PRIVATE'))

@@ -44,7 +44,7 @@ export async function onRequest({request:r,env}){
    }
    if(b.action==='record11'){
     if(!scorer||b.account!==actor.id)return reply(403)
-    if(!exact('account','rev','game','v','op',...((['event','order','advance','setClock'].includes(b.op)||(['home+','away+','end'].includes(b.op)&&Object.hasOwn(b,'event')))?['event']:[])))return reply(400)
+    if(!exact('account','rev','game','v','op',...((['event','order','advance','setClock','pad13'].includes(b.op)||(['home+','away+','end'].includes(b.op)&&Object.hasOwn(b,'event')))?['event']:[])))return reply(400)
     const result=await record11(db,b,await readSchedule10(db),await cookieHash(r),roles.some(x=>x.role==='admin'))
     return typeof result==='number'?reply(result):reply(200,{record:result})
    }

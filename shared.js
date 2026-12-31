@@ -2353,6 +2353,7 @@ async function call(body,path='/api/velin/2027'){
  }finally{clearTimeout(timer)}
 }
 async function sync(body,entering=false){
+ if(!body&&document.querySelector?.('.pad13'))return
  if(root.hidden||busy||editing||document.hidden||authBusy)return
  const wasSignedIn=!refreshTop.hidden||!!paused
  const seq=++sequence

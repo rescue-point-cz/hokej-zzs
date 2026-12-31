@@ -120,3 +120,23 @@ export function summary12(r){
   ' · rozbruslení '+r.warmup+' min · přestávka '+r.interval+' min · V/R/P '+[r.win,r.draw,r.loss].join('/')+
   (r.sn==='none'?' · bez nájezdů':' · nájezdy '+(r.sn==='all'?'vždy při remíze':'o umístění')+' '+r.snWin+'/'+r.snLoss)
 }
+
+// One version per confirmed pad action, including a goal with its scorer.
+export function padStep13(prev,packet,rules,game,now=Date.now()){
+ if(!prev||!['live','pause'].includes(prev.state)||!packet||Object.keys(packet).sort().join()!=='at,id,op,value')return null
+ const {id,op,value,at}=packet
+ if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)||prev.padId===id||!Number.isSafeInteger(at)||at<0||at>now+120000)return null
+ if(!['event','stopClock','runClock','setClock','pause','resume','next'].includes(op)||!finish12(rules,game,prev,op,value))return null
+ if(op==='event'&&(!value||typeof value!=='object'))return null
+ if(op!=='event'&&op!=='setClock'&&value!==null)return null
+ let base=prev,e=value
+ if(op==='event'&&e.kind==='goal'&&e.id===0){
+  if(!['home','away'].includes(e.side)||!validTime11(e.time)||e.player===null)return null
+  const raised=step11(prev,e.side+'+',false,e.time,undefined,at)
+  if(!raised)return null
+  base={...raised,v:prev.v}
+  e={...e,id:raised.v}
+ }
+ const result=step11(base,op,false,e,undefined,at)
+ return result?{...result,padId:id}:null
+}
