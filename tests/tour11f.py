@@ -52,6 +52,7 @@ with sync_playwright() as pw:
     hall = context.new_page()
     hall.goto(page.locator('.relay11 a').last.evaluate('a=>a.href'))
     hall.locator('.digits').wait_for()
+    assert not page.locator('.recap11').count()
     click('Vhodit první buly')
     page.get_by_text('Spustit boje o umístění', exact=True).wait_for()
     assert '18 / 30' in page.inner_text('.tour11')
@@ -61,6 +62,9 @@ with sync_playwright() as pw:
     click('Spustit boje o umístění')
     page.get_by_text('Vyhlásit vítěze', exact=True).wait_for()
     assert '30 / 30' in page.inner_text('.tour11')
+    assert '30 utkání · 105 gólů' in page.inner_text('.recap11')
+    assert 'HC Orli' in page.inner_text('.recap11')
+    assert page.get_by_text('Výsledky do PDF').is_visible()
     click('Statistiky hráčů')
     assert page.locator('.tiles11d strong').all_text_contents() == ['30', '105', '0', '0']
     assert not hall.locator('.podium11').count()
@@ -69,6 +73,7 @@ with sync_playwright() as pw:
     assert hall.locator('.place11').count() == 3
     assert 'HC Orli' in hall.locator('.place11').nth(1).inner_text()
     click('Od začátku')
+    assert not page.locator('.recap11').count()
     hall.get_by_text('VS', exact=True).wait_for()
     click('Ukončit generálku')
     hall.get_by_text('Generálka není připojená').wait_for()

@@ -94,6 +94,77 @@ function desk11({box,data,invalidate,node,button,call,model}){
   if(tour?.awards&&view.complete)view.awards=true
   return view
  }
+ function recap11(panel,row,chart,label){
+  const source=sim
+  const {games,groups,bands}=chart
+  const {players,keepers,summary}=stats11(games,source.records)
+  const places=bands.flatMap(t=>t.rows).sort((a,b)=>a.rank-b.rank)
+  const total=id=>groups.concat(bands).flatMap(t=>t.rows).filter(x=>x.id===id)
+    .reduce((a,x)=>({w:a.w+x.w,d:a.d+x.d,l:a.l+x.l,gf:a.gf+x.gf,ga:a.ga+x.ga}),{w:0,d:0,l:0,gf:0,ga:0})
+  const scorers=players.filter(p=>p.goals>0||p.assists>0)
+  const leaders=scorers.filter(p=>p.points===scorers[0].points&&p.goals===scorers[0].goals)
+  const describe=p=>p.name+' · '+label(p.team)
+  const summaryBox=part(panel,'recap11')
+  node(summaryBox,'strong','Souhrn generálky · '+summary.games+' utkání · '+summary.goals+' gólů')
+  node(summaryBox,'span','Vítěz · '+label(places[0].id))
+  if(leaders.length)node(summaryBox,'span','V čele bodování · '+leaders.map(describe).join(', ')+' · '+leaders[0].points+' b.')
+  const status=node(summaryBox,'small')
+  status.setAttribute('role','status')
+  const download=button(row,'Výsledky do PDF',async()=>{
+   const active=()=>download.isConnected&&source===sim&&source.records===tour?.frames.at(-1).records
+   if(!active()||download.disabled)return
+   download.disabled=true;status.textContent='Připravuji výsledkovou listinu…'
+   const paper=node(document.body,'div')
+   paper.className='print07 recapPaper11';paper.setAttribute('aria-hidden','true')
+   try{
+    await document.fonts.ready
+    if(!active())return
+    const doc=tournamentPaper07(paper,{title:'VÝSLEDKY TURNAJE',event:'Hokej ZZS 2027 · Kapka Resort',dates:'GENERÁLKA · FIKTIVNÍ TÝMY'})
+    const record=x=>[x.w+' / '+x.d+' / '+x.l,x.gf+' : '+x.ga]
+    doc.cards([['TÝMY',places.length,'blue07'],['UTKÁNÍ',summary.games,'green07'],['GÓLY',summary.goals,'blue07']])
+    doc.table('Konečné pořadí',['Tým','V / R / P','Skóre','Místo'],places.map(x=>[label(x.id),...record(total(x.id)),x.rank+'.']))
+    doc.note('Bilance a skóre zahrnují celý turnaj. O pořadí rozhodují zápasy o umístění v jednotlivých pásmech.')
+    doc.page()
+    const table=t=>doc.table(t.title,['Tým','V / R / P','Skóre','Body'],t.rows.map(x=>[x.rank+'. '+label(x.id),...record(x),x.points]))
+    groups.forEach(table)
+    doc.note('Výhra 2 body, remíza 1 bod, prohra 0 bodů. Týmy ze stejné příčky postupují do společného pásma.')
+    doc.page()
+    bands.forEach(table)
+    doc.note('V každém pásmu začínají týmy s nulou bodů. Číslo před názvem týmu označuje výsledné umístění.')
+    const startResults=paper.children.length
+    for(const finals of [false,true]){
+     doc.page()
+     for(const day of [0,1,2]){
+      const matches=games.filter(g=>!!g.rank===finals&&g.day===day)
+      if(!matches.length)continue
+      doc.table(date10d(source.starts,day)+' · '+(finals?'O umístění':'Základní skupiny'),['Utkání','Domácí','Hosté','Skóre'],matches.map(g=>{
+       const r=source.records[g.no]
+       return ['#'+g.no+'   '+clock(g.start)+'   '+g.phase,...g.pair.map(label),r.home+' : '+r.away]
+      }))
+     }
+    }
+    for(const page of Array.from(paper.children).slice(startResults))page.classList.add('matchesPaper11')
+    doc.page()
+    const cutoff=scorers[9]
+    const best=scorers.filter((p,i)=>i<10||p.points===cutoff.points&&p.goals===cutoff.goals)
+    doc.table('Kanadské bodování · první desítka včetně shod',['Hráč a tým','Góly','Asistence','Body'],best.map(p=>[describe(p),p.goals,p.assists,p.points]))
+    doc.page()
+    doc.table('Nasazení brankáři',['Brankář a tým','Utkání','Inkasováno','Dres'],keepers.filter(p=>p.appearances).map(p=>[describe(p),p.appearances,p.against,'#'+p.num]))
+    doc.note('Nasazení se počítá jednou za utkání. Bez počtu střel nelze určit úspěšnost zákroků.')
+    const pages=doc.finish()
+    const file=await pdfFile(pages,'Hokej-ZZS-2027-vysledky-GENERALKA-TEST.pdf',active)
+    if(!active())return
+    const a=node(summaryBox,'a','Stáhnout PDF znovu')
+    const url=URL.createObjectURL(file)
+    a.href=url;a.download=file.name;a.click()
+    status.textContent='PDF je připravené. '
+    setTimeout(()=>{URL.revokeObjectURL(url);a.remove();download.disabled=false;status.textContent=''},60000)
+   }catch{
+    status.textContent='PDF se nepodařilo vytvořit. Zkus to znovu.'
+    download.disabled=false
+   }finally{paper.remove()}
+  })
+ }
  function guide(top,chart,label){
   const {frames,i,split,awards}=tour,end=frames.length-1
   const f=frames[i],g=chart.games.find(x=>x.no===f.no),r=f.records[f.no]
@@ -116,6 +187,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   const row=part(panel,'row11')
   const action=(title,fn)=>button(row,title,fn)
   if(i===end&&!awards)action('Vyhlásit vítěze',()=>{tour.awards=true;render()}).classList.add('go11')
+  if(i===end&&chart.complete)recap11(panel,row,chart,label)
   if(i<end){
    action(autoId?'Pozastavit':!i?'Vhodit první buly':i===split?'Spustit boje o umístění':'Přehrát',()=>autoId?moveTour(i):moveTour(i+1,true)).classList.add('go11')
    action('Další událost',()=>moveTour(i+1))
