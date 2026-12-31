@@ -121,11 +121,24 @@ export function summary12(r){
   (r.sn==='none'?' · bez nájezdů':' · nájezdy '+(r.sn==='all'?'vždy při remíze':'o umístění')+' '+r.snWin+'/'+r.snLoss)
 }
 
+export function pendingTimes13(r,rules){
+ return (r.events||[]).filter(e=>e.kind==='goal'&&!e.confirmed&&validTime11(e.time)&&
+  (!rules||e.time<=format11(rules.minutes*60000)))
+}
+
 // One version per confirmed pad action, including a goal with its scorer.
 export function padStep13(prev,packet,rules,game,now=Date.now()){
  if(!prev||!['live','pause'].includes(prev.state)||!packet||Object.keys(packet).sort().join()!=='at,id,op,value')return null
  const {id,op,value,at}=packet
  if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)||prev.padId===id||!Number.isSafeInteger(at)||at<0||at>now+120000)return null
+ if(op==='verifyTimes'){
+  if(prev.state!=='pause'||prev.period!==(rules?.periods||3))return null
+  const goals=pendingTimes13(prev,rules)
+  // The version check on the report binds this count to the exact reviewed snapshot.
+  if(!goals.length||value!==goals.length)return null
+  const selected=new Set(goals)
+  return {...prev,v:prev.v+1,padId:id,events:prev.events.map(e=>selected.has(e)?{...e,confirmed:true}:e)}
+ }
  if(!['event','stopClock','runClock','setClock','pause','resume','next','end'].includes(op)||!finish12(rules,game,prev,op,value))return null
  if(op==='event'&&(!value||typeof value!=='object'))return null
  if(op==='end'){

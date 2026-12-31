@@ -60,3 +60,8 @@
 #dash07 .pad13 .sumLabel13{padding:12px 0;color:#ffdf71;text-transform:uppercase}
 #dash07 .pad13 .sumRow13{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:8px 0;border-top:1px solid #344d62}
 #dash07 .pad13 .summary13 button.yes13{background:#ffe17a;color:#071827;flex:2}
+#dash07 .pad13 .limit13{grid-column:1/-1;font:700 clamp(14px,1.6vw,22px)/1.2 Arial;font-variant-numeric:tabular-nums}
+#dash07 .pad13 .expired13{gap:2px}
+#dash07 .pad13 .expired13 .big13{font-size:min(10vw,11vh)}
+#dash07 .pad13 .expired13 .time13{font-size:min(5.5vw,7vh)}
+#dash07 .pad13 .sumTop13 .line13 button{flex:0 1 auto;padding:6px 12px}

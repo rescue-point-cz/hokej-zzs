@@ -95,13 +95,16 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   if(!next){notice.textContent='Zkontroluj čas části a údaje';return}
   const before=r,old=draft
   if(!sim)queue.push({v:r.v,packet})
-  r=next;draft=null
+  r=next;draft=op==='verifyTimes'?{kind:'review',sn:old.sn}:null
   if(!save()){r=before;draft=old;if(!sim)queue.pop()}
   else if(sim)s.records[m.no]=r
   guard=op==='event'?Date.now()+300:0
   draw();void flush()
  }
  function edit(d){draft=d;save();draw()}
+ function displayTime(){
+  return format11(Math.min(elapsed11(r),s.rules?s.rules.minutes*60000:Infinity))
+ }
  function start(i,kind){
   if(draft||Date.now()<guard)return
   edit({kind,i,id:0,time:format11(elapsed11(r)),nums:[],minutes:2,reason:'',confirmed:false})
@@ -125,13 +128,15 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  function summary(){
   paintTime=null
   const done=r.state==='final',sn=done?r.sn:draft.sn
+  const remaining=pendingTimes13(r,s.rules)
+  const batch=!done&&draft.batch&&remaining.length>0
   const shootout=r.home===r.away&&needsSN12(s.rules,m)
   const pane=part(wrap,'summary13')
   const head=part(pane,'sumTop13')
-  part(head,'',done?'Utkání ukončeno':'Kontrola před uzavřením')
+  part(head,'',done?'Utkání ukončeno':batch?'Kontrola časů gólů':'Kontrola před uzavřením')
   const score=part(head,'sumScore13')
   part(score,'home',pair[0]);part(score,'',r.home+' : '+r.away);part(score,'away',pair[1])
-  if(shootout){
+  if(shootout&&!batch){
    part(head,'hint13',sn?'Vítěz nájezdů · '+pair[sides.indexOf(sn)]:'Samostatné nájezdy · vyber vítěze')
    if(!done){
     const row=part(head,'line13')
@@ -140,10 +145,16 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   }
   const list=part(pane,'sumLog13')
   const unknown=r.events.filter(e=>e.kind==='goal'&&!e.confirmed).length
-  if(unknown)part(head,'hint13','Nepotvrzené časy gólů · '+unknown)
-  if(!done&&s.rules&&elapsed11(r)<s.rules.minutes*60000)part(head,'hint13','Před koncem hrací doby · ověř konec v hale.')
-  for(const kind of ['goal','penalty']){
-   const events=r.events.filter(e=>e.kind===kind)
+  if(batch)part(head,'hint13','Porovnej uvedené časy s oficiální časomírou v hale. Potvrzení zápas neuzavře.')
+  else if(unknown){
+   const row=part(head,'line13')
+   part(row,'hint13','Nepotvrzené časy gólů · '+unknown)
+   if(!done&&remaining.length)btn(row,'Ověřit časy hromadně ('+remaining.length+')',()=>edit({...draft,batch:true}))
+   if(!done&&unknown>remaining.length)part(head,'hint13','Chybějící nebo neplatné časy oprav jednotlivě.')
+  }
+  if(!batch&&!done&&s.rules&&elapsed11(r)<s.rules.minutes*60000)part(head,'hint13','Před koncem hrací doby · ověř konec v hale.')
+  for(const kind of batch?['goal']:['goal','penalty']){
+   const events=batch?remaining:r.events.filter(e=>e.kind===kind)
    part(list,'sumLabel13',(kind==='goal'?'Góly a asistence':'Tresty')+' · '+events.length)
    for(const e of events){
     const i=sides.indexOf(e.side)
@@ -154,13 +165,16 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
     if(kind==='penalty')part(text,'',e.minutes+' min · '+e.reason)
     else{
      part(text,'',e.assists?.length?'Asistence · '+e.assists.map(n=>name(i,n)).join(', '):'Bez asistence')
-     if(!e.confirmed)part(text,'hint13','Ověř čas')
+     if(!e.confirmed&&!batch)part(text,'hint13',done?'Čas nepotvrzen':'Ověř čas')
     }
     if(!done)btn(row,'Opravit',()=>last(e))
    }
   }
   const foot=part(pane,'line13')
-  if(done){
+  if(batch){
+   btn(foot,'Zrušit',()=>edit({kind:'review',sn}))
+   btn(foot,'Potvrdit ověřené časy ('+remaining.length+')',()=>commit('verifyTimes',remaining.length),'yes13')
+  }else if(done){
    const state=part(foot,'')
    paintTime=()=>{state.textContent=sim?'Generálka · výsledek se neodesílá':queue.length?'Uzavřeno v zařízení · čeká na odeslání':'Výsledek uložen v TESTU'}
    paintTime()
@@ -185,7 +199,7 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
    const e=r.events.at(-1)
    part(p,'hint13',e?e.time+' · '+title(e)+' · '+teams[sides.indexOf(e.side)]+' '+name(sides.indexOf(e.side),e.player):'Vyber gól nebo trest u týmu.')
    const row=part(p,'line13')
-   btn(row,'Srovnat čas',()=>edit({kind:'clock',time:format11(elapsed11(r))}))
+   btn(row,'Srovnat čas',()=>edit({kind:'clock',time:displayTime()}))
    if(r.state==='pause')btn(row,'Pokračovat',()=>commit('resume'))
    if(e)btn(row,'↶ Opravit poslední událost',()=>last())
    if(r.period>=periods())btn(p,'Ukončit utkání',review,'end13')
@@ -222,6 +236,7 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   if(d.id)btn(actions,'Odebrat',()=>edit({kind:'delete',id:d.id}))
   const ok=btn(actions,d.id?'Uložit':d.kind==='goal'?'Potvrdit gól':d.kind==='clock'?'Nastavit':'Potvrdit trest',()=>{
    if(!/^\d{2}:[0-5]\d$/.test(d.time)){notice.textContent='Zadej čas MM:SS';return}
+   if(s.rules&&d.time>format11(s.rules.minutes*60000)){notice.textContent='Čas mimo limit · oprav podle haly';return}
    if(d.kind==='clock')return commit('setClock',d.time)
    const e={kind:d.kind,id:d.id,time:d.time,side:sides[d.i],player:n??null}
    if(d.kind==='goal')Object.assign(e,{assists,confirmed:d.confirmed})
@@ -271,6 +286,9 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   const run=r.timer?.since!=null
   const pause=btn(timer,run?'Ⅱ':'▶',()=>commit(run?'stopClock':'runClock'))
   pause.setAttribute('aria-label',run?'Zastavit čas':'Spustit čas');pause.disabled=r.state!=='live'||!!draft
+  const warning=part(score,'limit13 warn13')
+  part(warning,'','Čas vypršel · ověř v hale')
+  const over=part(warning,'')
   const controls=part(left,'actions13')
   for(const kind of ['goal','penalty'])sides.forEach((side,i)=>{
    const b=btn(controls,kind==='goal'?'+ GÓL':'+ TREST',()=>start(i,kind),side+' '+kind)
@@ -300,17 +318,19 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   })
   paintTime=()=>{
    const elapsed=elapsed11(r),limit=s.rules?.minutes*60000
-   out.textContent=format11(elapsed)
-   const expired=elapsed>=limit&&r.state==='live'
+   const expired=elapsed>=limit
+   out.textContent=format11(expired?limit:elapsed)
    out.className=expired?'warn13':''
-   period.classList.toggle('warn13',expired)
-   period.textContent=expired?'Čas vypršel · ověř v hale':caption
+   period.textContent=caption
+   warning.hidden=!expired
+   score.classList.toggle('expired13',expired)
+   if(expired)over.textContent='Překročeno o '+format11(elapsed-limit)
    for(const {badge,base,penalties} of counters){
     let left=0
     for(const e of penalties){
      const [a,b]=e.time.split(':').map(Number)
      if(e.period!==r.period&&!limit)continue
-     left=Math.max(left,(a*60+b+60*e.minutes)*1000-elapsed-(r.period-e.period)*(limit||0))
+     left=Math.max(left,(a*60+b+60*e.minutes)*1000-Math.min(elapsed,limit||Infinity)-(r.period-e.period)*(limit||0))
     }
     badge.textContent=left?'~'+format11(left):base
    }
