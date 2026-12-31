@@ -16,7 +16,7 @@ export function step11(prev,op,admin=false,event=null,squads,now=Date.now()){
  else if(op==='resume'&&pause)r.state='live'
  else if(op==='next'&&pause&&r.period<3){r.period++;r.state='live'}
  else if(op==='end'&&(live||pause))r.state='final'
- else if(op==='reopen'&&admin&&r.state==='final')r.state='pause'
+ else if(op==='reopen'&&admin&&r.state==='final'){r.state='pause';delete r.sn}
  else if((live||pause)&&['home+','away+','home-','away-'].includes(op)){
   const side=op.slice(0,-1)
   if(op.endsWith('+')){
@@ -80,4 +80,43 @@ export function elapsed11(r,now=Date.now()){
 export function format11(ms){
  const s=Math.floor(ms/1000)
  return [Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+
+// A missing profile identifies an earlier schedule, whose scoring must not change.
+export function preset12(mode='standard'){
+ return {periods:mode==='clean'?3:2,minutes:mode==='clean'?12:20,clock:mode==='clean'?'clean':'mixed',last:4,
+  warmup:3,interval:1,win:3,draw:1,loss:0,sn:'none',snWin:2,snLoss:1,tie:'fair',
+  shooter:'goals',leader:'goals',keeper:true,mvp:true}
+}
+export function check12(r,block){
+ if(r===undefined)return
+ const int=(k,min,max)=>Number.isInteger(r[k])&&r[k]>=min&&r[k]<=max
+ if(!r||Object.keys(r).length!==Object.keys(preset12()).length||!Object.keys(preset12()).every(k=>Object.hasOwn(r,k))||
+  !int('periods',1,3)||!int('minutes',1,60)||!int('interval',0,30)||!int('warmup',0,30)||
+  !['clean','running','mixed'].includes(r.clock)||!int('last',1,60)||(r.clock==='mixed'&&r.last>r.minutes)||
+  !['fair','mini','diff'].includes(r.tie)||!['none','finals','all'].includes(r.sn)||
+  !['goals','points','off'].includes(r.shooter)||!['goals','points','off'].includes(r.leader)||
+  typeof r.keeper!=='boolean'||typeof r.mvp!=='boolean')throw Error('Zkontroluj části, časy a možnosti pravidel.')
+ if(!['win','draw','loss','snWin','snLoss'].every(k=>int(k,0,10))||r.win<=r.draw||r.draw<=r.loss||
+    (r.sn!=='none'&&(r.win<r.snWin||r.snWin<=r.snLoss||r.snLoss<r.loss)))throw Error('Body musí klesat od výhry k prohře. Zkontroluj i body za nájezdy.')
+ const total=r.periods*r.minutes+(r.periods-1)*r.interval+r.warmup
+ if(total>block)throw Error('Hra s přestávkami a rozbruslením vyžaduje alespoň '+total+' min. Prodluž blok bez rolby.')
+}
+export function needsSN12(r,m){return r?.sn==='all'||(r?.sn==='finals'&&!!m.rank)}
+export function finish12(r,m,prev,op,event){
+ if(!r)return op!=='end'||event==null
+ if(op==='next'&&prev?.period>=r.periods)return false
+ if(op==='end')return prev?.home===prev?.away&&needsSN12(r,m)?['home','away'].includes(event):event==null
+ const time=op==='setClock'||op==='home+'||op==='away+'?event:op==='event'?event?.time:null
+ if(typeof time==='string'&&time){
+  const [a,b]=time.split(':').map(Number)
+  if(a*60+b>r.minutes*60)return false
+ }
+ return true
+}
+export function summary12(r){
+ if(!r)return 'Původní režim · body 2 / 1 / 0 · bez nájezdů'
+ return r.periods+' × '+r.minutes+' min · '+(r.clock==='clean'?'čistý čas':r.clock==='running'?'hrubý čas':'hrubý čas, poslední '+r.last+' min čistě')+
+  ' · rozbruslení '+r.warmup+' min · přestávka '+r.interval+' min · V/R/P '+[r.win,r.draw,r.loss].join('/')+
+  (r.sn==='none'?' · bez nájezdů':' · nájezdy '+(r.sn==='all'?'vždy při remíze':'o umístění')+' '+r.snWin+'/'+r.snLoss)
 }

@@ -1,3 +1,4 @@
+import {check12} from './score11.mjs'
 import {setup11} from './reports11.mjs'
 import {plan10} from './draw10.mjs'
 export async function readSchedule10(db){
@@ -16,12 +17,12 @@ export async function readSchedule10(db){
 export async function saveSchedule10(db,b,hash){
  const {plan:p,rev,account}=b
  if(!Number.isSafeInteger(rev)||rev<0||!p)return 400
- try{plan10(p)}catch{return 400}
+ try{plan10(p);check12(p.rules,p.game)}catch{return 400}
  const {seeds,groups,game,ice,rest}=p
  const days=p.days.map(({start,count,after,pause})=>({start,count,after,pause}))
  const r=p.draw?.rating
  const rating=r&&{weights:r.weights,bonus:r.bonus,keys:r.keys,manual:r.manual}
- const body=JSON.stringify({seeds,groups,game,ice,rest,days,draw:p.draw&&{mode:p.draw.mode,order:p.draw.order,rating}})
+ const body=JSON.stringify({seeds,groups,game,ice,rest,days,rules:p.rules,draw:p.draw&&{mode:p.draw.mode,order:p.draw.order,rating}})
  await db.prepare('CREATE TABLE IF NOT EXISTS velin_schedule10(year INTEGER PRIMARY KEY, rev INTEGER NOT NULL,body TEXT NOT NULL,author TEXT,stamp INTEGER)').run()
  const [saved]=await db.batch([
   db.prepare(`INSERT INTO velin_schedule10(year,rev,body,author,stamp)

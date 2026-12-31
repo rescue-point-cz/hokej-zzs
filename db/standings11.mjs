@@ -1,5 +1,5 @@
 // Provisional TEST rules. The same calculation runs in the desk and in the Worker.
-export function standings11(games,records,extras=[]){
+export function standings11(games,records,extras=[],profile){
  const prelim=games.filter(g=>!g.rank),finals=games.filter(g=>g.rank)
  const frozen=finals.map(g=>records[g.no]?.eligibility).find(Boolean)
  const rules=new Map((frozen||extras).map(x=>[x.id,x.rule]))
@@ -15,24 +15,28 @@ export function standings11(games,records,extras=[]){
   const pending=!placement&&ids.some(id=>rules.get(id)==='pending')
   const valid=done.filter(g=>placement||g.pair.every(id=>rules.get(id)!=='exclude'))
   function totals(id,subset){
-   const row={id,w:0,d:0,l:0,gf:0,ga:0,n:0,points:0,extra:!eligible(id)}
+   const row={id,w:0,d:0,l:0,gf:0,ga:0,n:0,points:0,penalty:0,extra:!eligible(id)}
    for(const g of valid){
     const i=g.pair.indexOf(id)
     if(i<0||subset&&!subset.has(g.pair[1-i]))continue
     const r=records[g.no],a=i?r.away:r.home,b=i?r.home:r.away
     row.n++;row.gf+=a;row.ga+=b
-    if(a>b)row.w++
-    else if(a===b)row.d++
-    else row.l++
+    const sn=profile&&r.sn
+    const win=sn?sn===(i?'away':'home'):a>b
+    if(win){row.w++;row.points+=sn?profile.snWin:profile?.win??2}
+    else if(a===b&&!sn){row.d++;row.points+=profile?.draw??1}
+    else{row.l++;row.points+=sn?profile.snLoss:profile?.loss??0}
+    if(profile?.tie==='fair')for(const e of r.events||[])if(e.kind==='penalty'&&e.side===(i?'away':'home'))row.penalty+=e.minutes
    }
-   row.points=2*row.w+row.d
+
    return row
   }
   const rows=ids.map(id=>totals(id))
   for(const row of rows){
    const tied=new Set(rows.filter(x=>x.extra===row.extra&&x.points===row.points).map(x=>x.id))
    const mini=totals(row.id,tied)
-   row.key=[Number(!row.extra),row.points,mini.points,mini.gf-mini.ga,mini.gf,row.gf-row.ga,row.gf]
+   const overall=[row.gf-row.ga,row.gf],head=[mini.points,mini.gf-mini.ga,mini.gf]
+   row.key=[Number(!row.extra),row.points,...(profile?.tie==='diff'?[...overall,...head]:profile?.tie==='fair'?[mini.points,...overall,-row.penalty]:[...head,...overall])]
   }
   function cmp(a,b){
    for(let i=0;i<a.key.length;i++)if(a.key[i]!==b.key[i])return b.key[i]-a.key[i]

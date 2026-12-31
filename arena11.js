@@ -83,6 +83,7 @@ function paint(){
  badge(row,g.pair[0])
  const digits=node(row,'div','','digitsWrap')
  node(digits,'div',g.score?g.score.join(' : '):'VS','digits')
+ if(g.sn)node(digits,'small','Nájezdy · '+g.sn)
  if(g.ms!=null){
   node(digits,'div',clock(g.ms/1000),'timer').id='time'
   node(digits,'small',g.running?'Pomocný čas':'Čas zastaven')
@@ -118,7 +119,7 @@ function details(){
     }
    }
   }
-  node(content,'small','Pouze ukončená utkání · pracovní bodování TEST 2 / 1 / 0.')
+  node(content,'small','Pouze ukončená utkání · V / R / P · '+screen.scoring.slice(0,3).join(' / ')+(screen.scoring.length>3?' · nájezdy '+screen.scoring.slice(3).join(' / '):''))
  }else if(tab==='goals'){
   node(content,'h2','Potvrzené časy gólů')
   const all=screen.games.filter(g=>g.goals?.length).reverse()
@@ -136,7 +137,7 @@ function details(){
     const row=node(list,'div','','game'+(['live','pause'].includes(g.state)?' play':''))
     node(row,'small',clock(g.start)+' · #'+g.no)
     node(row,'span',g.pair[0]);node(row,'b',g.score?g.score.join(' : '):'–');node(row,'span',g.pair[1])
-    node(row,'small',g.state==='ready'||g.state==='pending'?g.phase:status[g.state])
+    node(row,'small',g.state==='ready'||g.state==='pending'?g.phase:g.sn?'SN · '+g.sn:status[g.state])
    }
   }
  }

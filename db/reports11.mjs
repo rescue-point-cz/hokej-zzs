@@ -1,6 +1,6 @@
 import {standings11,decision11} from './standings11.mjs'
 import {sheets09} from './teams06.mjs'
-import {step11} from './score11.mjs'
+import {step11,finish12} from './score11.mjs'
 export async function setup11(db){
  await db.prepare(`CREATE TABLE IF NOT EXISTS velin_reports11(
  year INTEGER,rev INTEGER,game INTEGER,v INTEGER,body TEXT,op TEXT,actor TEXT,stamp INTEGER,
@@ -21,7 +21,7 @@ export async function read11(db,s){
  if(plan)for(const x of JSON.parse(plan.body).items){
   if(x.kind==='extra'&&teams.some(t=>'reg:'+t.id===x.id))extras.push({id:x.id.slice(4),rule:x.rule})
  }
- return {rev:s.rev,teams,starts,games:schedule.games,records,extras,planRev:installed?plan?.rev||0:null}
+ return {rev:s.rev,rules:s.plan?.rules,teams,starts,games:schedule.games,records,extras,planRev:installed?plan?.rev||0:null}
 }
 export async function record11(db,b,s,hash,admin){
  const {rev,game,v,op,account}=b
@@ -31,7 +31,7 @@ export async function record11(db,b,s,hash,admin){
  await setup11(db)
  const desk=await read11(db,s)
  const {records,extras,planRev}=desk
- const chart=standings11(desk.games,records,extras)
+ const chart=standings11(desk.games,records,extras,desk.rules)
  const m=chart.games[game-1]
  if(!m||m.blocked||m.no!==game)return 400
  const prev=records[game]
@@ -48,8 +48,9 @@ export async function record11(db,b,s,hash,admin){
   squads=m.pair.map(team=>(sheets.find(t=>t.id==='reg:'+team&&t.state==='approved')?.players||[])
    .map(({name,num,pos})=>({name,num,pos})))
  }
+ if(!finish12(desk.rules,m,prev,op,b.event))return 400
  const next=op==='order'?decision11(table,prev,b.event):step11(prev,op==='advance'?'start':op,admin,b.event,squads)
- if(next&&op==='end')next.finished=next.v
+ if(next&&op==='end'){next.finished=next.v;if(b.event)next.sn=b.event}
  if(next&&op==='advance')next.eligibility=chart.frozen?Object.values(records).find(x=>x.eligibility).eligibility:extras
  if(!next)return 400
  const [saved]=await db.batch([

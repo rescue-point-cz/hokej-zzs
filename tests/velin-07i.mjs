@@ -24,13 +24,13 @@ const db={
   }
  },
  batch(statements){
-  sql.exec('BEGIN')
+  sql.exec('SAVEPOINT batch')
   try{
    const result=statements.map(s=>s.run())
-   sql.exec('COMMIT')
+   sql.exec('RELEASE batch')
    return result
   }catch(error){
-   sql.exec('ROLLBACK')
+   sql.exec('ROLLBACK TO batch; RELEASE batch')
    throw error
   }
  }
@@ -321,6 +321,45 @@ sql.exec("UPDATE registrations SET status='confirmed' WHERE code='D'")
 const lock10={action:'lockSchedule',account:'admin',rev:1,starts:'2027-04-19',teams:schedulePlan.seeds.map(id=>({id,label:'Test '+id}))}
 await admin(lock10,409)
 const drawn={...schedulePlan,draw:{mode:'pots',order:schedulePlan.seeds}}
+import {preset12} from '../db/score11.mjs'
+import {standings11 as rank12} from '../db/standings11.mjs'
+sql.exec('SAVEPOINT rules12')
+const profile12={...preset12('clean'),sn:'all',mvp:false}
+const save12=rules=>({...save10,rev:1,plan:{...drawn,rules}})
+for(const fields of [{win:1},{minutes:19},{clock:'bad'},{snWin:1},{keeper:0},{other:'x'}])
+ await admin(save12({...profile12,...fields}),400)
+await admin(save12(profile12))
+assert.deepEqual((await admin()).schedule10.plan.rules,profile12)
+await admin({...lock10,rev:2})
+assert.deepEqual((await admin()).desk11.rules,profile12)
+await admin({...save12(preset12()),rev:3},409)
+const test12=(op,v,event,status=200)=>admin({action:'record11',account:'admin',game:1,rev:3,v,op,event},status)
+await test12('start',0)
+await test12('setClock',1,'12:01',400)
+await test12('pause',1)
+await test12('next',2)
+await test12('pause',3)
+await test12('next',4)
+await test12('pause',5)
+await test12('next',6,undefined,400)
+await test12('end',6,undefined,400)
+await test12('end',6,'other',400)
+await test12('end',6,'away')
+const desk12=(await admin()).desk11
+assert.equal(desk12.records[1].sn,'away')
+assert.equal(desk12.records[1].away,0)
+const standings12=rank12(desk12.games,desk12.records,[],desk12.rules)
+assert.equal(standings12.groups[0].rows[0].id,desk12.games[0].pair[1])
+assert.equal(standings12.groups[0].rows[0].points,2)
+assert.equal(standings12.groups[0].rows[1].points,1)
+await test12('reopen',7)
+assert.equal((await admin()).desk11.records[1].sn,undefined)
+await test12('home+',8,'01:45')
+await test12('end',9,'away',400)
+await test12('end',9)
+assert.equal(rank12(desk12.games,(await admin()).desk11.records,[],profile12).groups[0].rows[0].points,3)
+assert.equal(before(),afterTasks)
+sql.exec('ROLLBACK TO rules12; RELEASE rules12')
 await admin({...save10,rev:1,plan:drawn})
 await admin(lock10,409)
 lock10.rev=2
