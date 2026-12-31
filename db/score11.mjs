@@ -126,9 +126,11 @@ export function padStep13(prev,packet,rules,game,now=Date.now()){
  if(!prev||!['live','pause'].includes(prev.state)||!packet||Object.keys(packet).sort().join()!=='at,id,op,value')return null
  const {id,op,value,at}=packet
  if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)||prev.padId===id||!Number.isSafeInteger(at)||at<0||at>now+120000)return null
- if(!['event','stopClock','runClock','setClock','pause','resume','next'].includes(op)||!finish12(rules,game,prev,op,value))return null
+ if(!['event','stopClock','runClock','setClock','pause','resume','next','end'].includes(op)||!finish12(rules,game,prev,op,value))return null
  if(op==='event'&&(!value||typeof value!=='object'))return null
- if(op!=='event'&&op!=='setClock'&&value!==null)return null
+ if(op==='end'){
+  if(prev.state!=='pause'||prev.period!==(rules?.periods||3))return null
+ }else if(op!=='event'&&op!=='setClock'&&value!==null)return null
  let base=prev,e=value
  if(op==='event'&&e.kind==='goal'&&e.id===0){
   if(!['home','away'].includes(e.side)||!validTime11(e.time)||e.player===null)return null
@@ -138,5 +140,9 @@ export function padStep13(prev,packet,rules,game,now=Date.now()){
   e={...e,id:raised.v}
  }
  const result=step11(base,op,false,e,undefined,at)
+ if(result&&op==='end'){
+  result.finished=result.v
+  if(value)result.sn=value
+ }
  return result?{...result,padId:id}:null
 }

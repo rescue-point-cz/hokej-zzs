@@ -20,12 +20,15 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  const name=(i,n)=>n==null?'—':'#'+n+' '+(player(i,n)?.name||'').split(' ').pop()
  const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
  let r=s.records[m.no],queue=[],draft=null,raw=null,fault='',sending=false,again=0,paintTime,notice,guard=0
+ const periods=()=>s.rules?.periods||3
+ const section=n=>periods()===1?'hrací doba':n+'. '+(periods()===2?'poločas':'třetina')
+ const ending=n=>periods()===2?n+'. poločas':n+'. třetinu'
  const valid=()=>wrap.isConnected&&Date.now()<data.expires*1000
  const save=()=>{
   if(sim&&!practice)return true
   try{
    if(localStorage.getItem(key)!==raw)throw Error()
-   const value=practice?{r,draft}:queue.length||draft?{queue,draft,v:r.v}:null
+   const value=practice?{r,draft,rules:s.rules}:queue.length||draft?{queue,draft,v:r.v}:null
    const next=value?JSON.stringify(value):null
    if(next)localStorage.setItem(key,next);else localStorage.removeItem(key)
    raw=next;return true
@@ -36,7 +39,10 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   if(raw){
    const saved=JSON.parse(raw)
    draft=saved.draft
-   if(practice)r=saved.r
+   if(practice){
+    r=saved.r
+    if(saved.rules)s.rules=saved.rules
+   }
    else{
     queue=saved.queue
     if(queue[0]?.packet.id===r.padId&&queue[0].v+1===r.v)queue.shift()
@@ -85,14 +91,14 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  function commit(op,value=null){
   if(!valid()||fault)return
   const packet={op,value,id:uid(),at:Date.now()}
-  const next=padStep13(r,packet,s.rules,m)
+  const next=practice&&op==='start'?step11(r,'start'):padStep13(r,packet,s.rules,m)
   if(!next){notice.textContent='Zkontroluj čas části a údaje';return}
   const before=r,old=draft
   if(!sim)queue.push({v:r.v,packet})
   r=next;draft=null
   if(!save()){r=before;draft=old;if(!sim)queue.pop()}
   else if(sim)s.records[m.no]=r
-  guard=Date.now()+300
+  guard=op==='event'?Date.now()+300:0
   draw();void flush()
  }
  function edit(d){draft=d;save();draw()}
@@ -108,29 +114,88 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   else if(a.length<3)a.push(num)
   edit(draft)
  }
- function last(){
-  const e=r.events.at(-1)
+ function last(e=r.events.at(-1)){
   if(!e)return
   edit({...e,i:sides.indexOf(e.side),nums:[e.player,...e.assists||[]].filter(n=>n!=null)})
  }
+ function review(){
+  if(r.state==='live')commit('pause')
+  if(!fault&&r.state==='pause')edit({kind:'review',sn:null})
+ }
+ function summary(){
+  paintTime=null
+  const done=r.state==='final',sn=done?r.sn:draft.sn
+  const shootout=r.home===r.away&&needsSN12(s.rules,m)
+  const pane=part(wrap,'summary13')
+  const head=part(pane,'sumTop13')
+  part(head,'',done?'Utkání ukončeno':'Kontrola před uzavřením')
+  const score=part(head,'sumScore13')
+  part(score,'home',pair[0]);part(score,'',r.home+' : '+r.away);part(score,'away',pair[1])
+  if(shootout){
+   part(head,'hint13',sn?'Vítěz nájezdů · '+pair[sides.indexOf(sn)]:'Samostatné nájezdy · vyber vítěze')
+   if(!done){
+    const row=part(head,'line13')
+    sides.forEach((side,i)=>btn(row,teams[i],()=>edit({kind:'review',sn:side}),side===sn?'yes13':''))
+   }
+  }
+  const list=part(pane,'sumLog13')
+  const unknown=r.events.filter(e=>e.kind==='goal'&&!e.confirmed).length
+  if(unknown)part(head,'hint13','Nepotvrzené časy gólů · '+unknown)
+  if(!done&&s.rules&&elapsed11(r)<s.rules.minutes*60000)part(head,'hint13','Před koncem hrací doby · ověř konec v hale.')
+  for(const kind of ['goal','penalty']){
+   const events=r.events.filter(e=>e.kind===kind)
+   part(list,'sumLabel13',(kind==='goal'?'Góly a asistence':'Tresty')+' · '+events.length)
+   for(const e of events){
+    const i=sides.indexOf(e.side)
+    const row=part(list,'sumRow13')
+    part(row,'',e.period+'. · '+(e.time||'—'))
+    const text=part(row,'')
+    part(text,sides[i],teams[i]+' · '+(e.player==null?'Bez čísla':name(i,e.player)))
+    if(kind==='penalty')part(text,'',e.minutes+' min · '+e.reason)
+    else{
+     part(text,'',e.assists?.length?'Asistence · '+e.assists.map(n=>name(i,n)).join(', '):'Bez asistence')
+     if(!e.confirmed)part(text,'hint13','Ověř čas')
+    }
+    if(!done)btn(row,'Opravit',()=>last(e))
+   }
+  }
+  const foot=part(pane,'line13')
+  if(done){
+   const state=part(foot,'')
+   paintTime=()=>{state.textContent=sim?'Generálka · výsledek se neodesílá':queue.length?'Uzavřeno v zařízení · čeká na odeslání':'Výsledek uložen v TESTU'}
+   paintTime()
+   btn(foot,'Zavřít přehled',()=>wrap.querySelector('.bar13 button').click())
+  }else{
+   btn(foot,'Zpět k opravě',()=>edit(null))
+   const confirm=btn(foot,'Potvrdit výsledek a uzavřít zápis',()=>commit('end',sn||null),'yes13')
+   confirm.disabled=shootout&&!sn
+  }
+ }
  function form(p){
   const d=draft
+  if(r.state==='ready'){
+   part(p,'hint13',summary12(s.rules))
+   const l=node(p,'label'),c=node(l,'input');c.type='checkbox';c.checked=needsSN12(s.rules,m)
+   l.append(' Při remíze zkusit nájezdy')
+   c.onchange=()=>{s.rules={...s.rules,sn:c.checked?'all':'none'};save();draw()}
+   btn(p,'Zahájit utkání',()=>commit('start'),'yes13')
+   return
+  }
   if(!d){
    const e=r.events.at(-1)
    part(p,'hint13',e?e.time+' · '+title(e)+' · '+teams[sides.indexOf(e.side)]+' '+name(sides.indexOf(e.side),e.player):'Vyber gól nebo trest u týmu.')
    const row=part(p,'line13')
    btn(row,'Srovnat čas',()=>edit({kind:'clock',time:format11(elapsed11(r))}))
-   if(r.state==='live')btn(row,'Přestávka',()=>commit('pause'))
-   else{
-    btn(row,'Pokračovat',()=>commit('resume'))
-    if(r.period<(s.rules?.periods||3))btn(row,'Další část',()=>edit({kind:'next'}))
-   }
-   if(e)btn(p,'↶ Opravit poslední událost',last)
+   if(r.state==='pause')btn(row,'Pokračovat',()=>commit('resume'))
+   if(e)btn(row,'↶ Opravit poslední událost',()=>last())
+   if(r.period>=periods())btn(p,'Ukončit utkání',review,'end13')
+   else if(r.state==='live')btn(p,'Ukončit '+ending(r.period),()=>commit('pause'),'yes13')
+   else btn(p,'Zahájit '+ending(r.period+1),()=>edit({kind:'next'}),'yes13')
    return
   }
   const line=part(p,'line13')
   if(['next','delete'].includes(d.kind)){
-   part(line,'',d.kind==='next'?'Začít další část?':'Odebrat událost ze zápisu?')
+   part(line,'',d.kind==='next'?'Zahájit '+ending(r.period+1)+'?':'Odebrat událost ze zápisu?')
    btn(p,'Potvrdit',()=>d.kind==='next'?commit('next'):commit('event',{kind:'delete',id:d.id}),'yes13')
    btn(p,'Zrušit',()=>edit(null));return
   }
@@ -194,21 +259,23 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
    })
    paintTime=null;return
   }
+  if(r.state==='final'||draft?.kind==='review'){summary();return}
   const left=part(wrap,'left13')
   const score=part(left,'score13')
   teams.forEach((name,i)=>part(score,'club13 '+sides[i],name))
   part(score,'big13',r.home+' : '+r.away)
-  part(score,'period13',r.period+'. '+(s.rules?.periods===2?'POLOČAS':'TŘETINA')+(r.state==='pause'?' · PŘESTÁVKA':''))
+  const period=part(score,'period13')
+  const caption=r.state==='ready'?'Před utkáním':section(r.period)+(r.state==='pause'?(r.period===periods()?' · Pauza':' · Přestávka'):'')
   const timer=part(score,'time13')
   const out=part(timer,'')
   const run=r.timer?.since!=null
   const pause=btn(timer,run?'Ⅱ':'▶',()=>commit(run?'stopClock':'runClock'))
-  pause.setAttribute('aria-label',run?'Zastavit čas':'Spustit čas');pause.disabled=r.state!=='live'
+  pause.setAttribute('aria-label',run?'Zastavit čas':'Spustit čas');pause.disabled=r.state!=='live'||!!draft
   const controls=part(left,'actions13')
   for(const kind of ['goal','penalty'])sides.forEach((side,i)=>{
    const b=btn(controls,kind==='goal'?'+ GÓL':'+ TREST',()=>start(i,kind),side+' '+kind)
    b.setAttribute('aria-label',b.textContent+' '+teams[i])
-   b.disabled=!!draft||!r.squads[i].length
+   b.disabled=r.state==='ready'||!!draft||!r.squads[i].length
   })
   form(part(left,'form13'+(draft?' editing13':'')))
   const right=part(wrap,'right13'),counters=[]
@@ -234,7 +301,10 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   paintTime=()=>{
    const elapsed=elapsed11(r),limit=s.rules?.minutes*60000
    out.textContent=format11(elapsed)
-   out.className=elapsed>=limit?'warn13':''
+   const expired=elapsed>=limit&&r.state==='live'
+   out.className=expired?'warn13':''
+   period.classList.toggle('warn13',expired)
+   period.textContent=expired?'Čas vypršel · ověř v hale':caption
    for(const {badge,base,penalties} of counters){
     let left=0
     for(const e of penalties){

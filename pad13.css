@@ -48,3 +48,15 @@
 }
 #dash07 .desk11 .pad13 button{justify-content:center;text-align:center;gap:0}
 #dash07 .desk11 .pad13 .grid13 button{text-align:left}
+#dash07 .desk11 .pad13 .end13{background:#bc123e;color:white;border:1px solid #ff8196}
+#dash07 .pad13 .period13{font-size:2vw}
+#dash07 .pad13 .summary13{grid-column:1/-1;min-height:0;margin:0 auto;width:min(900px,100%);background:#0b243a;border:1px solid #42637a;border-top:4px solid #ffdf71;border-radius:14px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#dash07 .pad13 .summary13>div{padding:12px 18px}
+#dash07 .pad13 .sumTop13{text-align:center;display:grid;gap:8px}
+#dash07 .pad13 .sumScore13{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:clamp(16px,2.1vw,30px);gap:10px}
+#dash07 .pad13 .sumScore13>div:nth-child(2){font-size:clamp(32px,5vw,70px)}
+#dash07 .pad13 .summary13 :is(.home,.away){color:var(--team)}
+#dash07 .pad13 .sumLog13{overflow:auto;background:#06192c;line-height:1.35}
+#dash07 .pad13 .sumLabel13{padding:12px 0;color:#ffdf71;text-transform:uppercase}
+#dash07 .pad13 .sumRow13{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:8px 0;border-top:1px solid #344d62}
+#dash07 .pad13 .summary13 button.yes13{background:#ffe17a;color:#071827;flex:2}

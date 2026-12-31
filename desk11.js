@@ -339,7 +339,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
     let saved=false
     try{saved=!!localStorage.getItem('hokej13.demo')}catch{}
     button(head,saved?'Pokračovat u stolku · generálka':'Vyzkoušet stolek · iPad',()=>{
-     const practice={records:{1:step11(null,'start',true,null,practice13())},rules:s?.rules||preset12('clean')}
+     const practice={records:{1:{state:'ready',v:0,period:1,home:0,away:0,events:[],squads:practice13()}},rules:s?.rules||preset12('clean')}
      pad13({board:top,data,s:practice,m:{no:1},pair:['HC Ledoví medvědi','HC Rysi'],sim:true,call,node,button,practice:true,close:()=>render()})
     }).classList.add('go11')
     if(saved)button(head,'Smazat zkoušku stolku',()=>{
@@ -574,7 +574,10 @@ function desk11({box,data,invalidate,node,button,call,model}){
   else if(other&&!active){
    button(controls,'Přejít na rozehrané utkání č. '+other.no,()=>{day=other.day;selected=other.no;render();boardScroll()})
   }
-  else if(!r.v)action('Zahájit utkání','start')
+  else if(!r.v){
+   action('Zahájit utkání','start')
+   if(!tour&&typeof pad13==='function')button(controls,'Zahájit u stolku · iPad',()=>act('start',undefined,true)).className='go11'
+  }
   else if(active){
    if(r.state==='live')action('Přestávka','pause')
    else{
@@ -594,7 +597,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   if(!tour&&typeof pad13==='function'&&!m.blocked&&r.v){
    let pending=false
    try{pending=!sim&&!!localStorage.getItem(padKey13(data,s,m.no))}catch{}
-   if(active||pending){
+   if(active||pending||r.state==='final'){
     if(pending)board.querySelectorAll('button').forEach(b=>b.disabled=true)
     const open=button(controls,'Stolek · iPad',()=>pad13({board,data,s,m,pair,sim,call,node,button,close:bad=>{
      if(bad&&!sim){invalidate();stale=true;error='Obnov zápis a zkontroluj místní změny.'}
@@ -735,7 +738,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    node(row,'b',result?result.home+' : '+result.away+(result.sn?' · SN '+label(g.pair[result.sn==='home'?0:1]):'')+' · '+statuses[result.state]:g.rank?g.phase:'Skupina '+g.phase)
   }
   if(busy||(!sim&&(stale||!['open','draft'].includes(data.tournament.phase))))board.querySelectorAll('button').forEach(b=>b.disabled=true)
-  async function act(op,event){
+  async function act(op,event,openPad=false){
    if(busy||(!sim&&stale))return
    const squads=sim?demoSquads(m):undefined
    if(!finish12(s.rules,m,r,op,event)){note.textContent='Čas je mimo délku části. Srovnej ho podle oficiální časomíry.';return}
@@ -747,7 +750,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:(op==='end'&&r.events?.some(e=>e.kind==='goal'&&!e.confirmed)?'Některé časy gólů nejsou potvrzené. ':'')+pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&m.rank?' · Základní skupiny se uzamknou.':'')+(op==='start'&&!sim?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
    if(!board.isConnected||busy||document.hidden||data.expires*1000<=Date.now())return
    error=''
-   if(sim){if(op==='start'||op==='next')next.timer.since=Date.now();if(op==='end')next.timer={ms:elapsed11(r),since:null};s.records[m.no]=next;render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();return}
+   if(sim){if(op==='start'||op==='next')next.timer.since=Date.now();if(op==='end')next.timer={ms:elapsed11(r),since:null};s.records[m.no]=next;render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();if(openPad)host.querySelector('.open13')?.click();return}
    busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
    note.textContent='Ukládám…'
    try{
@@ -756,7 +759,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
     if(!model()&&host.isConnected)box.querySelector('.matches10 .unlock11')?.remove()
    }catch(e){
     invalidate();stale=true;error=(e===409?'Zápis nebo rozpis se změnil.':'Uložení se nepodařilo ověřit.')+' Klikni na Obnovit a zkontroluj skóre.'
-   }finally{busy=false;if(host.isConnected){render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll()}}
+   }finally{busy=false;if(host.isConnected){render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();if(openPad&&!stale)host.querySelector('.open13')?.click()}}
   }
  }
  function boardScroll(){host.querySelector('.rink11')?.scrollIntoView({block:'start'})}
