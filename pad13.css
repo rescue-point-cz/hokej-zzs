@@ -65,3 +65,11 @@
 #dash07 .pad13 .expired13 .big13{font-size:min(10vw,11vh)}
 #dash07 .pad13 .expired13 .time13{font-size:min(5.5vw,7vh)}
 #dash07 .pad13 .sumTop13 .line13 button{flex:0 1 auto;padding:6px 12px}
+.rescueLink13{position:fixed;bottom:10px;right:12px;background:#10293e;color:#ffe17a;border:1px solid #efcd61;border-radius:8px;padding:12px;z-index:101}
+.work07 .rescueLink13{display:none}
+#dash07 .safe13{width:min(95%,680px);margin:0 auto;align-self:start;max-height:100%;padding:16px;border:1px solid #416681;border-radius:12px;display:grid;gap:14px;line-height:1.35;background:#0b243a}
+#dash07 .safe13 .head13{font-size:22px;color:#ffdf71}
+#dash07 .safe13 a{color:#82dcff}
+#dash07 .pin13{display:grid;gap:8px;padding:12px 0}
+#dash07 .pin13 input[type=password]{display:block;width:100%;padding:8px;min-height:44px;background:#061627;color:white;font:16px Arial;border:1px solid #65849d;border-radius:6px}
+#dash07 .safe13 button.yes13,#dash07 .pad13 .pin13 button{background:#ffdf71;color:#081526}

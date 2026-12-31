@@ -41,6 +41,7 @@ with sync_playwright() as pw:
    bad=p.locator('.pad13,.grid13,.grid13 button,.left13,.form13,.right13').evaluate_all('(els)=>els.filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2).map(e=>[e.className,e.scrollHeight,e.clientHeight,e.scrollWidth,e.clientWidth])')
    assert not bad,bad[:4]
   tap('Vyzkoušet stolek · iPad')
+  p.wait_for_selector('.grid13 button')
   assert p.locator('.grid13 button').count()==32
   check()
   tap('Zahájit utkání')

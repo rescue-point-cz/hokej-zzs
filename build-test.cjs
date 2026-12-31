@@ -37,12 +37,13 @@ write('velin-2027.html',velin
  .replace('<h2>Řízení příprav</h2>','<h2>Řízení příprav · místní ukázka</h2>')
  .replace('<div id="summary"', '<p class="hint">Změny v ukázce zůstanou v tomto prohlížeči. Pro skutečný stav příprav otevři Společné úkoly → Harmonogram.</p><div id="summary"')
  .replace('<main id="prehled">','<div class="wrap" style="padding-block:12px"><button id="syncToggle" class="red">Společné úkoly</button></div><main id="prehled">')
+ .replace('</body>','<a class="rescueLink13" href="/velin-2027-stolek">Offline stolek · obnovit zápas</a></body>')
  .replace('</body>',read('shared.html').replace('<section ','<section hidden ')+'<script src="/shared.js"></script></body>')
  .replace('</head>','<link rel="stylesheet" href="/shared.css"></head>'))
 write('shared.css',read('shared.css')+'\n'+read('dashboard07.css')+'\n'+read('stage10c.css')+'\n'+read('pad13.css'))
 // Označení sestavení pro kontrolu nasazení bez zveřejnění identifikátoru účtu.
 const contactSetup=process.env.VELIN_SYNC==='enabled' && process.env.WEB_ORGANIZER_OWNER?.trim() ? 'configured' : 'pending'
-write('shared.js','/* VELÍN 13b TEST | organizer: '+contactSetup+' */\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('rehearsal10e.mjs').replace('export function','function')+'\n'+read('protocol10d.js')+'\n'+read('stage10c.js')+'\n'+read('db/score11.mjs').replaceAll('export function','function')+'\n'+read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/stats11.mjs').replaceAll('export function','function')+'\n'+read('db/audience11.mjs').replace(/^import .*\n/,'').replace('export function','function')+'\n'+read('diploma11.js')+'\n'+read('pad13.js')+'\n'+read('desk11.js')+'\n'+read('rules12.js')+'\n'+read('matches10.js')+'\n'+read('roster09c.mjs').replace('export function','function')+'\n'+read('print07.js')+'\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('dashboard07.js')+'\n'+read('db/workgroups07.mjs').replace('export const','const')+'\n'+read('shared.js'))
+write('shared.js','/* VELÍN 13c TEST | organizer: '+contactSetup+' */\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('rehearsal10e.mjs').replace('export function','function')+'\n'+read('protocol10d.js')+'\n'+read('stage10c.js')+'\n'+read('db/score11.mjs').replaceAll('export function','function')+'\n'+read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/stats11.mjs').replaceAll('export function','function')+'\n'+read('db/audience11.mjs').replace(/^import .*\n/,'').replace('export function','function')+'\n'+read('diploma11.js')+'\n'+read('offline13.js')+'\n'+read('pad13.js')+'\n'+read('desk11.js')+'\n'+read('rules12.js')+'\n'+read('matches10.js')+'\n'+read('roster09c.mjs').replace('export function','function')+'\n'+read('print07.js')+'\n'+read('economy06.js')+'\n'+read('lodging06.js')+'\n'+read('teams06.js')+'\n'+read('chronicle06.js')+'\n'+read('consult06.js')+'\n'+read('dashboard07.js')+'\n'+read('db/workgroups07.mjs').replace('export const','const')+'\n'+read('shared.js'))
 write('velin-print.css',read('velin-print.css')+`
 nav a.app-test {
  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
@@ -69,11 +70,14 @@ const files=['dialog05e.js','dialog05e.css','hokej-hero.jpg','hokej-banner.jpg',
 for(const f of files)fs.copyFileSync(f,out+f)
 write('zive-2027.html',read('audience11.html'))
 write('arena11.js',read('db/standings11.mjs').replaceAll('export function','function')+'\n'+read('db/audience11.mjs').replace(/^import .*\n/,'').replace('export function','function')+'\n'+read('db/draw10.mjs').replaceAll('export function','function')+'\n'+read('arena11.js'))
+const padSource=[read('db/score11.mjs').replaceAll('export function','function'),read('offline13.js'),read('pad13.js')].join('\n')
+write('velin-2027-stolek.html',read('offline13.html').replace('PAD_STYLE',()=>read('pad13.css')).replace('PAD_SOURCE',()=>padSource))
 const version=require('node:crypto').createHash('sha256')
 for(const f of fs.readdirSync(out).sort())if(!['sw.js','_headers'].includes(f))version.update(fs.readFileSync(out+f))
 write('sw.js',read('sw.js').replace('hokej-zzs-v3-20261011','hokej-test-'+version.digest('hex').slice(0,12))
+ .replace('await self.skipWaiting();', "if(!await cache.match('/velin-2027-stolek'))throw Error('Chybí offline stolek');await self.skipWaiting();")
  .replace("startsWith('hokej-zzs-')","startsWith('hokej-test-')")
- .replace("'./index.html',","'./', './velin.webmanifest', './app-180.png', './app-192.png', './app-512.png', './velin-180.png', './velin-192.png', './velin-512.png', './velin-2027', './velin-b3a.js', './shared.js', './shared.css', './dialog05e.js', './dialog05e.css', './velin-print.css?v=2',")
+ .replace("'./index.html',","'./', './velin-2027-stolek', './velin.webmanifest', './app-180.png', './app-192.png', './app-512.png', './velin-180.png', './velin-192.png', './velin-512.png', './velin-2027', './velin-b3a.js', './shared.js', './shared.css', './dialog05e.js', './dialog05e.css', './velin-print.css?v=2',")
  .replace("url.origin !== self.location.origin","url.origin !== self.location.origin || !['/','/velin-2027','/velin-b3a.js','/velin-print.css','/manifest.webmanifest',...ASSETS.map(a=>new URL(a,self.location.href).pathname)].includes(url.pathname)")
  .replace("cache.put('./index.html', response.clone())","cache.put(url.pathname, response.clone())")
  .replace("cache.match('./index.html')","cache.match(url.pathname)"))

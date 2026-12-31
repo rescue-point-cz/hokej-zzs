@@ -395,7 +395,7 @@ async function auth(action,fields={}){
  const seq=++sequence
  authBusy=true
  const entering=['login','activate','join'].includes(action)
- if(exit){issued=null;clear()}
+ if(exit){try{unsealOnExit13()}catch{} issued=null;clear()}
  else if(entering)resetWorkspace()
  message('Ověřuji…')
  try{

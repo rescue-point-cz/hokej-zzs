@@ -8,7 +8,20 @@ function practice13(){
   return nums.map((num,j)=>({num,pos:j===0||j===13?'G':j<7?'D':'F',captain:j===2,name:names.split(' ')[j]}))
  })
 }
-function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
+function pad13(args){
+ const {data,s,m,sim,practice,board}=args
+ if((!sim||practice)&&navigator.locks?.request){
+  const key=practice?'hokej13.demo':padKey13(data,s,m.no)
+  return navigator.locks.request(key,{ifAvailable:true},lock=>{
+   if(!board.isConnected)return
+   if(!lock&&!args.retried){setTimeout(()=>pad13({...args,retried:true}),80);return}
+   if(!lock){alert('Tento zápas je otevřený v jiném okně. Nejdřív tam zavři stolek.');if(args.recovered)args.close(true);return}
+   return new Promise(release=>openPad13(args,release))
+  })
+ }
+ return openPad13(args,()=>{})
+}
+function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=false,recovered=false},release){
  const wrap=node(board,'section');wrap.className='pad13'
  wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','Zapisovatelský stolek')
  const key=practice?'hokej13.demo':padKey13(data,s,m.no)
@@ -20,6 +33,7 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  const name=(i,n)=>n==null?'—':'#'+n+' '+(player(i,n)?.name||'').split(' ').pop()
  const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
  let r=s.records[m.no],queue=[],draft=null,raw=null,fault='',sending=false,again=0,paintTime,notice,guard=0
+ let seal=null,tools=false,cacheReady=false,checkRemote=recovered
  const periods=()=>s.rules?.periods||3
  const section=n=>periods()===1?'hrací doba':n+'. '+(periods()===2?'poločas':'třetina')
  const ending=n=>periods()===2?n+'. poločas':n+'. třetinu'
@@ -28,7 +42,12 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   if(sim&&!practice)return true
   try{
    if(localStorage.getItem(key)!==raw)throw Error()
-   const value=practice?{r,draft,rules:s.rules}:queue.length||draft?{queue,draft,v:r.v}:null
+   if(!sim&&r.state==='final'&&!queue.length)seal=null
+   const value=practice?{r,draft,rules:s.rules}:queue.length||draft||seal?{queue,draft,v:r.v}:null
+   if(seal){
+    const {squads,eligibility,...base}=s.records[m.no]
+    value.seal=seal;value.base=base
+   }
    const next=value?JSON.stringify(value):null
    if(next)localStorage.setItem(key,next);else localStorage.removeItem(key)
    raw=next;return true
@@ -44,8 +63,10 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
     if(saved.rules)s.rules=saved.rules
    }
    else{
+    seal=saved.seal||null
     queue=saved.queue
-    if(queue[0]?.packet.id===r.padId&&queue[0].v+1===r.v)queue.shift()
+    if(!queue.length&&!draft&&!recovered&&saved.v<r.v)saved.v=r.v
+    if(queue.length&&queue[0].packet.id===r.padId&&queue[0].v+1===r.v)queue.shift()
     for(const a of queue){
      const next=a.v===r.v&&padStep13(r,a.packet,s.rules,m)
      if(!next)throw Error()
@@ -60,13 +81,24 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   if(!notice)return
   notice.textContent=fault|| (sim?(practice?'Generálka · v zařízení':'Generálka · do zavření'):
    queue.length?(sending?'Ukládám':'V zařízení')+' · '+queue.length: navigator.onLine?'✓ Synchronizováno':'Offline · v zařízení')
+  if(!fault&&!queue.length&&!sim&&checkRemote)notice.textContent=navigator.onLine?'V zařízení · ověřuji spojení':'Offline · uloženo v zařízení'
+  if(!fault&&practice)notice.textContent=navigator.onLine?'Generálka · v zařízení':'Offline · generálka'
   notice.classList.toggle('warn13',!!fault||!sim&&(!navigator.onLine||queue.length>0))
  }
  async function flush(){
-  if(!valid()||fault||sim||sending||!queue.length||!navigator.onLine||Date.now()<again)return
+  if(!valid()||fault||sim||sending||(!queue.length&&!checkRemote)||!navigator.onLine||Date.now()<again)return
+  if(localStorage.getItem(key)!==raw){fault='Zápis se změnil v jiném okně. Obnov data.';draw();return}
   sending=true;status()
   const a=queue[0]
   try{
+   if(!a){
+    const snapshot=await call()
+    if(!valid())return
+    const server=snapshot.desk11?.records?.[m.no]
+    if(snapshot.account!==data.account||snapshot.desk11?.rev!==s.rev||server?.v!==s.records[m.no].v)throw 409
+    checkRemote=false
+    return
+   }
    let res
    try{
     res=await call({action:'record11',account:data.account,rev:s.rev,game:m.no,v:a.v,op:'pad13',event:a.packet})
@@ -79,7 +111,7 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
    }
    if(!valid())return
    if(res.record?.padId!==a.packet.id||res.record.v!==a.v+1)throw 409
-   queue.shift();s.records[m.no]=res.record
+   checkRemote=false;queue.shift();s.records[m.no]=res.record
    if(!queue.length)r=res.record
    save()
   }catch(code){
@@ -90,6 +122,7 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  }
  function commit(op,value=null){
   if(!valid()||fault)return
+  if(!sim&&localStorage.getItem(key)!==raw){fault='Místní zápis se změnil. Obnov data.';draw();return}
   const packet={op,value,id:uid(),at:Date.now()}
   const next=practice&&op==='start'?step11(r,'start'):padStep13(r,packet,s.rules,m)
   if(!next){notice.textContent='Zkontroluj čas části a údaje';return}
@@ -245,12 +278,48 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
   },'yes13')
   ok.disabled=d.kind!=='clock'&&(n==null||d.kind==='penalty'&&!d.reason)
  }
+ function safety(){
+  paintTime=null
+  const p=part(wrap,'review13 safe13')
+  part(p,'head13','Záchrana zápisu · utkání #'+m.no)
+  part(p,'',pair.join(' – ')+' · '+r.home+' : '+r.away)
+  part(p,'',sim?'Zkušební zápas zůstává v tomto zařízení.':'Čeká na odeslání · '+queue.length)
+  if(!fault&&(practice||!sim)&&r.state!=='final'){
+   const note=part(p,'hint13','Kontroluji dostupnost offline…')
+   cache13().then(ok=>{
+    if(!note.isConnected)return
+    cacheReady=ok
+    if(!ok){note.textContent='Offline spuštění není připravené. Připoj zařízení a obnov Velín.';return}
+    if(practice){note.textContent='Generálka je připravená offline.';return}
+    if(seal&&seal.expires*1000>Date.now()){
+     note.textContent='Připraveno offline do '+new Date(seal.expires*1000).toLocaleString('cs-CZ')
+     return
+    }
+    note.textContent='Připrav soupisky pro tento přístroj do konce přihlášení.'
+    pin13(p,true,async code=>{
+     const copy=await protect13(code,key,{data:{account:data.account,expires:data.expires},m:{no:m.no,rank:m.rank},rules:s.rules,pair,rev:s.rev,squads:r.squads})
+     if(!valid()||!note.isConnected||fault)throw Error()
+     seal=copy;save();draw()
+    })
+   })
+   const link=node(p,'a','Offline stolek · odkaz pro návrat')
+   link.href=rescuePath13
+   link.onclick=e=>{e.preventDefault();if(!cacheReady||(!practice&&!seal)){note.textContent='Nejdřív dokonči přípravu.';return}
+    if(confirm('Přejít na offline stolek v tomto zařízení?'))location.assign(rescuePath13)}
+   part(p,'','Po zavření otevři Velín na stejném zařízení ve stejném prohlížeči a zvol Offline stolek. Po vypršení přihlášení pokračuj online.')
+  }
+  btn(p,'Stáhnout nouzovou zálohu · JSON',()=>export13({m,pair,r,s,queue,draft,sim}),'yes13')
+  part(p,'','Záloha obsahuje skóre, čas, události a čísla dresů. Slouží pro ruční kontrolu.')
+  btn(p,'Zpět k zápisu',()=>{tools=false;draw()})
+ }
  function draw(){
   wrap.replaceChildren()
   const bar=part(wrap,'bar13')
   part(bar,'brand13','HOKEJ ZZS')
   part(bar,'','ZAPISOVATEL · #'+m.no)
   notice=part(bar,'');notice.setAttribute('role','status');status()
+  if(typeof export13==='function')btn(bar,tools?'Zápis':'Záloha',()=>{tools=!tools;draw()})
+  if(tools){safety();return}
   btn(bar,'Zpět',()=>{
    if(!fault&&(queue.length||sending)){
     if(!confirm('V zařízení čeká na odeslání '+queue.length+' změn. Odejdeš ze stolku? Synchronizace se obnoví až po jeho otevření.'))return
@@ -340,14 +409,23 @@ function pad13({board,data,s,m,pair,sim,call,node,button,close,practice=false}){
  if(practice&&!fault)save()
  draw();void flush()
  const ticker=setInterval(()=>{
-  if(!valid()){clearInterval(ticker);wrap.remove();return}
-  paintTime?.();if(!fault&&queue.length)void flush()
+  if(!valid()){clearInterval(ticker);wrap.remove();if(recovered)close(true);return}
+  paintTime?.();if(!fault&&(queue.length||checkRemote))void flush()
  },400)
+ const changed=e=>{
+  if(e.key!==key&&e.key!==null)return
+  if(valid()&&localStorage.getItem(key)!==raw){
+   if(recovered){wrap.remove();close(true);return}
+   fault='Místní zápis změnilo jiné okno. Obnov data.';draw()
+  }
+ }
+ window.addEventListener('storage',changed)
  const online=()=>{again=0;status();void flush()}
- window.addEventListener('online',online);window.addEventListener('offline',status)
+ const lost=()=>{if(!sim)checkRemote=true;status()}
+ window.addEventListener('online',online);window.addEventListener('offline',lost)
  const obs=new MutationObserver(()=>{
   if(wrap.isConnected)return
-  obs.disconnect();clearInterval(ticker);window.removeEventListener('online',online);window.removeEventListener('offline',status)
+  release();window.removeEventListener('storage',changed);obs.disconnect();clearInterval(ticker);window.removeEventListener('online',online);window.removeEventListener('offline',lost)
  })
  obs.observe(document.body,{childList:true,subtree:true})
 }
