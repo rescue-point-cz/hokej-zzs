@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11h · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11i · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -741,3 +741,10 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .honorCard11 span{color:#8fe8d2}
 #dash07 .present11{border-color:#ffdc81;background:#153b50}
 #dash07 .present11 button{background:#ffde84;color:#071727}
+#dash07 .diplomas11{margin:16px 0;padding:14px;border:1px solid #47708f;background:#071e32;border-radius:12px}
+#dash07 .diplomas11 summary{cursor:pointer;color:#ffdf80;font-weight:bold;padding:10px 0}
+#dash07 .diplomas11[open]>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px;margin-top:12px}
+#dash07 .diplomas11>div>div{display:grid;align-content:center;gap:12px;min-width:0}
+#dash07 .diplomas11 select,#dash07 .diplomas11 canvas{width:100%;min-width:0}
+#dash07 .diplomas11 a{color:#8debd9}
+@media(max-width:700px){#dash07 .diplomas11[open]>div{grid-template-columns:minmax(0,1fr)}}

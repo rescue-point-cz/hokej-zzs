@@ -166,6 +166,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   node(summaryBox,'span','Vítěz · '+label(places[0].id))
   if(leaders.length)node(summaryBox,'span','V čele bodování · '+leaders.map(describe).join(', ')+' · '+leaders[0].points+' b.')
   const announced=honors11(panel,players,keepers,leaders,label)
+  diplomas11({panel,places,announced,label,node,button,starts:source.starts})
   const status=node(summaryBox,'small')
   status.setAttribute('role','status')
   const download=button(row,'Výsledky do PDF',async()=>{

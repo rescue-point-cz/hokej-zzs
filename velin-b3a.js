@@ -810,7 +810,8 @@ async function pdfFile(sheets,filename,active){
  try{
   for(const sheet of sheets){
    if(!active())return
-   paintSheet(sheet,canvas)
+   if(typeof sheet==="function")sheet(canvas)
+   else paintSheet(sheet,canvas)
    const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92))
    if(!jpeg)throw Error('jpeg')
    const id=offsets.length

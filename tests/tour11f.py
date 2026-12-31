@@ -11,7 +11,7 @@ def bundle(*paths):
 
 
 shared = ['db/draw10.mjs', 'db/standings11.mjs', 'db/audience11.mjs']
-desk = bundle(*shared, 'db/score11.mjs', 'db/stats11.mjs', 'desk11.js') + """
+desk = bundle(*shared, 'db/score11.mjs', 'db/stats11.mjs', 'diploma11.js', 'desk11.js') + """
 const node=(p,t,s='')=>{const el=document.createElement(t);el.textContent=s;p.append(el);return el}
 const button=(p,s,f)=>{const b=node(p,'button',s);b.onclick=f;return b}
 const date10d=(s,d)=>String(d+1)
@@ -53,6 +53,7 @@ with sync_playwright() as pw:
     hall.goto(page.locator('.relay11 a').last.evaluate('a=>a.href'))
     hall.locator('.digits').wait_for()
     assert not page.locator('.recap11').count()
+    assert not page.locator('.diplomas11').count()
     click('Vhodit první buly')
     page.get_by_text('Spustit boje o umístění', exact=True).wait_for()
     assert '18 / 30' in page.inner_text('.tour11')
@@ -65,6 +66,9 @@ with sync_playwright() as pw:
     assert '30 utkání · 105 gólů' in page.inner_text('.recap11')
     assert 'HC Orli' in page.inner_text('.recap11')
     assert page.get_by_text('Výsledky do PDF').is_visible()
+    assert page.locator('.diplomas11 option').count() == 12
+    assert page.locator('.diplomas11 option').first.text_content() == '1. místo · HC Orli'
+    assert not page.get_by_text('Celá sada (16)').count()
     click('Statistiky hráčů')
     assert page.locator('.tiles11d strong').all_text_contents() == ['30', '105', '0', '0']
     assert not hall.locator('.podium11').count()
@@ -90,12 +94,18 @@ with sync_playwright() as pw:
         if i < 3:
             click('Skrýt ocenění')
             hall.locator('.honor11').wait_for(state='detached')
+    assert page.locator('.diplomas11 option').count() == 16
+    page.locator('.diplomas11 summary').click()
+    page.locator('.diplomas11 select').select_option(index=15)
+    assert page.locator('.diplomas11 canvas').evaluate('c=>c.width===640')
+    assert page.get_by_role('button', name='Celá sada (16)', exact=True).is_visible()
     click('Vyhlásit vítěze')
     hall.locator('.podium11').wait_for()
     assert hall.locator('.place11').count() == 3
     assert 'HC Orli' in hall.locator('.place11').nth(1).inner_text()
     click('Od začátku')
     assert not page.locator('.recap11').count()
+    assert not page.locator('.diplomas11').count()
     hall.get_by_text('VS', exact=True).wait_for()
     click('Ukončit generálku')
     hall.get_by_text('Generálka není připojená').wait_for()
