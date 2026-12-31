@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11g · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11h · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -733,3 +733,11 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 .recapPaper11 .columns4{grid-template-columns:45% 19% 21% 15%}
 .recapPaper11 .cell07{padding:6px 7px}
 .recapPaper11 .matchesPaper11 .columns4{grid-template-columns:29% 29% 29% 13%}
+#dash07 .honors11{margin:18px 0}
+#dash07 .honorGrid11{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin:12px 0}
+#dash07 .honorCard11{display:grid;grid-template-rows:auto 1fr auto auto auto;gap:10px;min-width:0;background:#0a233a;border:1px solid #355a78;padding:14px;border-radius:12px;overflow-wrap:anywhere}
+#dash07 .honorCard11 strong{color:#ffdc81}
+#dash07 .honorCard11 select{min-width:0;width:100%;max-width:100%}
+#dash07 .honorCard11 span{color:#8fe8d2}
+#dash07 .present11{border-color:#ffdc81;background:#153b50}
+#dash07 .present11 button{background:#ffde84;color:#071727}

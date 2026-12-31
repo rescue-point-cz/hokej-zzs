@@ -85,6 +85,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   tour.i=i
   sim.records=tour.frames[i].records
   tour.awards=false
+  if(i<tour.frames.length-1)tour.ceremony=null
   if(play&&i!==tour.split&&i<tour.frames.length-1)
    autoId=setTimeout(()=>moveTour(i+1,true),1200)
   render()
@@ -92,7 +93,63 @@ function desk11({box,data,invalidate,node,button,call,model}){
  function preview11(){
   const view=audience11(sim)
   if(tour?.awards&&view.complete)view.awards=true
+  const c=tour?.ceremony
+  if(view.complete&&c?.show!=null)view.honor=c.announced[c.show]
   return view
+ }
+ function honors11(panel,players,keepers,leaders,label){
+  const best=Math.max(0,...players.map(p=>p.goals))
+  const shooters=players.filter(p=>best&&p.goals===best)
+  const active=players.filter(p=>!p.keeper||p.appearances)
+  const categories=[
+   ['Nejlepší střelec',shooters,p=>p.goals+' G','Nejvíc gólů'],
+   ['Nejproduktivnější hráč',leaders,p=>p.goals+' G + '+p.assists+' A = '+p.points+' b.','Body, při shodě rozhodují góly'],
+   ['Nejlepší brankář',keepers.filter(p=>p.appearances),p=>'Utkání '+p.appearances+' · Inkasováno '+p.against,'Volba pořadatele z nasazených brankářů'],
+   ['Nejužitečnější hráč turnaje',active,p=>p.keeper?'Brankář · utkání '+p.appearances:p.goals+' G + '+p.assists+' A','Volba pořadatele · MVP']
+  ]
+  const ceremony=tour.ceremony??={choices:[],announced:[],show:null}
+  const section=part(panel,'honors11')
+  node(section,'h3','Individuální ocenění')
+  node(section,'small','Výběr vidíš jen ty. Tlačítkem Vyhlásit ukážeš ocenění v místní generálce a přidáš ho do PDF.')
+  const grid=part(section,'honorGrid11')
+  categories.forEach(([title,list,info,rule],i)=>{
+   const card=part(grid,'honorCard11')
+   const on=ceremony.show===i
+   const automatic=i<2&&list.length===1
+   const pick=automatic?0:ceremony.choices[i]
+   const player=list[pick]
+   const describe=p=>'#'+p.num+' '+p.name+' · '+label(p.team)
+   node(card,'strong',title)
+   node(card,'small',i<2&&list.length>1?'Shoda · vyber z '+list.length+' hráčů se stejným výsledkem':rule)
+   if(!list.length){node(card,'span','Bez kandidátů');return}
+   if(automatic)node(card,'b',describe(player))
+   else{
+    const select=node(card,'select')
+    select.setAttribute('aria-label',title)
+    select.add(new Option('Vybrat hráče…',''))
+    list.forEach((p,k)=>select.add(new Option(describe(p),k)))
+    select.value=String(pick??'')
+    select.disabled=on
+    select.onchange=()=>{
+     ceremony.choices[i]=select.value===''?undefined:Number(select.value)
+     ceremony.announced[i]=null
+     render()
+    }
+   }
+   node(card,'span',player?info(player):'Zatím nevybráno')
+   const action=button(card,on?'Skrýt ocenění':ceremony.announced[i]?'Znovu vyhlásit':'Vyhlásit',()=>{
+    if(on)ceremony.show=null
+    else{
+     ceremony.announced[i]={title,name:player.name,team:label(player.team),num:player.num,detail:info(player)}
+     ceremony.show=i
+     tour.awards=false
+    }
+    render()
+   })
+   action.disabled=!player
+   if(on)card.classList.add('present11')
+  })
+  return ceremony.announced.filter(Boolean)
  }
  function recap11(panel,row,chart,label){
   const source=sim
@@ -108,6 +165,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   node(summaryBox,'strong','Souhrn generálky · '+summary.games+' utkání · '+summary.goals+' gólů')
   node(summaryBox,'span','Vítěz · '+label(places[0].id))
   if(leaders.length)node(summaryBox,'span','V čele bodování · '+leaders.map(describe).join(', ')+' · '+leaders[0].points+' b.')
+  const announced=honors11(panel,players,keepers,leaders,label)
   const status=node(summaryBox,'small')
   status.setAttribute('role','status')
   const download=button(row,'Výsledky do PDF',async()=>{
@@ -151,6 +209,11 @@ function desk11({box,data,invalidate,node,button,call,model}){
     doc.page()
     doc.table('Nasazení brankáři',['Brankář a tým','Utkání','Inkasováno','Dres'],keepers.filter(p=>p.appearances).map(p=>[describe(p),p.appearances,p.against,'#'+p.num]))
     doc.note('Nasazení se počítá jednou za utkání. Bez počtu střel nelze určit úspěšnost zákroků.')
+    if(announced.length){
+     doc.page()
+     doc.table('Vyhlášená individuální ocenění',['Ocenění','Hráč','Tým','Dres'],announced.map(x=>[x.title,x.name,x.team,'#'+x.num]))
+     for(const x of announced)doc.note(x.title+' · '+x.name+' · '+x.detail)
+    }
     const pages=doc.finish()
     const file=await pdfFile(pages,'Hokej-ZZS-2027-vysledky-GENERALKA-TEST.pdf',active)
     if(!active())return
@@ -186,7 +249,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   }
   const row=part(panel,'row11')
   const action=(title,fn)=>button(row,title,fn)
-  if(i===end&&!awards)action('Vyhlásit vítěze',()=>{tour.awards=true;render()}).classList.add('go11')
+  if(i===end&&!awards)action('Vyhlásit vítěze',()=>{if(tour.ceremony)tour.ceremony.show=null;tour.awards=true;render()}).classList.add('go11')
   if(i===end&&chart.complete)recap11(panel,row,chart,label)
   if(i<end){
    action(autoId?'Pozastavit':!i?'Vhodit první buly':i===split?'Spustit boje o umístění':'Přehrát',()=>autoId?moveTour(i):moveTour(i+1,true)).classList.add('go11')

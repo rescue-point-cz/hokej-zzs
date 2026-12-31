@@ -68,6 +68,28 @@ with sync_playwright() as pw:
     click('Statistiky hráčů')
     assert page.locator('.tiles11d strong').all_text_contents() == ['30', '105', '0', '0']
     assert not hall.locator('.podium11').count()
+    cards = page.locator('.honorCard11')
+    assert cards.count() == 4
+    for i in range(4):
+        card = cards.nth(i)
+        select = card.locator('select')
+        if select.count():
+            assert card.locator('button').is_disabled()
+            if i == 2:
+                assert select.locator('option').count() == 13
+            select.select_option(index=1)
+        title = card.locator('strong').inner_text()
+        assert not hall.locator('.honor11').count()
+        card.locator('button').click()
+        hall.locator('.honor11 h1').filter(has_text=title).wait_for()
+        selection = select.locator('option:checked').inner_text() if select.count() else card.locator('b').inner_text()
+        assert hall.locator('.honor11 strong').inner_text() in selection
+        assert hall.locator('.jersey11').inner_text() == selection.split()[0]
+        if select.count():
+            assert select.is_disabled()
+        if i < 3:
+            click('Skrýt ocenění')
+            hall.locator('.honor11').wait_for(state='detached')
     click('Vyhlásit vítěze')
     hall.locator('.podium11').wait_for()
     assert hall.locator('.place11').count() == 3

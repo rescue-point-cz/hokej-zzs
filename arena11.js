@@ -56,7 +56,16 @@ function paint(){
   node(board,'div',local?'Otevři přehled z generálky ve Velínu.':'Výsledky se zobrazí automaticky po zapnutí přenosu.','strip')
   return
  }
- if(local&&screen.complete&&screen.awards){
+ if(local&&screen.complete&&screen.honor){
+  const h=screen.honor
+  node(board,'div','HOKEJ ZZS · 2027 · GENERÁLKA','tag')
+  const award=node(board,'div','','honor11')
+  node(award,'h1',h.title)
+  node(award,'div','#'+h.num,'jersey11')
+  node(award,'strong',h.name)
+  node(award,'div',h.team)
+  node(board,'div',h.detail,'strip')
+ }else if(local&&screen.complete&&screen.awards){
   const winners=screen.bands.flatMap(t=>t.rows).slice(0,3)
   node(board,'div','🏆 Vítěz turnaje · 2027','tag')
   const podium=node(board,'div','','podium11')
