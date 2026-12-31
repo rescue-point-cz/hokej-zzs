@@ -5,12 +5,12 @@ function desk11({box,data,invalidate,node,button,call,model}){
  const part=(parent,style,text='')=>{const el=node(parent,'div',text);el.className=style;return el}
  const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')
  const statuses={ready:'Připraveno',live:'Hraje se',pause:'Přestávka',final:'Ukončeno'}
- function trial(){
-  const lock=model()
+ function trial(guided=false){
+  const lock=guided?null:model()
   const teams=lock?.teams||['Ledoví medvědi','Polární lišky','Rysi','Sokoli','Vlci','Orli','Panteři','Tygři','Žraloci','Draci','Jestřábi','Bobři'].map((name,i)=>({id:'m'+i,label:'HC '+name}))
   const games=lock?.schedule.games||plan10({groups:3,seeds:teams.map(t=>t.id),game:50,ice:15,rest:60,days:[11,11,8].map((count,i)=>({start:i?480:540,count,after:0,pause:0}))}).games
   sim={teams,games,starts:lock?.starts||data.tournament.starts,records:{},linked:!!lock}
-  reset()
+  if(!guided)reset()
  }
  function demoSquads(g){
   return g.pair.map(id=>{
@@ -33,6 +33,98 @@ function desk11({box,data,invalidate,node,button,call,model}){
   add({kind:'penalty',side:sides[g.no%2],time:'09:10',player:7,minutes:2,reason:'Hákování'})
   return {...result,events,squads:demoSquads(g)}
  }
+ // Local, fictional tournament. Every snapshot owns its records and shares only immutable results.
+ let tour=null,autoId
+ function stopTour(){clearTimeout(autoId);autoId=null}
+ function startTour(){
+  trial(true)
+  const frames=[{records:{},text:'Připraveno k prvnímu buly',no:1}]
+  const strength=[4,8,2,11,5,0,9,1,7,3,10,6]
+  let records={}
+  for(const g of sim.games){
+   const match=g.rank?standings11(sim.games,records).games.find(x=>x.no===g.no):g
+   const [a,b]=match.pair.map(id=>strength[sim.teams.findIndex(t=>t.id===id)])
+   const low=g.no%3,high=low+1+g.no%2
+   const sheet=sample(match,{home:a<b?high:low,away:a<b?low:high})
+   const goals=sheet.events.filter(e=>e.kind==='goal')
+   let r
+   function apply(op,event){
+    r=step11(r,op,true,event,sheet.squads,0)
+    if(!r)throw Error('Chyba modelu utkání '+g.no)
+   }
+   function frame(text,ms){
+    records={...records,[g.no]:{...r,timer:{ms,since:null}}}
+    frames.push({records,text,no:g.no})
+   }
+   apply('start')
+   if(g.rank)r.eligibility=[]
+   for(const side of ['home','away'])apply('event',{kind:'keeper',id:0,side,time:'00:00',player:1})
+   frame(g.no===1?'První buly':'Úvodní buly',0)
+   for(let i=0;i<goals.length;i++){
+    if(i===Math.floor(goals.length/2)){
+     apply('event',{id:0,kind:'penalty',side:'away',time:'09:10',player:7,minutes:2,reason:'Hákování'})
+     frame('Hákování · hosté · #7 · 2 min',550000)
+     apply('pause');frame('Přestávka',900000)
+     apply('next');frame('Začíná druhá část',0)
+    }
+    const {side,player,assists,time}=goals[i]
+    apply(side+'+',time)
+    apply('event',{kind:'goal',id:r.v,side,time,player,assists,confirmed:true})
+    frame('Gól · '+(side==='home'?'domácí':'hosté')+' · #'+player+' · asistence #'+assists[0],Number(time.slice(0,2))*60000+15000)
+   }
+   apply('end');r.finished=g.no
+   frame('Konec utkání',900000)
+  }
+  const split=frames.findIndex(f=>f.no===sim.games.find(g=>g.rank).no)-1
+  tour={frames,split,i:0}
+  filter11='';live11=true;tables=true;error='';render()
+ }
+ function moveTour(i,play=false){
+  stopTour()
+  if(!tour||!host.isConnected)return
+  tour.i=i
+  sim.records=tour.frames[i].records
+  tour.awards=false
+  if(play&&i!==tour.split&&i<tour.frames.length-1)
+   autoId=setTimeout(()=>moveTour(i+1,true),1200)
+  render()
+ }
+ function preview11(){
+  const view=audience11(sim)
+  if(tour?.awards&&view.complete)view.awards=true
+  return view
+ }
+ function guide(top,chart,label){
+  const {frames,i,split,awards}=tour,end=frames.length-1
+  const f=frames[i],g=chart.games.find(x=>x.no===f.no),r=f.records[f.no]
+  const panel=part(top,'tour11')
+  const count=Object.values(f.records).filter(x=>x.state==='final').length
+  const stage=awards?'Vyhlášení vítěze':i===end?'Konečné pořadí':i===split?'Skupiny dohrány':g.rank?g.phase:'Skupina '+g.phase
+  const header=part(panel,'row11')
+  node(header,'strong',stage)
+  node(header,'b',count+' / '+chart.games.length+' utkání')
+  part(part(panel,'progress11c'),'').style.width=count/chart.games.length*100+'%'
+  if(awards){
+   for(const x of chart.bands.flatMap(t=>t.rows).slice(0,3))
+    part(panel,'medal11',['🥇','🥈','🥉'][x.rank-1]+' '+label(x.id))
+  }else{
+   node(panel,'small',date10d(sim.starts,g.day)+' · '+clock(g.start)+' · #'+g.no+(r?' · '+r.period+'. část · '+format11(r.timer.ms):''))
+   const score=part(panel,'tourScore')
+   node(score,'span',label(g.pair[0]));node(score,'b',r?r.home+' : '+r.away:'VS');node(score,'span',label(g.pair[1]))
+   part(panel,'moment11',i===split?'Zkontroluj postupový klíč pod tabulkami.':f.text)
+  }
+  const row=part(panel,'row11')
+  const action=(title,fn)=>button(row,title,fn)
+  if(i===end&&!awards)action('Vyhlásit vítěze',()=>{tour.awards=true;render()}).classList.add('go11')
+  if(i<end){
+   action(autoId?'Pozastavit':!i?'Vhodit první buly':i===split?'Spustit boje o umístění':'Přehrát',()=>autoId?moveTour(i):moveTour(i+1,true)).classList.add('go11')
+   action('Další událost',()=>moveTour(i+1))
+   action(i<split?'Dohrát skupiny':'Dohrát turnaj',()=>moveTour(i<split?split:end))
+  }
+  if(i)action(awards?'Zpět k výsledkům':'Krok zpět',()=>moveTour(awards?i:i-1))
+  if(i)action('Od začátku',()=>moveTour(0))
+  node(panel,'small','12 fiktivních týmů · 3 dny · zrychlený čas. Přehrávání se zastaví po skupinách a před vyhlášením.')
+ }
  let stream,streamKey
  function closeStream(){
   if(!stream)return
@@ -52,10 +144,10 @@ function desk11({box,data,invalidate,node,button,call,model}){
     channel.onmessage=e=>{
      if(e.data!=='read')return
      if(!host.isConnected||!sim||data.expires*1000<=Date.now()){closeStream();return}
-     channel.postMessage({view:audience11(sim)})
+     channel.postMessage({view:preview11()})
     }
    }
-   stream.postMessage({view:audience11(sim)})
+   stream.postMessage({view:preview11()})
    link('Diváci · generálka','/zive-2027#model='+streamKey)
    link('Hala · generálka','/zive-2027?hala=1#model='+streamKey)
    node(row,'small','Model se přenáší jen mezi kartami stejného prohlížeče.')
@@ -89,21 +181,25 @@ function desk11({box,data,invalidate,node,button,call,model}){
   node(head,'strong',sim?'GENERÁLKA · '+(s.linked?'MODEL Z LOSOVÁNÍ':'FIKTIVNÍ TÝMY'):s?'TEST · UZAMČENÝ ROZPIS V'+s.rev:'TEST · ČEKÁ SE NA LOS')
   button(head,sim?'Ukončit generálku':'Vyzkoušet zápis',async()=>{
    if(!sim)return trial()
+   stopTour();if(tour)render()
    if(Object.keys(sim.records).length&&!await HokejDialog.ask({title:'Ukončit generálku?',text:'Zkušební výsledky se smažou.',ok:'Ukončit',cancel:'Zpět'}))return
-   sim=null;reset()
+   tour=null;sim=null;reset()
   })
+  if(!sim)button(head,'Generálka celého turnaje',startTour).classList.add('go11')
   node(top,'small',sim?'Zkouška zůstane jen tady. Ukončením nebo obnovením stránky se smaže.':!s?'Pro zápis přihlášených týmů nejprve potvrď a uzamkni rozpis v Losovacím centru. Zatím můžeš vyzkoušet modelový zápis.':'Každou změnu ukládáme do TESTU. První zahájené utkání trvale zablokuje odemčení tohoto rozpisu.')
   screens(top)
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
   const chart=standings11(s.games,s.records,s.extras)
   const games11=chart.games
+  if(tour)guide(top,chart,label)
   const nav=part(top,'row11 nav11c')
   for(const [i,title] of ['Zápis','Tabulky a postup','Statistiky hráčů'].entries()){
-   const tab=button(nav,title,()=>{tables=i===2?2:!!i;render()})
+   if(tour&&!i)continue
+   const tab=button(nav,title,()=>{if(tour)stopTour();tables=i===2?2:!!i;render()})
    tab.setAttribute('aria-pressed',String(Number(tables)===i))
   }
-  if(sim&&!Object.keys(s.records).length){
+  if(sim&&!tour&&!Object.keys(s.records).length){
    button(nav,'Doplnit modelové výsledky',()=>{
     for(const g of s.games.filter(x=>!x.rank)){
      const [a,b]=g.pair.map(id=>s.teams.findIndex(x=>x.id===id))
@@ -112,7 +208,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
     tables=true;render()
    })
   }
-  if(sim&&chart.settled&&games11.filter(g=>g.rank).every(g=>!g.blocked&&!s.records[g.no])){
+  if(sim&&!tour&&chart.settled&&games11.filter(g=>g.rank).every(g=>!g.blocked&&!s.records[g.no])){
    button(nav,'Dohrát model o umístění',()=>{
     for(const g of games11.filter(g=>g.rank)){
      const [a,b]=g.pair.map(id=>s.teams.findIndex(x=>x.id===id))
@@ -234,10 +330,11 @@ function desk11({box,data,invalidate,node,button,call,model}){
    for(const g of games11.filter(x=>x.rank)){
     const row=button(wrap,'',()=>showGame(g))
     row.className='pair11c'
+    if(tour)row.disabled=true
     const result=s.records[g.no]
     node(row,'small','#'+g.no+' · '+g.phase+' · '+date10d(s.starts,g.day)+' '+clock(g.start))
     node(row,'span',g.pair.map(label).join(' – '))
-    node(row,'strong',result?result.home+' : '+result.away+' · '+statuses[result.state]:g.blocked?'Čeká':'Zápis →')
+    node(row,'strong',result?result.home+' : '+result.away+' · '+statuses[result.state]:g.blocked?'Čeká':tour?'V plánu':'Zápis →')
    }
    return
   }

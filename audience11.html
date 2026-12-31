@@ -69,6 +69,11 @@ footer{justify-content:space-between;margin-top:15px}
  .game small:last-child{grid-row:1;grid-column:3;text-align:right}
  .center{gap:6px}.card{padding:10px}table{font-size:13px}
 }
+.podium11{display:grid;align-items:end;grid-template-columns:1fr 1.15fr 1fr;gap:2vw;padding:3vh 2vw}
+.place11{background:#081a30aa;border-radius:14px;padding:2vh 6px;border:1px solid #47708f}
+.place11 b{display:block;font-size:clamp(16px,2vw,32px);margin-bottom:2vh}
+.place11:nth-child(2){border:2px solid #ffda7e;color:#ffe292;padding-bottom:7vh;background:linear-gradient(#62482088,#0c2136)}
+@media(max-width:650px){.podium11{grid-template-columns:1fr;padding:10px}.place11:nth-child(2){order:-1;padding:12px}.place11{padding:10px}.place11 b{margin-bottom:6px}.podium11 .shield{display:none}}
 </style></head>
 <body><main>
 <header><img src="https://hokej-test.habza.cz/assets/logo-hokej-zzs.svg" alt="HOKEJ ZZS">

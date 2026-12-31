@@ -4,7 +4,7 @@ body.work07{background:#061221;padding-left:230px}
 .work07 #shared{padding-top:10px}
 .work07 #shared>.heading{margin:0}
 .work07 #shared>.heading h2{font-size:0}
-.work07 #shared>.heading h2:before{content:'VELÍN 11e · TEST';font:italic 700 22px var(--sport);color:#fff}
+.work07 #shared>.heading h2:before{content:'VELÍN 11f · TEST';font:italic 700 22px var(--sport);color:#fff}
 .work07 #shared>.heading h2:after{display:none}
 .work07 #syncNote{margin:0;font-size:13px}
 .work07 #signed:not([open]){background:none;margin:0;padding:0}
@@ -716,3 +716,13 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .desk11 .relay11{margin-top:12px;padding-top:12px;border-top:1px solid #335571}
 #dash07 .relay11 a{color:#9fe0ff;border:1px solid #497396;border-radius:8px;font:bold 14px Arial;padding:13px 12px;text-decoration:none}
 #dash07 .relay11 a:hover{background:#204a66}
+
+#dash07 .tour11{margin:14px 0;padding:clamp(12px,2vw,24px);background:linear-gradient(115deg,#143753,#07182a);border:1px solid #41627b;border-top:3px solid #ffdc81;border-radius:14px}
+#dash07 .tourScore{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center;margin:15px 0;font-weight:800;font-size:clamp(16px,2vw,30px);overflow-wrap:anywhere}
+#dash07 .tourScore b{font:700 clamp(38px,5vw,68px) var(--sport);color:#ffdc81;white-space:nowrap}
+#dash07 .moment11{text-align:center;color:#82efcc;font-weight:700}
+#dash07 .tour11 .row11{margin:12px 0}
+#dash07 .desk11 button.go11{background:#ffdf80;color:#061a2b;border-color:#ffe293}
+#dash07 .medal11{font-size:clamp(18px,2vw,28px);font-weight:bold;text-align:center;padding:5px}
+#dash07 .medal11:first-of-type,#dash07 .medal11:nth-child(3){color:#ffdc81;font-size:clamp(24px,3vw,40px)}
+@media(max-width:550px){#dash07 .tourScore{grid-template-columns:1fr;gap:4px}#dash07 .tour11 button{flex:1 1 124px}}

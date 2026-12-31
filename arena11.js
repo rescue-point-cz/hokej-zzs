@@ -56,6 +56,17 @@ function paint(){
   node(board,'div',local?'Otevři přehled z generálky ve Velínu.':'Výsledky se zobrazí automaticky po zapnutí přenosu.','strip')
   return
  }
+ if(local&&screen.complete&&screen.awards){
+  const winners=screen.bands.flatMap(t=>t.rows).slice(0,3)
+  node(board,'div','🏆 Vítěz turnaje · 2027','tag')
+  const podium=node(board,'div','','podium11')
+  for(const i of [1,0,2]){
+   const place=node(podium,'div','','place11')
+   node(place,'b',['🥇','🥈','🥉'][i]+' '+(i+1)+'. místo')
+   badge(place,winners[i].name)
+  }
+  node(board,'div',screen.games.length+' utkání · '+screen.games.reduce((n,g)=>n+g.score[0]+g.score[1],0)+' gólů · Děkujeme týmům i divákům!','strip')
+ }else{
  const g=focus(),next=screen.games.find(x=>x.no!==g.no&&x.state==='ready')
  node(board,'div',g.state==='final'?'Poslední výsledek':g.state==='ready'?'Nejbližší utkání':status[g.state],'tag')
  node(board,'div','#'+g.no+' · '+g.phase+' · '+day(g.day)+' · '+clock(g.start)+(g.period&&g.state!=='final'?' · '+g.period+'. část':''),'phase')
@@ -71,6 +82,7 @@ function paint(){
  const bar=node(board,'div','','strip')
  if(next) {node(bar,'b','Dále · '+day(next.day)+' '+clock(next.start)+'   ');node(bar,'span',next.pair.join(' – '))}
  else node(bar,'b',screen.complete?'Turnaj ukončen':'Čekáme na další výsledky')
+ }
  for(const [key,title] of [['program','Program a výsledky'],['tables','Tabulky'],['goals','Góly']]){
   const btn=node(tabs,'button',title)
   btn.dataset.key=key;btn.onclick=()=>{tab=key;details()}
