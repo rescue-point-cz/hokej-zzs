@@ -192,6 +192,7 @@ function identify(){
  el('identity').textContent=(data.name||data.account)+' · '+data.roles.map(r=>roles[r]).join(', ')+' · do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ')
  clearTimeout(expiresTimer)
  if(typeof window!=='undefined')expiresTimer=setTimeout(()=>{
+  window.dispatchEvent(new Event('velin-session-expired'))
   sequence++;busy=false;issued=null;clear();login.hidden=false;message('Přihlášení vypršelo.',true)
  },Math.max(0,data.expires*1000-Date.now()))
 }
@@ -609,6 +610,7 @@ function captureView(){
  return view
 }
 function pauseView(){
+ window.dispatchEvent(new Event('velin-session-pausing'))
  const view=captureView()
  const pending=view||(!data&&!authBusy?paused:null)
  clear(true)

@@ -27,7 +27,7 @@ async function protect13(code,key,value,seal){
  const alg={name:'AES-GCM',iv,additionalData:enc.encode(key)}
  if(seal)return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(alg,aes,new Uint8Array(seal.bytes))))
  const bytes=await crypto.subtle.encrypt(alg,aes,enc.encode(JSON.stringify(value)))
- return {salt:[...salt],iv:[...iv],bytes:[...new Uint8Array(bytes)],expires:value.data.expires}
+ return {salt:[...salt],iv:[...iv],bytes:[...new Uint8Array(bytes)],expires:value.data.matchUntil||value.data.expires}
 }
 function pin13(parent,setup,action){
  const form=document.createElement('form')
@@ -89,7 +89,7 @@ function offlineHome13(){
    pin13(box,false,async code=>{
     const raw=localStorage.getItem(key),copy=JSON.parse(raw)
     const {data,m,pair,rules,rev,squads}=await protect13(code,key,null,copy.seal)
-    if(data.expires*1000<=Date.now()||raw!==localStorage.getItem(key)||padKey13(data,{rev},m.no)!==key)throw Error()
+    if((data.matchUntil||data.expires)*1000<=Date.now()||raw!==localStorage.getItem(key)||padKey13(data,{rev},m.no)!==key)throw Error()
     const s={rev,rules,records:{[m.no]:{...copy.base,squads}}}
     pad13({board,data,s,m,pair,sim:false,call,node,button,close,recovered:true})
    })
@@ -99,7 +99,7 @@ function offlineHome13(){
    button(board,'Pokračovat v generálce',()=>pad13({board,data:{expires:Date.now()/1000+86400},s:{records:{},rules:preset12('clean')},m:{no:1},
     pair:['HC Ledoví medvědi','HC Rysi'],sim:true,practice:true,node,button,close}))
   }
-  msg.textContent=count?'Vyber uložený zápas na tomto zařízení.':'Žádný připravený zápas. Otevři Velín online a připrav stolek. Po vypršení přihlášení se znovu přihlas.'
+  msg.textContent=count?'Vyber uložený zápas na tomto zařízení.':'Žádný připravený zápas. Otevři Velín online a připrav stolek. Po vypršení režimu se stejným účtem otevři utkání ve Velínu. Neodeslané změny zůstávají v zařízení.'
  }catch{msg.textContent='Místní zápis se nepodařilo načíst. Otevři Velín online.'}
  const back=node(board,'a','← Zpět do Velínu');back.href='/velin-2027'
 }

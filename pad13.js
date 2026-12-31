@@ -37,7 +37,22 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
  const periods=()=>s.rules?.periods||3
  const section=n=>periods()===1?'hrací doba':n+'. '+(periods()===2?'poločas':'třetina')
  const ending=n=>periods()===2?n+'. poločas':n+'. třetinu'
- const valid=()=>wrap.isConnected&&Date.now()<data.expires*1000
+ // A local match never extends the server session or authorizes an API request.
+ let until=recovered?data.matchUntil||0:0,isolated=null,needsLogin=false
+ const signed=()=>!needsLogin&&Date.now()<data.expires*1000
+ const local=()=>!sim&&!!seal&&Date.now()<until*1000
+ const valid=()=>wrap.isConnected&&(signed()||local())
+ function isolate(event){
+  if(!wrap.isConnected||recovered||isolated||!local())return
+  if(event.type==='velin-session-expired')needsLogin=true
+  isolated=document.createElement('div')
+  isolated.id='match14'
+  const host=node(isolated,'section');host.className='desk11'
+  document.body.append(isolated);host.append(wrap)
+  close=()=>location.replace('/velin-2027')
+  status()
+ }
+ const loginHint='Přihlas se do Velínu stejným účtem a otevři stolek tohoto utkání. Pak se změny odešlou.'
  const save=()=>{
   if(sim&&!practice)return true
   try{
@@ -64,6 +79,8 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
    }
    else{
     seal=saved.seal||null
+    // On signed-in re-entry keep only the original deadline, never renew on reload.
+    if(!recovered&&seal?.mode===14&&Number.isSafeInteger(seal.expires))until=Math.min(seal.expires,Math.floor(Date.now()/1000)+14400)
     queue=saved.queue
     if(!queue.length&&!draft&&!recovered&&saved.v<r.v)saved.v=r.v
     if(queue.length&&queue[0].packet.id===r.padId&&queue[0].v+1===r.v)queue.shift()
@@ -83,10 +100,14 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
    queue.length?(sending?'Ukládám':'V zařízení')+' · '+queue.length: navigator.onLine?'✓ Synchronizováno':'Offline · v zařízení')
   if(!fault&&!queue.length&&!sim&&checkRemote)notice.textContent=navigator.onLine?'V zařízení · ověřuji spojení':'Offline · uloženo v zařízení'
   if(!fault&&practice)notice.textContent=navigator.onLine?'Generálka · v zařízení':'Offline · generálka'
-  notice.classList.toggle('warn13',!!fault||!sim&&(!navigator.onLine||queue.length>0))
+  if(!fault&&local()&&!signed()){
+   const mins=Math.ceil((until*1000-Date.now())/60000)
+   notice.textContent='Jen zápas · '+(mins<=15?'zbývá '+mins+' min':'v zařízení '+queue.length)+' · '+(navigator.onLine?'přihlásit pro odeslání':'offline')
+  }
+  notice.classList.toggle('warn13',!!fault||!sim&&(!signed()||!navigator.onLine||queue.length>0))
  }
  async function flush(){
-  if(!valid()||fault||sim||sending||(!queue.length&&!checkRemote)||!navigator.onLine||Date.now()<again)return
+  if(!valid()||!signed()||fault||sim||sending||(!queue.length&&!checkRemote)||!navigator.onLine||Date.now()<again)return
   if(localStorage.getItem(key)!==raw){fault='Zápis se změnil v jiném okně. Obnov data.';draw();return}
   sending=true;status()
   const a=queue[0]
@@ -103,7 +124,7 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
    try{
     res=await call({action:'record11',account:data.account,rev:s.rev,game:m.no,v:a.v,op:'pad13',event:a.packet})
    }catch(code){
-    if(code!==409)throw code
+    if(code!==409||!signed())throw code
     // A disconnected client may have missed the acknowledgement for its own write.
     const snapshot=await call()
     if(snapshot.account!==data.account||snapshot.desk11?.rev!==s.rev)throw code
@@ -115,7 +136,8 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
    if(!queue.length)r=res.record
    save()
   }catch(code){
-   if([400,401,403,409].includes(code))fault='Zápis pozastaven · obnov data a zkontroluj změny'
+   if(code===401&&local())needsLogin=true
+   else if([400,401,403,409].includes(code))fault='Zápis pozastaven · obnov data a zkontroluj změny'
    again=Date.now()+5000
   }finally{sending=false;status();if(valid()&&fault)draw()}
   if(valid()&&!fault&&queue.length)void flush()
@@ -134,7 +156,7 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
   guard=op==='event'?Date.now()+300:0
   draw();void flush()
  }
- function edit(d){draft=d;save();draw()}
+ function edit(d){if(!valid())return;draft=d;save();draw()}
  function displayTime(){
   return format11(Math.min(elapsed11(r),s.rules?s.rules.minutes*60000:Infinity))
  }
@@ -211,7 +233,7 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
    const state=part(foot,'')
    paintTime=()=>{state.textContent=sim?'Generálka · výsledek se neodesílá':queue.length?'Uzavřeno v zařízení · čeká na odeslání':'Výsledek uložen v TESTU'}
    paintTime()
-   btn(foot,'Zavřít přehled',()=>wrap.querySelector('.bar13 button').click())
+   btn(foot,'Zavřít přehled',()=>wrap.querySelector('.bar13 button:last-child').click())
   }else{
    btn(foot,'Zpět k opravě',()=>edit(null))
    const confirm=btn(foot,'Potvrdit výsledek a uzavřít zápis',()=>commit('end',sn||null),'yes13')
@@ -284,6 +306,7 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
   part(p,'head13','Záchrana zápisu · utkání #'+m.no)
   part(p,'',pair.join(' – ')+' · '+r.home+' : '+r.away)
   part(p,'',sim?'Zkušební zápas zůstává v tomto zařízení.':'Čeká na odeslání · '+queue.length)
+  if(!sim&&!signed())part(p,'warn13',loginHint)
   if(!fault&&(practice||!sim)&&r.state!=='final'){
    const note=part(p,'hint13','Kontroluji dostupnost offline…')
    cache13().then(ok=>{
@@ -291,22 +314,26 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
     cacheReady=ok
     if(!ok){note.textContent='Offline spuštění není připravené. Připoj zařízení a obnov Velín.';return}
     if(practice){note.textContent='Generálka je připravená offline.';return}
-    if(seal&&seal.expires*1000>Date.now()){
-     note.textContent='Připraveno offline do '+new Date(seal.expires*1000).toLocaleString('cs-CZ')
+    if(local()){
+     note.textContent='Připraveno offline do '+new Date(until*1000).toLocaleString('cs-CZ')
      return
     }
-    note.textContent='Připrav soupisky pro tento přístroj do konce přihlášení.'
+    if(recovered||!signed()){note.textContent='Novou přípravu spusť po přihlášení ve Velínu.';return}
+    note.textContent='Připrav toto utkání na 4 hodiny. Po vypršení přihlášení pokračuješ jen v zápase.'
     pin13(p,true,async code=>{
-     const copy=await protect13(code,key,{data:{account:data.account,expires:data.expires},m:{no:m.no,rank:m.rank},rules:s.rules,pair,rev:s.rev,squads:r.squads})
-     if(!valid()||!note.isConnected||fault)throw Error()
-     seal=copy;save();draw()
+     const matchUntil=Math.floor(Date.now()/1000)+14400
+     const copy=await protect13(code,key,{data:{account:data.account,expires:data.expires,matchUntil},m:{no:m.no,rank:m.rank},rules:s.rules,pair,rev:s.rev,squads:r.squads})
+     if(!valid()||!signed()||!note.isConnected||fault||recovered)throw Error()
+     seal={...copy,mode:14}
+     until=save()?matchUntil:0
+     draw()
     })
    })
    const link=node(p,'a','Offline stolek · odkaz pro návrat')
    link.href=rescuePath13
-   link.onclick=e=>{e.preventDefault();if(!cacheReady||(!practice&&!seal)){note.textContent='Nejdřív dokonči přípravu.';return}
+   link.onclick=e=>{e.preventDefault();if(!cacheReady||(!practice&&!local())){note.textContent='Nejdřív dokonči přípravu.';return}
     if(confirm('Přejít na offline stolek v tomto zařízení?'))location.assign(rescuePath13)}
-   part(p,'','Po zavření otevři Velín na stejném zařízení ve stejném prohlížeči a zvol Offline stolek. Po vypršení přihlášení pokračuj online.')
+   part(p,'','Po zavření otevři Velín na stejném zařízení ve stejném prohlížeči a zvol Offline stolek. Po skončení přihlášení se změny ukládají jen zde. Pro odeslání otevři utkání znovu po přihlášení.')
   }
   btn(p,'Stáhnout nouzovou zálohu · JSON',()=>export13({m,pair,r,s,queue,draft,sim}),'yes13')
   part(p,'','Záloha obsahuje skóre, čas, události a čísla dresů. Slouží pro ruční kontrolu.')
@@ -322,7 +349,7 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
   if(tools){safety();return}
   btn(bar,'Zpět',()=>{
    if(!fault&&(queue.length||sending)){
-    if(!confirm('V zařízení čeká na odeslání '+queue.length+' změn. Odejdeš ze stolku? Synchronizace se obnoví až po jeho otevření.'))return
+    if(!confirm('V zařízení čeká na odeslání '+queue.length+' změn. Odejdeš ze stolku? '+(signed()?'Synchronizace se obnoví po otevření.':loginHint)))return
     wrap.remove();close(true);return
    }
    if(!fault&&draft){notice.textContent='Nejdřív dokonči nebo zruš změnu';return}
@@ -407,15 +434,21 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
   paintTime()
  }
  if(practice&&!fault)save()
+ window.addEventListener('velin-session-pausing',isolate)
+ window.addEventListener('velin-session-expired',isolate)
  draw();void flush()
+ let lastMinute=null
  const ticker=setInterval(()=>{
-  if(!valid()){clearInterval(ticker);wrap.remove();if(recovered)close(true);return}
+  if(!valid()){clearInterval(ticker);wrap.remove();if(recovered||isolated)close(true);return}
+  if(!signed()&&local()&&lastMinute!==Math.ceil((until*1000-Date.now())/60000)){
+   lastMinute=Math.ceil((until*1000-Date.now())/60000);status()
+  }
   paintTime?.();if(!fault&&(queue.length||checkRemote))void flush()
  },400)
  const changed=e=>{
   if(e.key!==key&&e.key!==null)return
   if(valid()&&localStorage.getItem(key)!==raw){
-   if(recovered){wrap.remove();close(true);return}
+   if(recovered||isolated){wrap.remove();close(true);return}
    fault='Místní zápis změnilo jiné okno. Obnov data.';draw()
   }
  }
@@ -425,6 +458,8 @@ function openPad13({board,data,s,m,pair,sim,call,node,button,close,practice=fals
  window.addEventListener('online',online);window.addEventListener('offline',lost)
  const obs=new MutationObserver(()=>{
   if(wrap.isConnected)return
+  window.removeEventListener('velin-session-pausing',isolate)
+  window.removeEventListener('velin-session-expired',isolate);isolated?.remove()
   release();window.removeEventListener('storage',changed);obs.disconnect();clearInterval(ticker);window.removeEventListener('online',online);window.removeEventListener('offline',lost)
  })
  obs.observe(document.body,{childList:true,subtree:true})
