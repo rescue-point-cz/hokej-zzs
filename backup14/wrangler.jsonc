@@ -1,0 +1,11 @@
+{
+  "name":"hokej-zzs-backup-test",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-01-01",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"TARGET":"hokej-zzs-test"},
+  "d1_databases":[{"binding":"HOKEJ_TEST","database_name":"hokej-zzs-test","database_id":"REPLACE_LOCALLY_WITH_VERIFIED_TEST_ID"}],
+  "r2_buckets":[{"binding":"ARCHIVE","bucket_name":"hokej-zzs-backup-test"}],
+  "triggers":{"crons":["15 2 * * *","45 4 * * *"]}
+}
