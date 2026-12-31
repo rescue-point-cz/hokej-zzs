@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,writeFileSync,rmSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
-import {nightly} from './worker.mjs'
+import worker,{nightly} from './worker.mjs'
 import {recover} from './restore.mjs'
 const tmp=mkdtempSync(tmpdir()+'/velin14-')
 try{
@@ -13,7 +13,12 @@ try{
  sql.exec("CREATE TABLE sample(i INTEGER, r REAL,b BLOB,t TEXT,n TEXT);INSERT INTO sample VALUES(9223372036854775807,0.125,x'0100FE','Čas · 🏒',NULL)")
  sql.exec("ALTER TABLE velin_keys ADD COLUMN invite TEXT; ALTER TABLE velin_keys ADD COLUMN until_at INTEGER; UPDATE velin_keys SET invite='demo',until_at=123")
  sql.exec("CREATE TABLE counter(id INTEGER PRIMARY KEY AUTOINCREMENT);INSERT INTO counter VALUES(75);DELETE FROM counter")
+ sql.exec('CREATE TABLE _cf_private(hidden TEXT)')
  const db={prepare(q){
+  if(q.includes('pragma_table_xinfo')){
+   const columns=sql.prepare(q).all()
+   assert(!columns.some(c=>c.tbl.startsWith('_cf_')||c.tbl.startsWith('sqlite_')))
+  }
   assert.match(q,/^SELECT /)
   return {all:()=>({success:true,results:sql.prepare(q).all()})}
  },batch:xs=>xs.map(x=>x.all())}
@@ -27,7 +32,15 @@ try{
   }
  }}
  const now=Date.parse('2026-12-31T02:15Z')
+ const denied={prepare(q){
+  if(q.includes('pragma_table_xinfo'))throw Error('not authorized: private details')
+  return db.prepare(q)
+ }}
+ await assert.rejects(worker.scheduled({scheduledTime:now},{...env,HOKEJ_TEST:denied}),
+  {message:'Velin TEST 14a.2d D1_COLUMNS DENIED'})
+ assert.equal(bucket.size,0)
  assert.equal(await nightly(env,now),'stored')
+ sql.exec('DROP TABLE _cf_private')
  assert.equal(await nightly(env,now+9000000),'exists')
  assert.equal(await nightly(env,now+86400000),'stored')
  assert.equal(bucket.size,2)

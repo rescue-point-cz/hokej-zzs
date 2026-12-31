@@ -6,6 +6,6 @@
   "preview_urls":false,
   "vars":{"TARGET":"hokej-zzs-test"},
   "d1_databases":[{"binding":"HOKEJ_TEST","database_name":"hokej-zzs-test","database_id":"REPLACE_LOCALLY_WITH_VERIFIED_TEST_ID"}],
-  "r2_buckets":[{"binding":"ARCHIVE","bucket_name":"hokej-zzs-backup-test"}],
+  "r2_buckets":[{"binding":"ARCHIVE","bucket_name":"hokej-zzs-backup-test","jurisdiction":"eu"}],
   "triggers":{"crons":["15 2 * * *","45 4 * * *"]}
 }
