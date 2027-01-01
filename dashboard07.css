@@ -756,3 +756,14 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .route12{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #dash07 .route12 span{padding:9px 12px;border-radius:8px;background:#163653;color:#a6e4ff}
 @media(min-width:950px){#dash07 .matches10 .drawSetup .drawModes:has(label:nth-child(3)){grid-template-columns:2fr 1fr 1fr}}
+
+.work07 #shared:not([data-page="0"]) #dash07>.ready233{display:none!important}
+#dash07 .ready233{margin:0 0 16px;overflow-wrap:anywhere}
+#dash07 .ready233 h3{margin:0;font-size:18px}
+#dash07 .ready233 p{margin:6px 0 12px;font-size:14px}
+#dash07 .list233{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:7px}
+#dash07 .list233 button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:4px;padding:10px;min-width:0;background:#102b42;border:1px solid #33536b;border-radius:9px;white-space:normal;color:#eaf6ff;font-size:14px}
+#dash07 .list233 button span{font-size:13px;color:#99d9ff}
+#dash07 .list233 button:is(:hover,:focus-visible){border-color:#93daff}
+#dash07 button.stop233{margin-top:12px;min-height:44px;white-space:normal;color:#ffbdc9;border:1px solid #ab5165;background:#381c2a;border-radius:8px;padding:8px 13px}
+@media(max-width:520px){#dash07 .list233{grid-template-columns:repeat(2,minmax(0,1fr))}#dash07 .list233 button:last-child{grid-column:1/-1}}

@@ -658,5 +658,5 @@ function matchPlanner10({node,button,call,refresh}){
   }
   render()
  }
- return {show,reset,desk:(box,data,invalidate)=>desk11({box,data,invalidate,node,button,call,model:()=>draft?.demo?draft.simLock:null})}
+ return {show,reset,stop23:(data,b)=>stop233(data,b,call,node),desk:(box,data,invalidate)=>desk11({box,data,invalidate,node,button,call,model:()=>draft?.demo?draft.simLock:null})}
 }

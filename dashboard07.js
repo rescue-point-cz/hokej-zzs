@@ -223,7 +223,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   card(1,'Ověřené úkoly',done.length,active.length,'Po termínu · '+late.length,done.length,active.length,'#67e2bc')
   if(p){
    const confirmed=p.rows.filter(r=>r.status==='confirmed')
-   card(3,'Potvrzené týmy',confirmed.length,p.rows.length,'Čeká na soupisku · '+confirmed.filter(r=>r.roster==='waiting').length,confirmed.length,p.rows.length,'#76cbff')
+   card(3,'Účast v plánu',confirmed.length,p.rows.length,'Přihlášky do losu · '+data.teams.filter(t=>t.status==='confirmed').length,confirmed.length,p.rows.length,'#76cbff')
    const beds=confirmed.filter(r=>['assigned','resort'].includes(r.lodging)&&r.beds!==0)
    const capacity=p.providers.reduce((s,h)=>s+h[1],0)
    const used=beds.reduce((s,r)=>s+(r.hotel?r.beds||0:0),0)
@@ -231,6 +231,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    card(writable?4:3,'Obsazená lůžka',used,capacity,'Požadováno · '+demand+(beds.some(r=>r.beds==null)?' + ?':''),used,capacity,'#ffca73')
    if(m)card(5,'Startovné',cash(m.received),null,'Plán · '+cash(m.expected)+(m.unknown?' + ?':''),m.received,m.expected,'#b898ff')
   }
+  if(p)panel233(box,data,go,node,button,matches10.stop23)
   if(data.manager)controlCenter07(box,go)
   if(data.manager)staffDirectory07(box,go)
   if(p)matches10.show(box,data)
@@ -276,4 +277,42 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   if(!next.length)node(calendar,'p','Žádné nadcházející termíny úkolů.')
  }
  return {show,reset,select,current:()=>section}
+}
+
+function readiness233(data){
+ const rows=data.teamPlan.rows,regs=data.teams.filter(x=>x.status==='confirmed'),n=regs.length
+ const plans=rows.filter(x=>x.status==='confirmed'&&!regs.some(t=>'reg:'+t.team===x.id))
+ const approved=regs.filter(t=>data.sheets?.some(s=>s.id==='reg:'+t.team&&s.state==='approved'&&s.players?.length))
+ const lock=data.schedule10?.lock,web=lock?.web22
+ const size=[6,8,9,10,12,15,18].includes(n)
+ const same=!!lock?.schedule?.games?.length&&lock.starts===data.tournament.starts&&lock.teams.length===n&&lock.teams.every(t=>regs.some(r=>r.team===t.id&&r.label===t.label))
+ const released=lock?.teams.filter((t,i)=>web?.release?.[i]&&data.sheets?.some(s=>s.id==='reg:'+t.id&&s.state==='approved'&&s.rev===web.release[i])).length||0
+ const active=['open','draft'].includes(data.tournament.phase)
+ const ready=active&&size&&same&&approved.length===n&&!plans.length
+ const reason=!active?'Ročník je uzavřený.':plans.length?'V plánu bez potvrzené přihlášky: '+plans.map(x=>x.label).join(', ')+'. Zkontroluj účast v sekci Týmy.':!size?'Pro los je potřeba 6, 8, 9, 10, 12, 15 nebo 18 potvrzených přihlášek.':lock&&!same?'Zkontroluj týmy a datum uzamčeného rozpisu.':approved.length<n?'Zkontroluj chybějící nebo neschválené soupisky.':!lock?'Dokonči losování a uzamkni rozpis.':'Přihlášky, soupisky a rozpis souhlasí.'
+ const on=!!data.live11
+ const center=!data.web22Test?'Nedostupné':!on||!web?.phase||web.phase==='hidden'?'Skryté':!same||!active||lock.starts!=='2027-04-19'?'Ověř stav':('Zveřejněné · soupisky '+released+'/'+n)
+ return {n,plans,ready,reason,on,rows:[
+  ['Přihlášky do losu',String(n)+(size?' · počet vyhovuje':' · ověř počet'),3],
+  ['Schválené soupisky',n?approved.length+' / '+n:'Čeká na přihlášky',3],
+  ['Los a rozpis',lock?same?'Uzamčeno':'Neshoda':data.schedule10?'Návrh':'Čeká na los',13],
+  ['Diváci a hala',on?'Přenos zapnutý':'Přenos vypnutý',14],
+  ['Turnajové centrum',center,14]
+ ]}
+}
+function panel233(box,data,go,node,button,stop){
+ const x=readiness233(data),pane=node(box,'section')
+ pane.className='panel07 ready233'
+ node(pane,'h3','Připravenost turnaje · '+data.tournament.year)
+ const message=node(pane,'p',x.reason)
+ message.style.color=x.ready?'#76e4c4':'#ffdc89'
+ const list=node(pane,'div');list.className='list233'
+ for(const [label,value,page] of x.rows){
+  const b=button(list,'',()=>go(page))
+  node(b,'span',label+' ›');node(b,'strong',value)
+ }
+ if(x.on&&data.roles.includes('admin')){
+  const b=button(pane,'Vypnout všechny přenosy ročníku',()=>stop(data,b))
+  b.className='stop233'
+ }
 }

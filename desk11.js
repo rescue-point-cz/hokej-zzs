@@ -308,8 +308,11 @@ function desk11({box,data,invalidate,node,button,call,model}){
   node(pane,'summary','WEB 22 · Turnajové centrum · TEST')
   if(!data.live11){node(pane,'p','Nejdřív zapni přenos v TESTU. Po vypnutí se zruší i zveřejnění soupisek.');return}
   const phase=node(pane,'select');phase.setAttribute('aria-label','Stav centra')
-  for(const [key,title] of Object.entries({hidden:'Skrýt centrum',scheduled:'Zveřejnit rozpis',delayed:'Odložit start',running:'Turnaj probíhá',paused:'Přerušení po zastavení hry',finished:'Konečné výsledky'}))node(phase,'option',title).value=key
+  for(const [key,title] of Object.entries({hidden:'Skrýt pouze centrum',scheduled:'Zveřejnit rozpis',delayed:'Odložit start',running:'Turnaj probíhá',paused:'Přerušení po zastavení hry',finished:'Konečné výsledky'}))node(phase,'option',title).value=key
   phase.value=w.phase
+  const hint=node(pane,'p','Samostatný přenos pro diváky a halu zůstane zapnutý. Pro úplné vypnutí použij tlačítko Vypnout všechny přenosy ročníku.')
+  const hintState=()=>{hint.hidden=phase.value!=='hidden'}
+  phase.addEventListener('change',hintState);hintState()
   node(pane,'p','Zveřejnění schválených soupisek je dobrovolné. Zaškrtni pouze týmy s povolením zveřejnit jméno, číslo a pozici. Změna verze vyžaduje nový souhlas.')
   const boxes=actual.teams.map((team,i)=>{
    const sheet=(data.sheets||[]).find(x=>x.id==='reg:'+team.id&&x.state==='approved')
@@ -331,7 +334,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    if(!Number.isInteger(minute)){feedback.textContent='Vyber čas.';return}
    const release=phase.value==='hidden'?[]:boxes.map(x=>x?.c.checked?x.rev:0)
    const body={action:'web22',account:data.account,rev:actual.rev,version:w.version,phase:phase.value,release,no,minute}
-   const text=phase.selectedOptions[0].textContent+' · Soupisky ke zveřejnění '+release.filter(Boolean).length+(no?' · Od #'+no+' posun do konce dne, nový začátek '+time.value:'')
+   const text=phase.selectedOptions[0].textContent+(phase.value==='hidden'?' · Samostatný přenos poběží dál.':'')+' · Soupisky ke zveřejnění '+release.filter(Boolean).length+(no?' · Od #'+no+' posun do konce dne, nový začátek '+time.value:'')
    save.disabled=true
    try{
     if(!await HokejDialog.ask({title:'Potvrdit nastavení webu?',scope:'HOKEJ ZZS · TEST',text,ok:'Uložit',cancel:'Zrušit'})||!pane.isConnected||busy){save.disabled=false;return}
@@ -370,15 +373,18 @@ function desk11({box,data,invalidate,node,button,call,model}){
   if(!actual){link('Ukázka přenosu','/zive-2027#ukazka');return}
   node(row,'small',data.live11?'Přenos v TESTU zapnutý':'Přenos v TESTU vypnutý')
   if(admin){
-   const enabled=!data.live11
-   const toggle=button(row,enabled?'Zapnout přenos':'Vypnout přenos',async()=>{
-    if(busy||!await HokejDialog.ask({title:enabled?'Zapnout přenos v TESTU?':'Vypnout přenos v TESTU?',scope:'HOKEJ ZZS · TEST',text:enabled?'Každý s odkazem uvidí názvy týmů, plán, výsledky, potvrzené časy gólů a tabulky. Jména hráčů ani interní údaje se nezobrazí.':'Přenos se skryje při další aktualizaci.',ok:enabled?'Zapnout':'Vypnout',cancel:'Zrušit'})||!row.isConnected||busy)return
+   if(data.live11){
+    const off=button(row,'Vypnout všechny přenosy ročníku',()=>{if(!busy)stop233(data,off,call,node,()=>busy)})
+    off.className='stop233'
+    return
+   }
+   const toggle=button(row,'Zapnout přenos',async()=>{
+    if(busy||!await HokejDialog.ask({title:'Zapnout přenos v TESTU?',scope:'HOKEJ ZZS · TEST',text:'Diváci a hala uvidí týmy, rozpis, výsledky, potvrzené časy gólů a tabulky. Centrum a soupisky se zveřejňují zvlášť.',ok:'Zapnout',cancel:'Zrušit'})||!row.isConnected||busy)return
     toggle.disabled=true
     try{
-     const reply=await call({action:'broadcast11',rev:actual.rev,enabled,account:data.account})
-     data.live11=reply.enabled
-     if(data.web22Test&&!reply.enabled){location.reload();return}
-     if(row.isConnected)render()
+     const reply=await call({action:'broadcast11',rev:actual.rev,enabled:true,account:data.account})
+     if(reply.enabled!==true)throw Error()
+     location.reload()
     }catch{invalidate();node(row,'small','Změnu nelze ověřit. Obnov přehled.')}
    })
   }
@@ -841,4 +847,16 @@ function desk11({box,data,invalidate,node,button,call,model}){
  }
  function boardScroll(){host.querySelector('.rink11')?.scrollIntoView({block:'start'})}
  return ()=>{if(!shown){shown=true;render()}}
+}
+
+async function stop233(data,b,call,node,busy=()=>false){
+ if(!data.live11||!data.roles.includes('admin')||!data.desk11||b.disabled||busy())return
+ b.disabled=true
+ try{
+  const ok=await HokejDialog.ask({title:'Vypnout všechny přenosy ročníku?',scope:'VELÍN · TEST',text:'Po další aktualizaci se skryje centrum, divácký přehled i tabule v hale. Zveřejnění soupisek se zruší. Zápisy zůstanou uložené. Oddělená generálka D1 poběží dál.',ok:'Vypnout vše',cancel:'Zrušit'})
+  if(!ok||!b.isConnected||busy()){b.disabled=false;return}
+  const out=await call({action:'broadcast11',rev:data.desk11.rev,enabled:false,account:data.account})
+  if(out.enabled!==false)throw Error()
+  location.reload()
+ }catch{node(b.parentElement,'p','Vypnutí se nepodařilo ověřit. Obnov stránku a zkontroluj přenos.').setAttribute('role','alert')}
 }
