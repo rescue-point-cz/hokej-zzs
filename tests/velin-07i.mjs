@@ -83,6 +83,28 @@ const group='Hlavní pořadatel'
 sql.prepare("UPDATE duties SET workgroup=? WHERE template<=5").run(group)
 const before=()=>JSON.stringify(sql.prepare('SELECT * FROM duties ORDER BY id').all())
 const snapshot=before()
+{
+ sql.exec("SAVEPOINT simple15; UPDATE duties SET template='g34',responsible='admin' WHERE template=1; INSERT INTO duty_templates VALUES('g34','Fotograf','Média',NULL,'crew')")
+ const id=sql.prepare("SELECT id FROM duties WHERE template='g34'").get().id
+ const cmd={action:'done15',account:'admin',id,version:1}
+ await crew({...cmd,account:'crew'},403)
+ await admin({...cmd,account:'crew'},403)
+ await admin({...cmd,version:5},409)
+ for(const change of ["template='g12'","template='g10'","template='g21'","state='returned'","state='submitted'","state='skipped'","responsible=NULL","responsible='crew'","team='A'",null]){
+  sql.exec("SAVEPOINT restricted")
+  sql.exec(change?"UPDATE duties SET "+change+" WHERE template='g34'":"UPDATE tournaments SET phase='closed'")
+  const original=before()
+  await admin(cmd,409)
+  assert.equal(before(),original)
+  sql.exec('ROLLBACK TO restricted; RELEASE restricted')
+ }
+ assert.equal((await admin()).items.find(d=>d.id===id).quick15,1)
+ await admin(cmd)
+ await admin(cmd,409)
+ assert.equal(sql.prepare("SELECT count(*) n FROM audit_log WHERE action='duties.verified' AND object_id=?").get(id).n,1)
+ assert.equal(sql.prepare("SELECT checked_by FROM duties WHERE state='verified' AND id=?").get(id).checked_by,'admin')
+ sql.exec('ROLLBACK TO simple15; RELEASE simple15')
+}
 import {readFileSync} from 'node:fs'
 // Test the real journal trigger and the API on a throwaway fixture.
 {

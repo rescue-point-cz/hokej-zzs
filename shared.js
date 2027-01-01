@@ -619,8 +619,8 @@ function watchWorkspace(auto){
   // A page in the back/forward cache must also recheck the newest snapshot.
   if(stored()){forgetView();key=keySession=null;opening=true}
  })
- if(auto&&!invitation&&!location.hash&&stored()){
-  opening=true
+ if(auto&&!invitation&&!location.hash){
+  opening=!!stored()
   show(true)
  }
 }
@@ -2233,9 +2233,9 @@ function showDescription(t,x){
  field('Řešitel',x.owner||'Bez řešitele')
  field('Pracovní skupina',groupLabel07(d.workgroup)||'Bez skupiny')
  field('Termín',d.due?.split('-').reverse().join('. ')||'Bez termínu')
- field('Pokyny',x.instructions||'Pokyny zatím nejsou vyplněné.')
- field('Cíl',x.goal)
- field('Tip',x.tip)
+ field('Jak postupovat',x.instructions||'Pokyny zatím nejsou vyplněné.')
+ field('Kdy je hotovo',x.goal)
+ field('Tip z praxe',x.tip)
  if(!x.canComment){
   t.compose.replaceChildren();t.input=null
   node(t.compose,'small','Komentáře jsou pouze ke čtení.')
@@ -2411,10 +2411,14 @@ function render(restored){
    }
    continue
   }
-  if(manager&&!d.team&&['open','accepted','returned'].includes(d.state))button(ops,'Přiřadit',()=>edit(row,d))
+  if(manager&&!d.team&&['open','accepted','returned'].includes(d.state))button(ops,d.responsible?'Předat kolegovi':'Přiřadit',()=>edit(row,d))
+  if(manager&&d.quick15)button(ops,'Mám zařízeno',async()=>{
+   if(!await HokejDialog.ask({title:'Označit úkol jako zařízený?',scope:'Příprava turnaje',text:d.label+' · Potvrzuješ splnění i kontrolu úkolu.',ok:'Ano, zařízeno',cancel:'Zpět'}))return
+   if(row.isConnected&&data?.manager)sync({action:'done15',account:data.account,id:d.id,version:d.version})
+  }).className='finish15'
   const next=d.state==='submitted'&&manager?['verified','returned']:manager&&d.team?[]:
     ['open','returned'].includes(d.state)?['accepted']:d.state==='accepted'?['submitted']:[]
-  for(const action of next)button(ops,actions[action],()=>action==='returned'?returnForm(row,d):sync({id:d.id,version:d.version,action}))
+  for(const action of next)button(ops,action==='submitted'?'Předat ke kontrole':actions[action],()=>action==='returned'?returnForm(row,d):sync({id:d.id,version:d.version,action}))
  }
 }
 async function call(body,path='/api/velin/2027'){
@@ -2506,7 +2510,7 @@ function show(on){
  root.hidden=!on;el('prehled').hidden=on
  document.querySelectorAll('header nav a[href^="#"]').forEach(a=>a.hidden=on)
  document.querySelector('header .test').textContent=on?'TEST · Společné úkoly':'TEST · Ukázková data'
- toggle.textContent=on?'← Místní ukázka':'Společné úkoly'
+ toggle.textContent=on?'Vyzkoušet ukázku bez přihlášení':'Přihlásit se do Velínu'
  // A deliberate switch to the demo keeps the encrypted shared workspace.
  if(!on&&data){rememberY();key=keySession=null;opening=!!stored()}
  if(on&&!invitation&&stored())opening=true

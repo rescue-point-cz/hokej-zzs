@@ -433,6 +433,14 @@ function desk11({box,data,invalidate,node,button,call,model}){
     }
    }
   }
+  if(!sim&&!cloud&&data.manager){
+   const practice=node(top,'details')
+   node(practice,'summary','Vyzkoušet nanečisto')
+   const group=part(practice,'row11')
+   for(const b of [...head.querySelectorAll('button')]){
+    if(!b.textContent.startsWith('Místní zápis'))group.append(b)
+   }
+  }
   screens(top)
   if(admin&&data.web22Test&&actual&&!sim)centerControls22(top)
   }
@@ -846,7 +854,17 @@ function desk11({box,data,invalidate,node,button,call,model}){
   }
  }
  function boardScroll(){host.querySelector('.rink11')?.scrollIntoView({block:'start'})}
- return ()=>{if(!shown){shown=true;render()}}
+ return mode=>{
+  if(!shown){shown=true;render()}
+  if(mode!=='current'||busy||stale)return
+  if(sim||cloud){HokejDialog.notify('Nejdřív ukonči generálku.');return}
+  const {current,next}=match15(actual)
+  const target=current||next
+  if(!target)return
+  day=target.day;selected=target.no;tables=false;render()
+  if(current&&host.querySelector('.open13'))host.querySelector('.open13').click()
+  else boardScroll()
+ }
 }
 
 async function stop233(data,b,call,node,busy=()=>false){

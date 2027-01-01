@@ -7,7 +7,7 @@ import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
 import {archive09} from '../../../db/archive09.mjs'
 import {history06,sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
-import {initialize,list,advance,assign,assignMany,distribute147,fillGroups,moves146,dutyDetail,commentDuty} from '../../../db/duties.mjs'
+import {initialize,list,done15,advance,assign,assignMany,distribute147,fillGroups,moves146,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
@@ -215,7 +215,11 @@ export async function onRequest({request:r,env}){
     return await commentDuty(...args,b.id,b.version,b.body.trim(),b.requestId)?reply(200,{saved:true}):reply(409)
    }
    let changed
-   if(b.action==='assign'&&exact('id','version','account','group')){
+   if(b.action==='done15'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('id','version','account'))return reply(400)
+    changed=await done15(...args,b.id,b.version)
+   }else if(b.action==='assign'&&exact('id','version','account','group')){
     if(!manager)return reply(403)
     if(b.account!==null&&(typeof b.account!=='string'||!b.account||b.account.length>128))return reply(400)
     if(b.group!==null&&(typeof b.group!=='string'||!b.group.trim()||b.group.length>80))return reply(400)

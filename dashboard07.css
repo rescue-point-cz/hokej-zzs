@@ -787,3 +787,75 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .smart145 .pick146:has(small){padding:10px 4px;border-bottom:1px solid #34516a}
 #dash07 .smart145 .pick146 small{display:block;color:#a6e4ff;line-height:1.5;font-weight:400;margin-top:3px}
 #dash07 .smart145 div[hidden]{display:none}
+
+/* VELÍN 15 · organizers only */
+@media screen{
+body.simple15{padding-left:0;background:#061426}
+.simple15 #shared{max-width:1180px;padding-bottom:110px}
+.simple15 #shared>.heading h2:before{content:'VELÍN · TEST';font-size:16px}
+.simple15 #dash07 .side07,.simple15 #dash07 .bottom07{display:none}
+.simple15 #dash07.open07 .side07,.simple15 #dash07 .bar07 [aria-controls],.simple15 #dash07 .side07 .closeMenu07{display:flex}
+.simple15 #dash07.open07 .shade07{display:block;position:fixed;inset:0;background:#000a;width:100%;height:100%;z-index:22}
+.simple15 #dash07 .bar07{justify-content:space-between;margin:6px 0 14px}
+.simple15 #dash07 .brand15{padding:0}
+.simple15 #dash07 .brand15 img{width:clamp(136px,20vw,205px);height:auto}
+.simple15 #dash07 .bar07 .grow07{text-align:right;order:1}
+.simple15 #dash07 .bar07 [aria-controls]{order:2;border:1px solid #335575}
+.simple15 #shared:not([data-page="0"]) .home15,.simple15 #shared:not([data-page="15"]) .guide15,.simple15 #shared:not([data-page="16"]) .turn15,.simple15 #shared:not([data-page="17"]) .extra15{display:none}
+#dash07 .hero15{padding:clamp(20px,4vw,48px) 5%;background:linear-gradient(90deg,#091c33 3%,#112b46cf 40%,#0b24412b),url(https://hokej-test.habza.cz/assets/arena-live.webp) center 44%/cover,#163450;border-radius:18px;margin-bottom:16px;text-shadow:0 2px 6px #0008}
+#dash07 .hero15 strong{display:block;font:bold clamp(25px,4vw,46px)/1.2 Arial;letter-spacing:-.03em}
+#dash07 .hero15 span{display:block;margin-top:8px;font-size:clamp(13px,1.8vw,18px)}
+#dash07 .paper15,#dash07 .guide15>details{background:linear-gradient(125deg,#19334f,#0e243e);padding:clamp(14px,2.4vw,26px);border:1px solid #284766;margin:12px 0;border-radius:16px}
+#dash07 .paper15 h3{margin:0 0 12px;font:700 clamp(20px,2.4vw,28px)/1.2 Arial}
+#dash07 .step15{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:14px;width:100%;padding:14px 16px;margin:8px 0;background:#233f5d;border:1px solid #355270;border-radius:12px;font-size:clamp(16px,1.8vw,20px)}
+#dash07 .step15 small{display:block;color:#ccdef0;font-weight:400}
+#dash07 .step15 svg{color:#8edfff}
+#dash07 .step15.prime15,#dash07 .score15{border:2px solid #77e9c2;background:linear-gradient(100deg,#123b46,#0b2936)}
+#dash07 .step15 b,#dash07 button.cta15,#shared .finish15{background:#75e5ff;color:#06213a;font:bold 16px Arial;justify-content:center;text-align:center;padding:14px 18px;border-radius:9px}
+#dash07 button.cta15{width:100%;font-size:19px;margin-top:14px}
+#dash07 .foot15,#dash07 .tools15{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#dash07 .foot15{justify-content:space-between}
+#dash07 .foot15 button,#dash07 .tools15 button,#dash07 .paper15>button:not(.step15,.cta15){color:#96ebff;padding:10px;font-size:15px}
+#dash07 .tools15 button{background:#143250;border:1px solid #385877}
+#dash07 .guide15 summary,#dash07 .desk11 summary{cursor:pointer;line-height:1.55;font-size:17px;font-weight:bold}
+#dash07 .guide15 summary small{float:right;color:#82f6cd}
+#dash07 .paper15 progress{width:100%;accent-color:#77ebc6}
+#dash07 .tiles15{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+#dash07 .tiles15 button{display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(130deg,#193450,#10263e);border:1px solid #294561;min-height:110px;color:white;font-size:18px;border-radius:14px}
+#dash07 .tiles15 svg{color:#79e7ff;width:32px;height:32px}
+#dash07 .tiles15 button[aria-current=true],#dash07 .tiles15 button:hover,#dash07 .step15:hover{border-color:#7beccb;background:#164253}
+#dash07 .score15{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:12px;font:bold clamp(16px,2vw,24px) Arial;border-radius:12px;padding:20px 10px}
+#dash07 .score15 b{font-size:clamp(26px,5vw,56px)}
+.simple15 #shared:not([data-page="0"]) #dash07 .tiles15{position:fixed;inset:auto 0 0;margin:0;padding:6px 10% calc(6px + env(safe-area-inset-bottom));background:#0b1c31;z-index:19}
+.simple15 #shared:not([data-page="0"]) #dash07 .tiles15 button{min-height:50px;flex-direction:row;font-size:15px}
+.simple15 #shared:not([data-page="0"]) #dash07 .tiles15 svg{width:22px;height:22px}
+.simple15 #shared[data-page="14"] #dash07 .tiles15{display:none}
+}
+@media screen and (max-width:760px){
+.simple15 #shared{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.simple15 #shared #dash07 .tiles15{position:fixed;inset:auto 0 0;margin:0;background:#081b31;gap:3px;padding:5px 3px calc(5px + env(safe-area-inset-bottom));z-index:19}
+.simple15 #shared #dash07 .tiles15 button{min-height:62px;flex-direction:column;gap:6px;font-size:clamp(11px,3vw,14px);border-radius:8px}
+.simple15 #shared #dash07 .tiles15 svg{width:23px;height:23px}
+#dash07 .step15{padding:12px 9px;gap:9px;grid-template-columns:20px minmax(0,1fr) auto}
+#dash07 .prime15 b{grid-column:1/-1}
+#dash07 .prime15 span{grid-column:2/-1}
+#dash07 .foot15{justify-content:center}
+#dash07 .guide15 summary{font-size:15px}
+#dash07 .guide15 summary small{float:none;margin-left:8px;display:inline}
+}
+@media screen{
+.simple15 #dash07 .brand15 span{color:#a1dbfa;font-weight:400}
+.simple15 #shared #syncRefresh{min-height:36px;padding:5px 12px}
+.simple15 #dash07 .brand15 img{max-height:46px;object-fit:contain}
+.simple15 #dash07 .step15 small{font-weight:400}
+.simple15 #dash07 button:focus-visible{outline:3px solid #95e9ff;outline-offset:2px}
+.simple15 #dash07 .side07{width:min(280px,92vw)}
+.simple15 #dash07 #page07{border-color:#72e5ff}
+.simple15 #dash07 .side07 button[aria-current=true]{background:#184764}
+}
+@media screen and (min-width:761px) and (max-height:920px){
+#dash07 .hero15{padding-block:22px}
+#dash07 .home15 .paper15{padding:16px 21px}
+#dash07 .step15{padding-block:10px}
+#dash07 .tiles15 button{min-height:90px}
+}

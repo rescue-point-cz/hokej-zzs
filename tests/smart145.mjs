@@ -148,3 +148,20 @@ assert.ok(!find147('Výsledek simulace'))
 assert.equal(JSON.stringify(data),snapshot148)
 assert.equal(distribution.length,1)
 console.log('Three isolated team scenarios, switching, cleanup and task conservation passed')
+
+const fifteen=vm.runInNewContext(src+'\n;({stages15,match15})',{standings11:games=>({games})})
+const fixture=Array.from({length:61},(_,i)=>({template:'g'+(i+1),state:'open',id:i+1}))
+const steps=fifteen.stages15([...fixture,{state:'skipped',id:62}])
+assert.equal(steps.length,6)
+assert.equal(steps.flatMap(s=>s.rows).length,61)
+assert.equal(new Set(steps.flatMap(s=>s.rows.map(d=>d.id))).size,61)
+assert.equal(steps[0].rows.length,2)
+assert.equal(steps[5].rows[1].template,'g28')
+const desk={games:[{no:1},{no:2},{no:3}],records:{1:{state:'final'},2:{state:'pause'}}}
+assert.equal(fifteen.match15(desk).current.no,2)
+assert.equal(fifteen.match15(desk).next.no,3)
+desk.records[2].state='final'
+desk.records[3]={state:'final'}
+assert.equal(fifteen.match15(desk).finished,true)
+assert.equal(fifteen.match15(null).current,undefined)
+console.log('61 tasks, preparation stages and game selection passed')

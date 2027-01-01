@@ -59,7 +59,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
  function reset(){
   el('identity').after(actions);actions.hidden=false;signed.append(privacyLink)
   delete root.dataset.page;paint=navigate=()=>{}
-  document.body.classList.remove('work07')
+  document.body.classList.remove('work07','simple15')
   toggleWrap.classList.remove('demo07')
   box.classList.remove('open07');box.hidden=true;box.replaceChildren();previous='';filter='all';section=0;menuOpen=false
  }
@@ -69,7 +69,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
  let menuTrigger
  const compact=matchMedia('(max-width:1040px)')
  function setMenu(open,trigger){
-  menuOpen=open&&compact.matches
+  menuOpen=open&&(compact.matches||document.body.classList.contains('simple15'))
   box.classList.toggle('open07',menuOpen)
   box.querySelectorAll('[aria-controls=side07]').forEach(b=>b.setAttribute('aria-expanded',String(menuOpen)))
   if(trigger)menuTrigger=trigger
@@ -89,6 +89,8 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   document.body.classList.add('work07');toggleWrap.classList.add('demo07')
   box.hidden=false;box.replaceChildren()
   const t=data.tournament,p=data.manager?data.teamPlan:null,m=p?.economy
+  const simple=!!(p&&data.manager)
+  document.body.classList.toggle('simple15',simple)
   const writable=['open','draft'].includes(t.phase)
   const names=['Přehled','Úkoly','Harmonogram','Týmy','Ubytování','Ekonomika','Spolupráce','Kronika']
   const personal=data.myTeams&&!data.manager
@@ -103,19 +105,29 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   names[14]='Zápis utkání'
   names[13]='Losovací centrum'
   names[12]='Organizační tým'
+  if(simple){
+   names[15]='Příprava turnaje';names[16]='Turnaj';names[17]='Podrobné kontroly'
+   links.push(15,16,17)
+  }
   if(!links.includes(section)&&!(section===9&&links.includes(6)))section=0
   const heading=node(box,'h2');heading.id='page07';heading.tabIndex=-1
   const related=div(box,'routes07')
   const routes={14:[13],13:[3,14],3:[13,4,5],4:[3,5],5:[3,4],6:[7],7:[6]}
-  let painted=-1,desk
+  if(simple)Object.assign(routes,{1:[15,2],2:[15,1],14:[16,13],13:[16,3,14],12:[15,17],7:[15,6]})
+  let painted=-1,desk,refresh15
   function highlight(){
    if(painted!==section){
+    if(painted===14&&refresh15)refresh15()
     painted=section;related.replaceChildren()
     for(const n of routes[section]||[]){
      if(links.includes(n))button(related,names[n]+' →',()=>go(n))
     }
    }
    root.dataset.page=section
+   if(simple)for(const b of box.querySelectorAll('[data-tile]')){
+    const current=({0:day>=t.starts&&day<=t.ends||Object.values(data.desk11?.records||{}).some(r=>['live','pause'].includes(r?.state))?16:15,1:15,2:15,12:15,17:15,4:3,13:16,14:16})[section]||section
+    b.setAttribute('aria-current',String(+b.dataset.tile===current))
+   }
    if(section===14)desk?.()
    heading.hidden=section===0
    heading.textContent=names[section]
@@ -158,7 +170,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    select(i)
    if(id===undefined){
     window.scrollTo(0,0)
-    ;(i?heading:box.querySelector('.bar07 button:last-child')).focus({preventScroll:true})
+    ;(i?heading:box.querySelector('.brand15,.bar07 button:last-child'))?.focus({preventScroll:true})
    }
   }
   navigate=go
@@ -175,12 +187,13 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    if(i===8)b.setAttribute('aria-controls','side07')
    else b.dataset.nav=i
   }
-  for(const i of links){
+  for(const i of (simple?[0,15,3,5,16,12,17,7,6].filter(i=>links.includes(i)):links)){
    if([0,3,12].includes(i))div(side,'caption07',i===0?'Velín '+t.year:i===3?'Organizace':'Pořadatelé')
    nav(side,i)
-   if(i<4)nav(bottom,i,i===2?'Plán':'')
+   if(!simple&&i<4)nav(bottom,i,i===2?'Plán':'')
   }
-  nav(bottom,8,'Více');highlight()
+  if(!simple)nav(bottom,8,'Více')
+  highlight()
   const profile=button(side,'',()=>{
    actions.hidden=!actions.hidden
    profile.setAttribute('aria-expanded',String(!actions.hidden))
@@ -200,6 +213,28 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
   const bell=button(bar,'',()=>{go(0);filter='late';refreshRows();jump(tasks)})
   icon(bell,11);node(bell,'span','Po termínu · '+late.length)
   setMenu(menuOpen)
+  if(simple){
+
+   const home=button(bar,'',()=>go(0));home.className='brand15';home.title='Domů'
+   const mark=node(home,'img')
+   mark.onerror=()=>{mark.replaceWith(document.createTextNode('HOKEJ ZZS'))}
+   mark.alt='Hokej ZZS';mark.src=logo.src
+   node(home,'span','Domů')
+   bar.prepend(home)
+   box.prepend(bar)
+   bell.remove()
+   const extra=div(box,'extra15')
+   const game=()=>{go(14);desk?.('current')}
+   refresh15=front15({box,data,day,node,button,go,game,icon,div,links,dt})
+   const pane=panel233(extra,data,go,node,button,matches10.stop23)
+   smart145(pane,data,day,go,node,button,assistant)
+   controlCenter07(extra,go)
+   staffDirectory07(box,go)
+   matches10.show(box,data)
+   desk=matches10.desk(box,data,()=>{previous=""})
+   highlight()
+   return
+  }
   const hero=div(box,'banner07')
   div(hero,'edition07',t.edition+'. ročník · Hokej ZZS')
   const heroTitle=div(hero,'title07',personal?'Můj ':'Velín ');node(heroTitle,'span',personal?'tým':'pořadatele')
@@ -655,4 +690,143 @@ function rehearsal148(host,node,button){
  }
  for(const [mode,title] of labels)button(controls,title,()=>run(mode,title))
  button(controls,'Vymazat výsledek simulace',()=>result.replaceChildren())
+}
+
+// VELÍN 15. All routes use the same permission-scoped snapshot and existing editors.
+function stages15(tasks){
+ const steps=[
+  ['Přebírám pořadatelství','Převezmi zkušenosti a potvrď termín s halou.',[1,2]],
+  ['Zajišťuji zázemí','Domluv rozpočet, led, pobyt a partnery.',[3,4,29,30,31,32]],
+  ['Zvu účastníky','Připrav pravidla, přihlášky a platby.',[5,6,7,8,11,12,14,33]],
+  ['Připravuji turnaj','Zajisti lidi, ceny, bezpečnost a společný program.',[9,10,13,17,18,19,34,35,36,37,38,39,40,41,42,43,44,46,47,48]],
+  ['Dokončuji přípravy','Zkontroluj soupisky, rozpis, materiál a provoz v hale.',[15,16,20,21,22,23,24,25,26,45,49,50,51,52,53,54,55,56,57,58,59,60,61]],
+  ['Zahajuji turnaj','Převezmi halu a přivítej týmy.',[27,28]]
+ ].map(([title,hint,ids])=>({title,hint,ids,rows:[]}))
+ for(const d of tasks){
+  if(d.state==='skipped')continue
+  const i=Number(String(d.template).replace(/^g/,''))
+  const step=d.team!=null?steps[['stay','roster'].includes(d.template)?3:d.template==='arrival'?5:2]:steps.find(s=>s.ids.includes(i))||steps[3]
+  step.rows.push(d)
+ }
+ return steps
+}
+function match15(s){
+ if(!s?.games?.length)return {}
+ const games=standings11(s.games,s.records,s.extras,s.rules).games
+ const state=g=>s.records[g.no]?.state
+ const current=games.find(g=>['live','pause'].includes(state(g)))
+ const upcoming=games.filter(g=>!state(g)||state(g)==='ready')
+ return {current,next:upcoming[0],finished:games.every(g=>state(g)==='final'),games}
+}
+function front15({box,data,day,node,button,go,game,icon,div,links,dt}){
+ const t=data.tournament,s=data.desk11,readiness=readiness233(data)
+ let {current,next,finished}=match15(s)
+ const x=review145(data,day,workgroups07)
+ const date=d=>d?dt(d,{day:'numeric',month:'numeric',year:'numeric'}):'Bez termínu'
+ const when=d=>[d.teamLabel,d.state==='returned'?'Vráceno':d.state==='submitted'?'Ke kontrole':d.due&&d.due<day?'Po termínu':'',date(d.due)].filter(Boolean).join(' · ')
+ const link=(p,text,i)=>{if(links.includes(i))return button(p,text,()=>go(i))}
+ const home=div(box,'home15')
+ const hero=div(home,'hero15')
+ node(hero,'strong',(t.arena||t.city)+' '+t.year)
+ node(hero,'span',dt(t.starts,{day:'numeric',month:'numeric'})+' – '+dt(t.ends,{day:'numeric',month:'long',year:'numeric'})+' · '+t.city)
+ const guide=div(box,'guide15')
+ const turn=div(box,'turn15')
+ const row=(p,d,primary=false)=>{
+  const b=button(p,'',()=>go(1,d.id));b.className=primary?'step15 prime15':'step15'
+  icon(b,d.state==='verified'?14:d.due&&d.due<day?2:1)
+  const info=node(b,'span',d.label)
+  node(info,'small',when(d)+(primary&&d.template==='g2'?' · Ověř časy ledu u správce haly.':''))
+  if(primary)node(b,'b',d.state==='submitted'?'Zkontrolovat →':'Ukázat postup →')
+  else icon(b,10)
+ }
+ const transfer=p=>{
+  node(p,'p','Uzavři výsledky a vyúčtování. Zapiš, co se osvědčilo a co má příští pořadatel udělat jinak.')
+  const tools=div(p,'tools15')
+  link(tools,'Výsledky',14);link(tools,'Vyúčtování',5)
+  if(links.includes(7)){
+   link(tools,'Otevřít kroniku',7)
+   node(p,'small','V kronice zvol Převzít do přípravy a ověř cílový ročník. Přeneseš doporučení nebo návod k úkolu.')
+  }else node(p,'small','Podklady pro další ročník předej správci, který je uloží do kroniky.')
+ }
+ const live=p=>{
+  const card=div(p,'paper15')
+  const label=g=>g.blocked?'Čeká na pořadí':g.pair.map(id=>s.teams.find(v=>v.id===id)?.label||id).join(' – ')
+  const time=g=>date10d(s.starts,g.day)+' · '+[Math.floor(g.start/60),g.start%60].map(n=>String(n).padStart(2,'0')).join(':')
+  if(current){
+   const r=s.records[current.no]
+   node(card,'h3',(r.state==='pause'?'Přestávka':'Právě se hraje')+' · '+r.period+'. část')
+   const score=div(card,'score15')
+   for(const v of [current.pair[0],null,current.pair[1]])node(score,v===null?'b':'span',v===null?r.home+' : '+r.away:s.teams.find(a=>a.id===v)?.label||v)
+  }else node(card,'h3',finished?'Dohráno':next?'Nejbližší utkání':'Před prvním zápasem')
+  if(next)node(card,'p',(current?'Následuje · ':'')+time(next)+' · '+label(next))
+  if(!s?.games?.length){
+   node(card,'p',readiness.reason)
+   link(card,!readiness.n||readiness.plans.length?'Otevřít týmy':'Losování a rozpis',!readiness.n||readiness.plans.length?3:13).className='cta15'
+  }else if(finished)transfer(card)
+  else button(card,current?'Zapisovatelský stolek →':'Otevřít zápis utkání →',game).className='cta15'
+ }
+ const content=div(home,'content15')
+ const drawHome=()=>{
+ if(current||day>=t.starts&&day<=t.ends||finished)live(content)
+ else if(day>t.ends){
+  const card=div(content,'paper15')
+  node(card,'h3','Předání ročníku');transfer(card)
+ }else{
+  const card=div(content,'paper15')
+  node(card,'h3','Co zařídit teď')
+  const first=x.ordered.filter(d=>d.state==='submitted'||(d.team==null&&(!d.responsible||d.responsible===data.account)))
+  const list=[...new Set([...first,...x.ordered])].slice(0,3)
+  list.forEach((d,i)=>row(card,d,i===0))
+  if(!list.length)node(card,'p',x.total?'Všechny aktivní úkoly jsou ověřené.':'Zkontroluj seznam úkolů před zahájením příprav.')
+  const footer=div(card,'foot15')
+  node(footer,'small','Ověřeno '+x.done+' z '+x.total+' · Po termínu '+x.late)
+  link(footer,'Všechny úkoly →',15)
+ }
+ }
+ drawHome()
+ const tiles=div(box,'tiles15')
+ for(const [i,name,k] of [[15,'Příprava',1],[3,'Týmy',3],[5,'Ekonomika',5],[16,'Turnaj',13]]){
+  if(!links.includes(i))continue
+  const b=link(tiles,'',i);b.dataset.tile=i
+  if(i===16)b.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1c0 3 2 5 5 5M18 5h4v1c0 3-2 5-5 5M12 14v6m-5 1h10"/></svg>')
+  else icon(b,k)
+  node(b,'span',name)
+ }
+ const tools=div(guide,'tools15')
+ link(tools,'Seznam úkolů',1);link(tools,'Harmonogram',2);link(tools,'Organizační tým',12);link(tools,'Podrobné kontroly',17)
+ const stats=div(guide,'paper15')
+ node(stats,'h3','Ověřeno '+x.done+' z '+x.total+' · Po termínu '+x.late)
+ node(stats,'p','Otevři etapu a vyber úkol. Najdeš u něj postup, cíl a tipy z praxe.')
+ const meter=node(stats,'progress');meter.max=x.total||1;meter.value=x.done;meter.setAttribute('aria-label','Ověřené úkoly')
+ if(x.alerts.length)link(stats,'K prověření · '+x.alerts.length+' →',17)
+ let opened=false
+ for(const [i,step] of stages15(data.items).entries()){
+  const rows=step.rows.sort((a,b)=>Number(a.state==='verified')-Number(b.state==='verified')||(a.due||'9999').localeCompare(b.due||'9999'))
+  const count=rows.filter(d=>d.state==='verified').length
+  const group=node(guide,'details')
+  const summary=node(group,'summary',(i+1)+'. '+step.title)
+  node(summary,'small',count+' / '+rows.length)
+  if(!opened&&count<rows.length){group.open=true;opened=true}
+  node(group,'p',step.hint)
+  const actions=div(group,'tools15')
+  for(const [name,id] of [[['Kronika',7]],[['Ubytování',4],['Rozpočet',5]],[['Přihlášky',3]],[['Pořadatelé',12]],[['Soupisky',3],['Losování',13]],[['Turnaj',16]]][i])link(actions,name,id)
+  for(const d of rows)row(group,d)
+ }
+ const last=node(guide,'details')
+ node(last,'summary','7. Předávám štafetu')
+ transfer(last)
+ const schedule=div(turn,'schedule15')
+ live(schedule)
+ const nav=div(turn,'tools15')
+ link(nav,'Losování a rozpis',13);link(nav,'Zápisy a výsledky',14);link(nav,'Kontakty',12)
+ const checklist=div(turn,'paper15')
+ node(checklist,'h3','Připravenost turnaje')
+ for(const [title,value,page] of readiness.rows)link(checklist,title+' · '+value+' ›',page)
+ if(!readiness.ready&&s)node(checklist,'p',readiness.reason)
+ if(data.live11&&data.roles.includes('admin'))link(checklist,'Správa přenosů a nouzové vypnutí',17)
+ return ()=>{
+  ;({current,next,finished}=match15(s))
+  content.replaceChildren();schedule.replaceChildren()
+  drawHome();live(schedule)
+ }
 }

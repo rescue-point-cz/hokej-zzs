@@ -27,8 +27,17 @@ export function initialize(db,subject,year){
  (SELECT 1 FROM duties d WHERE d.year=?2 AND d.template=s.template AND d.team IS s.team)`).bind(subject,year)
  return write(db,stmt,subject,year,'duties.initialize',String(year))
 }
+// Only routine personal logistics. Never bypass reviews for teams, payments or sport.
+const routine15=`d.team IS NULL AND d.template IN ('g34','g35','g36','g37','g40','g41','g42','g43','g49','g50','g53','g54','g55','g56','g57','g58','g59','g60')
+ AND d.state IN ('open','accepted') AND d.responsible=(SELECT id FROM users WHERE subject=?1 AND active=1)`
+export function done15(db,subject,year,id,version){
+ const stmt=db.prepare(`UPDATE duties AS d SET state='verified',checked_by=responsible,version=version+1
+ WHERE d.year=?2 AND d.id=?3 AND d.version=?4 AND ${routine15} AND ${admin} AND ${editable}`).bind(subject,year,id,version)
+ return write(db,stmt,subject,year,'duties.verified',id)
+}
 export async function list(db,subject,year){
  const {results}=await db.prepare(`SELECT d.id,d.team,d.template,t.label,t.audience,t.area,d.state,d.version,d.return_reason,
+ CASE WHEN ${admin} AND ${editable} AND ${routine15} THEN 1 ELSE 0 END quick15,
  COALESCE(d.due,date(v.starts,'-'||p.days||' days')) AS due,
  r.label AS teamLabel,r.status AS teamStatus,
  CASE WHEN d.team IS NULL THEN d.workgroup END AS workgroup,
