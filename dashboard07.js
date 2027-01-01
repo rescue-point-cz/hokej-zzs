@@ -446,6 +446,7 @@ function smart145(pane,data,day,go,node,button,assistant){
   for(const c of checks)c.input.onchange=update
   update()
  }
+ workload147({host,data,day,ordered:x.ordered,detail,node,button,row,assistant,canMove})
  const history=node(host,'details')
  node(history,'summary','Historie přesunů')
  const events=node(history,'div')
@@ -462,4 +463,106 @@ function smart145(pane,data,day,go,node,button,assistant){
    }
   }catch{events.textContent='Historii nelze načíst. Zavři ji a zkus znovu.'}
  }
+}
+
+function plan147(data,ordered,day){
+ const key=s=>(s||'').trim().normalize('NFC').toLocaleLowerCase('cs')
+ const groups=new Map((data.profiles||[]).map(g=>[key(g.original),g]))
+ const people=new Map(),plans=[],gaps=[]
+ for(const p of data.people||[]){
+  if(!['admin','organizer','sport','finance','crew'].includes(p.role))continue
+  if(!people.has(p.id))people.set(p.id,{id:p.id,name:p.name||p.id,manager:false,count:0,late:0,extra:0,extraLate:0})
+  if(['admin','organizer'].includes(p.role))people.get(p.id).manager=true
+ }
+ const late=d=>Number(!!d.due&&d.due<day)
+ const tasks=ordered.filter(d=>d.team==null&&['open','accepted','returned'].includes(d.state))
+ for(const d of tasks){
+  const p=people.get(d.responsible)
+  if(p){p.count++;p.late+=late(d)}
+ }
+ const score=p=>p.count+p.extra+p.late+p.extraLate
+ for(const d of tasks){
+  if(d.responsible!=null)continue
+  const g=groups.get(key(d.workgroup))
+  const candidates=g?[...new Set([g.lead,...(g.members||[])])].map(id=>people.get(id))
+   .filter(p=>p&&(p.manager||d.audience==='crew')):[]
+  if(!candidates.length){
+   gaps.push([d,!d.workgroup?'Nejdřív vyber pracovní skupinu.':(g?.name||d.workgroup)+' · '+(!g||(!g.lead&&!g.members?.length)?'Doplň vedoucího nebo členy skupiny.':'Chybí aktivní člen s oprávněním pro tento úkol.')])
+   continue
+  }
+  candidates.sort((a,b)=>score(a)-score(b)||Number(b.id===g.lead)-Number(a.id===g.lead)||a.id.localeCompare(b.id,'cs'))
+  const p=candidates[0]
+  plans.push({d,g,p,late:late(d)})
+  p.extra++;p.extraLate+=late(d)
+ }
+ return {staff:[...people.values()].sort((a,b)=>b.late-a.late||b.count-a.count||a.name.localeCompare(b.name,'cs')),plans,gaps}
+}
+
+function workload147({host,data,day,ordered,detail,node,button,row,assistant,canMove}){
+ const {staff,plans,gaps}=plan147(data,ordered,day)
+ const high=(count,late)=>count>=8||late>=3
+ const name=p=>p.name===p.id?p.name:p.name+' ('+p.id+')'
+ node(host,'h3','Chytré rozdělení práce')
+ const risk=staff.filter(p=>high(p.count,p.late))
+ const loads=detail('Vytížení pořadatelů',staff.length,'Počítají se neodevzdané úkoly pořadatelů. Možné přetížení znamená alespoň 8 úkolů nebo 3 po termínu. Časovou náročnost neznáme.')
+ if(staff.length)node(loads,'strong','Možné přetížení · '+risk.length)
+ for(const p of staff){
+  const line=node(loads,'p',name(p)+' · '+p.count+' úkolů · '+p.late+' po termínu'+(risk.includes(p)?' · Prověř vytížení':''))
+  if(risk.includes(p))line.className='hint145'
+ }
+ const box=detail('Návrhy řešitelů',plans.length,'Podle doporučeného pořadí vybíráme ze skupiny člověka s nejmenší zátěží. Počítáme i předchozí návrhy, prošlé úkoly dvakrát. Při shodě má přednost vedoucí.')
+ const missing=detail('Bez vhodného řešitele',gaps.length,'Otevři úkol a zkontroluj skupinu nebo doplň její členy v organizačním týmu.')
+ for(const [d,why] of gaps)row(missing,d,why)
+ if(!plans.length)return
+ const form=node(box,'div')
+ for(const item of plans){
+  const {d,g,p}=item
+  const label=node(form,'label');label.className='pick146'
+  const input=node(label,'input');input.type='checkbox';input.disabled=!canMove
+  item.input=input
+  const text=node(label,'span',d.label)
+  node(text,'small',(g.name||g.original)+' → '+name(p)+(p.id===g.lead?' · vedoucí':' · člen'))
+  node(text,'small',(d.due?d.due.split('-').reverse().join('. '):'Bez termínu')+' · nyní '+p.count+' úkolů, po termínu '+p.late)
+ }
+ if(!canMove){node(box,'p','Ročník je uzavřený.');return}
+ const preview=node(box,'div')
+ const show=button(form,'',()=>{
+  const selected=plans.filter(x=>x.input.checked)
+  if(!selected.length)return
+  form.hidden=true
+  const title=node(preview,'h4','Náhled přiřazení · '+selected.length)
+  title.tabIndex=-1
+  const items=[]
+  for(const p of staff){
+   const list=selected.filter(x=>x.p===p)
+   if(!list.length)continue
+   const total=p.count+list.length,late=p.late+list.reduce((n,x)=>n+x.late,0)
+   node(preview,'strong',name(p)+' · '+p.count+' → '+total+' úkolů · po termínu '+late)
+   if(high(total,late))node(preview,'p','Možné přetížení po přiřazení').className='hint145'
+   for(const {d,g} of list){
+    node(preview,'p',d.label+' · '+g.name+' · '+({open:'Čeká',accepted:'Převzato → Čeká',returned:'Vráceno → Čeká'}[d.state]))
+    items.push([d.id,d.version,d.workgroup,g.rev,p.id])
+   }
+  }
+  node(preview,'p','Nový řešitel musí úkol převzít. Stav bude Čeká, důvod vrácení zůstane v deníku. Skupina a termín se nemění.').className='hint145'
+  const cancel=button(preview,'Upravit výběr',()=>{
+   preview.replaceChildren();form.hidden=false;show.focus()
+  })
+  const confirm=button(preview,'Potvrdit přiřazení ('+items.length+')',async()=>{
+   confirm.disabled=cancel.disabled=true
+   if(!await assistant.distribute(data,items)&&preview.isConnected){
+    node(preview,'p','Přiřazení není potvrzené. Obnov přehled a zkontroluj stav úkolů.').role='alert'
+    cancel.disabled=false
+   }
+  })
+  confirm.className='approve146'
+  title.focus()
+ })
+ const update=()=>{
+  const n=plans.filter(x=>x.input.checked).length
+  show.disabled=!n
+  show.textContent='Zkontrolovat přiřazení ('+n+')'
+ }
+ for(const x of plans)x.input.onchange=update
+ update()
 }

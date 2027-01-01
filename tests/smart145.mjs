@@ -92,3 +92,29 @@ history.open=true
 await history.ontoggle()
 assert.ok(find('Dnes · Admin · Přesun'))
 console.log('Assistant preview, cancellation, confirmation and history passed')
+
+const plan=vm.runInNewContext(src+'\n;plan147')
+data.people=[{id:'a',role:'admin'},{id:'a',role:'crew'},{id:'b',role:'crew'},{id:'c',role:'consultant'}]
+data.profiles=[{original:'Jiná',name:'Moje',rev:2,lead:'b',members:['a','c']}]
+data.items=Array.from({length:9},(_,i)=>({id:String(i),label:'Test '+i,state:'open',version:4,
+ workgroup:i===8?null:'Jiná',audience:i===3?'organizer':'crew',responsible:i>=4&&i<7?'a':null,due:'2026-12-30'}))
+data.items[7].team='t'
+const y=plan(data,data.items,'2027-01-01')
+assert.equal(y.staff.length,2)
+assert.equal(y.staff[0].late,3)
+assert.equal(y.plans.map(x=>x.p.id).join(','),'b,b,b,a')
+assert.equal(y.gaps.length,1)
+const testRoot=node(null,'div'),distribution=[]
+render(testRoot,data,'2027-01-01',()=>{},node,button,{distribute:async(s,items)=>distribution.push(items)})
+const find147=t=>all(testRoot).find(e=>e.textContent.startsWith(t))
+const inputs=all(testRoot).filter(e=>e.tag==='input')
+assert.equal(inputs.length,4)
+for(const i of [0,3]){inputs[i].checked=true;inputs[i].onchange()}
+find147('Zkontrolovat přiřazení (2)').onclick()
+assert.ok(find147('Možné přetížení po přiřazení'))
+find147('Upravit výběr').onclick()
+assert.equal(distribution.length,0)
+find147('Zkontrolovat přiřazení (2)').onclick()
+await find147('Potvrdit přiřazení').onclick()
+assert.deepEqual(JSON.parse(JSON.stringify(distribution)),[[['3',4,'Jiná',2,'a'],['0',4,'Jiná',2,'b']]])
+console.log('Workload, permissions, preview, cancellation and distribution passed')

@@ -180,3 +180,32 @@ export async function moves146(db,year){
  FROM duty_journal WHERE year=? AND action='assign' AND body LIKE 'Pomocník · %'
  ORDER BY id DESC LIMIT 50`).bind(year).all()).results
 }
+
+// Different groups and recipients, one selection. Never replace a current owner.
+export async function distribute147(db,subject,year,items){
+ const selection=JSON.stringify(items.map(([id,v,group,rev,target])=>
+  [id,v,group,rev,target,group.trim().normalize('NFC').toLocaleLowerCase('cs')]))
+ const stmt=db.prepare(`WITH picked AS MATERIALIZED (
+  SELECT value->>0 id,value->>1 version,value->>2 original,value->>3 rev,value->>4 target,value->>5 code
+  FROM json_each(?3)
+ ), eligible AS MATERIALIZED (
+  SELECT d.id,p.target FROM picked p JOIN duties d ON d.id=p.id AND d.version=p.version
+  JOIN duty_templates t ON t.id=d.template
+  JOIN velin_groups07 g ON g.year=d.year AND g.code=p.code AND g.rev=p.rev
+  WHERE d.year=?2 AND d.workgroup=p.original AND d.team IS NULL AND d.responsible IS NULL
+  AND d.state IN ('open','accepted','returned')
+  AND (g.lead=p.target OR EXISTS(SELECT 1 FROM json_each(g.members) WHERE value=p.target))
+  AND EXISTS(SELECT 1 FROM users u JOIN velin_roles r ON r.account=u.id
+   WHERE u.id=p.target AND u.active=1 AND r.year=?2 AND
+   (r.role IN ('organizer','admin') OR (t.audience='crew' AND r.role IN ('crew','sport','finance'))))
+ )
+ UPDATE duties SET responsible=(SELECT target FROM eligible WHERE eligible.id=duties.id),
+ state='open',return_reason=NULL,version=version+1
+ WHERE year=?2 AND ${admin} AND ${editable} AND id IN (SELECT id FROM eligible)
+ AND (SELECT count(*) FROM eligible)=json_array_length(?3)`).bind(subject,year,selection)
+ const audit=db.prepare(`INSERT INTO audit_log(year,actor,action,object_id)
+ SELECT ?2,u.id,'duties.assign',j.value->>0 FROM users u,json_each(?3) j
+ WHERE u.subject=?1 AND changes()=json_array_length(?3)`).bind(subject,year,selection)
+ const [result]=await db.batch([stmt,audit])
+ return result.meta.changes
+}

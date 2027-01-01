@@ -56,7 +56,7 @@ sql.prepare("INSERT INTO duties(id,year,template) VALUES(?,2027,?)").run(String(
 let n=0
 const cookies={},code='d'.repeat(64)
 async function send(a,b,status=200,login=false){
-const req=new Request(host+'/api/velin/'+(login?'auth':'2027'),{method:b?'POST':'GET',headers:{"X-Velin-Bulk":["moveGroups146","fillGroups","groupAssign","assignMany"].includes(b?.action)?"1":"0",origin:host,cookie:cookies[a]||'','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
+const req=new Request(host+'/api/velin/'+(login?'auth':'2027'),{method:b?'POST':'GET',headers:{"X-Velin-Bulk":["distribute147","moveGroups146","fillGroups","groupAssign","assignMany"].includes(b?.action)?"1":"0",origin:host,cookie:cookies[a]||'','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
 const r=await (login?auth:api)({request:req,env:{VELIN_SYNC:'enabled',HOKEJ_TEST:db}})
 assert.equal(r.status,status,a+' '+b?.action+' #'+n+' actual '+r.status);n++
 if(login&&b.action==='login'&&status===200)cookies[a]=r.headers.get('set-cookie').split(';')[0]
@@ -133,6 +133,43 @@ const view=await admin()
 assert.equal(view.items.length,61)
 assert.equal(view.staff07[0].email,profile.email)
 assert.equal(view.profiles[0].lead,'crew')
+{
+ sql.exec(`SAVEPOINT distribution;
+ DROP TABLE audit_log; DROP TABLE duty_journal;
+ CREATE UNIQUE INDEX duty147 ON duties(year,id);
+ CREATE TABLE audit_log(id INTEGER PRIMARY KEY,year,actor,action,object_id,created_at DEFAULT CURRENT_TIMESTAMP);
+ UPDATE duties SET workgroup='Ekonomika',state='accepted',due='2027-01-03' WHERE template=2;`)
+ sql.exec(readFileSync(new URL('../db/session-13i.sql',import.meta.url),'utf8'))
+ await admin({action:'saveGroup',account:'admin',original:'Ekonomika',name:'Ekonomika',lead:'admin',members:[],rev:0})
+ const [a,b]=sql.prepare('SELECT * FROM duties ORDER BY id LIMIT 2').all()
+ const items=[[a.id,1,group,1,'crew'],[b.id,1,'Ekonomika',1,'admin']]
+ const body={action:'distribute147',account:'admin',items}
+ await crew({...body,account:'crew'},403)
+ await admin({...body,account:'crew'},403)
+ await admin({...body,items:[]},400)
+ await admin({...body,items:[items[0],items[0]]},400)
+ await admin({...body,items:[items[0],[b.id,1,'Ekonomika',1,'crew']]},409)
+ for(const change of ["UPDATE velin_groups07 SET rev=2","UPDATE velin_groups07 SET lead=NULL,members='[]'",
+  "UPDATE duty_templates SET audience='organizer' WHERE id=1","UPDATE users SET active=0 WHERE id='crew'",
+  "UPDATE tournaments SET phase='closed'",...["version=2","workgroup='X'","state='verified'","state='submitted'","state='skipped'","team='A'","responsible='crew'"].map(x=>'UPDATE duties SET '+x+' WHERE template=2')]){
+  sql.exec('SAVEPOINT stale')
+  sql.exec(change)
+  const original=before()
+  await admin(body,409)
+  assert.equal(before(),original)
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM duty_journal').get().n,0)
+  sql.exec('ROLLBACK TO stale; RELEASE stale')
+ }
+ assert.equal((await admin(body)).saved,2)
+ await admin(body,409)
+ for(const d of [a,b]){
+  const responsible=d===a?'crew':'admin'
+  assert.deepEqual({...sql.prepare('SELECT * FROM duties WHERE id=?').get(d.id)},{...d,version:2,state:'open',responsible})
+  assert.equal(sql.prepare("SELECT assignee FROM duty_journal WHERE duty=? AND action='assign'").get(d.id).assignee,responsible)
+ }
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM duty_journal').get().n,2)
+ sql.exec('ROLLBACK TO distribution; RELEASE distribution')
+}
 const batch={action:'groupAssign',mode:'lead',target:'crew',account:'admin',rev:1,items:view.items.filter(t=>t.workgroup===group).map(t=>[t.id,t.version,t.workgroup])}
 assert.equal(batch.items.length,5)
 await admin(batch)
