@@ -7,7 +7,7 @@ import {groupView,saveGroup} from '../../../db/groupProfiles07.mjs'
 import {archive09} from '../../../db/archive09.mjs'
 import {history06,sheets09,saveSheet09,register06,save06,register08,leaderView08,saveLeader08} from '../../../db/teams06.mjs'
 import {ready} from '../../../db/consult06.mjs'
-import {initialize,list,advance,assign,assignMany,fillGroups,dutyDetail,commentDuty} from '../../../db/duties.mjs'
+import {initialize,list,advance,assign,assignMany,fillGroups,moves146,dutyDetail,commentDuty} from '../../../db/duties.mjs'
 const origin='https://hokej-app-test.habza.cz'
 const year=2027
 const reply=(status,data={error:status})=>Response.json(data,{status,headers:{
@@ -36,7 +36,7 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'){
    const b=await payload(r,bulk?24576:manager?65536:leader?24576:2048)
    if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule','lockSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
-   if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
+   if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','moveGroups146','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
    if(b.action==='practice23'){
     if((env.WEB22_TEST??'enabled')!=='enabled'||!roles.some(x=>x.role==='admin')||b.account!==actor.id)return reply(403)
@@ -144,14 +144,21 @@ export async function onRequest({request:r,env}){
     if(!manager)return reply(403)
     return reply(200,{added:await initialize(...args)})
    }
-   if(b.action==='fillGroups'){
+   if(b.action==='moves146'){
+    if(!manager||b.account!==actor.id)return reply(403)
+    if(!exact('account'))return reply(400)
+    return reply(200,{events:await moves146(db,year)})
+   }
+   if(b.action==='fillGroups'||b.action==='moveGroups146'){
+    const move=b.action==='moveGroups146'
     if(!manager||b.account!==actor.id)return reply(403)
     const {items}=b
     if(!exact('items','account')||!Array.isArray(items)||!items.length||items.length>100||
-       items.some(x=>!Array.isArray(x)||x.length!==3||typeof x[0]!=='string'||!x[0]||x[0].length>128||
+       items.some(x=>!Array.isArray(x)||x.length!==(move?4:3)||
+        (move&&x[3]!==null&&(typeof x[3]!=='string'||x[3].length>80))||typeof x[0]!=='string'||!x[0]||x[0].length>128||
         !Number.isSafeInteger(x[1])||x[1]<1||typeof x[2]!=='string'||x[2].length>80)||
        new Set(items.map(x=>x[0])).size!==items.length)return reply(400)
-    const saved=await fillGroups(...args,items)
+    const saved=await fillGroups(...args,items,move)
     return saved===items.length?reply(200,{saved}):reply(409)
    }
    if(b.action==='groupAssign'){

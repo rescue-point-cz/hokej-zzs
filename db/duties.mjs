@@ -142,16 +142,19 @@ export async function commentDuty(db,subject,year,id,version,body,requestId){
 }
 
 // Classify only. Never change task state, owner or review fields.
-export async function fillGroups(db,subject,year,items){
+export async function fillGroups(db,subject,year,items,move=false){
+ const condition=move?`d.workgroup IS p.previous AND COALESCE(d.workgroup,'')<>c.name
+   AND d.state IN ('open','accepted','returned')
+   AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='duty_snapshot_13i')`:"COALESCE(d.workgroup,'')=''"
  const selection=JSON.stringify(items)
  const stmt=db.prepare(`WITH picked AS MATERIALIZED (
-  SELECT json_extract(value,'$[0]') id,json_extract(value,'$[1]') version,json_extract(value,'$[2]') proposed FROM json_each(?3)
+  SELECT json_extract(value,'$[0]') id,json_extract(value,'$[1]') version,json_extract(value,'$[2]') proposed,json_extract(value,'$[3]') previous FROM json_each(?3)
  ), catalog AS (
   SELECT json_extract(value,'$[0]') area,json_extract(value,'$[1]') name FROM json_each(?4)
  ), eligible AS MATERIALIZED (
   SELECT d.id,c.name FROM duties d JOIN picked p ON d.id=p.id AND d.version=p.version
   JOIN duty_templates t ON t.id=d.template JOIN catalog c ON t.area=c.area AND c.name=p.proposed
-  WHERE d.year=?2 AND d.team IS NULL AND COALESCE(d.workgroup,'')=''
+  WHERE d.year=?2 AND d.team IS NULL AND ${condition}
  )
  UPDATE duties SET workgroup=(SELECT name FROM eligible WHERE eligible.id=duties.id),version=version+1
  WHERE year=?2 AND ${admin} AND ${editable} AND id IN (SELECT id FROM eligible)
@@ -159,6 +162,21 @@ export async function fillGroups(db,subject,year,items){
  const audit=db.prepare(`INSERT INTO audit_log(year,actor,action,object_id)
  SELECT ?2,u.id,'duties.assign',json_extract(j.value,'$[0]') FROM users u,json_each(?3) j
  WHERE u.subject=?1 AND changes()=json_array_length(?3)`).bind(subject,year,selection)
- const [result]=await db.batch([stmt,audit])
+ // Snapshot trigger creates one assign event per audit row in this same transaction.
+ const batch=[stmt,audit]
+ if(move)batch.push(db.prepare(`WITH picked AS MATERIALIZED (
+   SELECT json_extract(value,'$[0]') duty, json_extract(value,'$[3]') previous FROM json_each(?2)
+ )
+ UPDATE duty_journal SET body='Pomocník · '||COALESCE(NULLIF((SELECT previous FROM picked WHERE picked.duty=duty_journal.duty),''),'Bez skupiny')||' → '||workgroup
+ WHERE changes()=json_array_length(?2) AND year=?1 AND action='assign'
+ AND audit_id IN (SELECT id FROM audit_log ORDER BY id DESC LIMIT json_array_length(?2))
+ AND duty IN (SELECT duty FROM picked)`).bind(year,selection))
+ const [result]=await db.batch(batch)
  return result.meta.changes
+}
+
+export async function moves146(db,year){
+ return (await db.prepare(`SELECT duty,created_at created,COALESCE(author,actor) author,body
+ FROM duty_journal WHERE year=? AND action='assign' AND body LIKE 'Pomocník · %'
+ ORDER BY id DESC LIMIT 50`).bind(year).all()).results
 }

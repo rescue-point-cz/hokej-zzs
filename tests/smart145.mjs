@@ -54,3 +54,41 @@ assert.equal(run().alerts.length,0)
 data.items=[]
 assert.equal(run().total,0)
 console.log('Smart preparation checks passed')
+
+// Exercise selection and confirmation without network or storage.
+const render=vm.runInNewContext(src+'\n;smart145',{workgroups07:[['Ekonom','Ekonomika']],journalTime:s=>s})
+data.manager=true
+data.account='a'
+data.items=['a','b','a','a'].map((responsible,i)=>({id:String(i),label:'Test '+i,state:['open','returned','accepted','submitted'][i],due:'2027-01-01',responsible,workgroup:'Jiná',area:'Ekonom',version:2}))
+assert.equal(run().today.map(d=>d.id).join(','),'0,2,3')
+assert.equal(run().ordered[0].id,'1')
+const node=(parent,tag,textContent='')=>{
+ const e={tag,textContent,children:[],focus(){},replaceChildren(){this.children=[]}}
+ parent?.children.push(e)
+ return e
+}
+const root=node(null,'div'),saved=[]
+const button=(p,t,onclick)=>Object.assign(node(p,'button',t),{onclick})
+render(root,data,'2027-01-01',()=>{},node,button,{
+ save:async(source,items)=>saved.push(items),
+ history:async()=>({events:[{duty:'0',author:'Admin',created:'Dnes',body:'Přesun'}]})
+})
+const all=e=>[e,...e.children.flatMap(all)]
+const find=t=>all(root).find(e=>e.textContent.startsWith(t))
+const checks=all(root).filter(e=>e.tag==='input')
+assert.equal(checks.length,3)
+assert.ok(find('Náhled změn').disabled)
+for(const i of [0,2]){checks[i].checked=true;checks[i].onchange()}
+find('Náhled změn (2)').onclick()
+assert.ok(checks.every(c=>c.disabled))
+find('Zpět k výběru').onclick()
+assert.equal(saved.length,0)
+assert.ok(checks.every(c=>!c.disabled))
+find('Náhled změn (2)').onclick()
+await find('Potvrdit přesuny').onclick()
+assert.deepEqual(JSON.parse(JSON.stringify(saved)),[[['0',2,'Ekonomika','Jiná'],['2',2,'Ekonomika','Jiná']]])
+const history=all(root).find(e=>e.ontoggle)
+history.open=true
+await history.ontoggle()
+assert.ok(find('Dnes · Admin · Přesun'))
+console.log('Assistant preview, cancellation, confirmation and history passed')

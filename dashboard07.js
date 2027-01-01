@@ -1,5 +1,5 @@
-// Read-only overview. Navigation uses the existing controls and permission-scoped data.
-function dashboard07({matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
+// Organizer overview. Navigation uses the existing controls and permission-scoped data.
+function dashboard07({assistant,matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
  const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18H5z M8 8l2 2 5-5 M9 15h6','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 14h1 M14 14h1 M8 17h1','M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7','M2 5v15 M2 16h20v4 M2 13h20v3 M12 13V8h7q3 0 3 5 M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 5h17v15H3z M3 5l14-3v3 M15 10h7v5h-7z','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M3 6h18 M3 12h18 M3 18h18','M5 12h14 M14 6l6 6-6 6','M9 5l7 7-7 7','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0','M5 5l14 14M5 19L19 5','M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M4 12l5 5L20 5']
 const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
 
@@ -231,7 +231,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    card(writable?4:3,'Obsazená lůžka',used,capacity,'Požadováno · '+demand+(beds.some(r=>r.beds==null)?' + ?':''),used,capacity,'#ffca73')
    if(m)card(5,'Startovné',cash(m.received),null,'Plán · '+cash(m.expected)+(m.unknown?' + ?':''),m.received,m.expected,'#b898ff')
   }
-  if(p){const pane=panel233(box,data,go,node,button,matches10.stop23);smart145(pane,data,day,go,node,button)}
+  if(p){const pane=panel233(box,data,go,node,button,matches10.stop23);smart145(pane,data,day,go,node,button,assistant)}
   if(data.manager)controlCenter07(box,go)
   if(data.manager)staffDirectory07(box,go)
   if(p)matches10.show(box,data)
@@ -339,7 +339,7 @@ function review145(data,day,catalog){
  for(const d of open){
   if(d.team!=null)continue
   const proposed=groups.get(d.area)
-  if(proposed&&proposed!==d.workgroup)suggestions.push([d,(name(d.workgroup)||'Bez skupiny')+' → '+name(proposed)])
+  if(['open','accepted','returned'].includes(d.state)&&proposed&&proposed!==d.workgroup)suggestions.push([d,(name(d.workgroup)||'Bez skupiny')+' → '+name(proposed),proposed])
   if(d.workgroup&&!staff.has(profiles.get(d.workgroup)?.lead))leads.set(d.workgroup,(leads.get(d.workgroup)||0)+1)
  }
  for(const d of tasks){
@@ -354,10 +354,12 @@ function review145(data,day,catalog){
  }
  alerts.sort((a,b)=>Number(b[0].state==='verified')-Number(a[0].state==='verified'))
  const tech=!data.web22Test?'Centrum není dostupné':!lock?'Čeká na uzamčení rozpisu':!readiness233(data).same?'Neshoda rozpisu':!data.live11?'Přenos vypnutý':!lock.web22?.phase||lock.web22.phase==='hidden'?'Přenos zapnutý, centrum skryté':'Přenos i centrum zapnuté'
- return {alerts,priority,missing,suggestions,leads:[...leads].map(([g,count])=>[name(g),count]).sort((a,b)=>b[1]-a[1]),tech,
+ const ordered=open.slice().sort(sort)
+ const today=ordered.filter(d=>d.state==='submitted'||(d.team==null&&d.responsible===data.account&&(d.state==='returned'||delta(d)<=0)))
+ return {ordered,today,alerts,priority,missing,suggestions,leads:[...leads].map(([g,count])=>[name(g),count]).sort((a,b)=>b[1]-a[1]),tech,
   total:tasks.length,done:tasks.length-open.length,late:open.filter(d=>delta(d)<0).length}
 }
-function smart145(pane,data,day,go,node,button){
+function smart145(pane,data,day,go,node,button,assistant){
  if(!data.manager)return
  const x=review145(data,day,workgroups07)
  const host=node(pane,'div');host.className='smart145'
@@ -387,6 +389,77 @@ function smart145(pane,data,day,go,node,button){
  for(const d of x.missing)row(gaps,d,when(d))
  const leaders=detail('Skupiny bez vedoucího',x.leads.length,'Jen skupiny s neuzavřenými úkoly. Číslo udává jejich počet.')
  for(const [g,count] of x.leads)node(leaders,'p',g+' · '+count)
- const tips=detail('Návrhy pracovních skupin',x.suggestions.length,'Podle původní oblasti úkolu. Vlastní rozdělení může být záměrné. Nic se nepřesouvá automaticky.')
- for(const [d,msg] of x.suggestions)row(tips,d,msg)
+ node(host,'h3','Chytrý pomocník pořadatele')
+ const today=detail('Co mám dnes udělat',x.today.length,'Moje vrácené úkoly, dnešní a prošlé termíny a vše, co čeká na ověření pořadatelem.')
+ const hint=d=>(d.state==='submitted'?'Ověřit · ':d.due===day?'Dnes · ':'')+when(d)
+ for(const d of x.today)row(today,d,hint(d))
+ const ordered=detail('Doporučené pořadí',x.ordered.length,'Nejprve vrácené a blízké kritické úkoly, pak ostatní po termínu a další podle data.')
+ x.ordered.forEach((d,i)=>row(ordered,d,(i+1)+'. v pořadí · '+hint(d)))
+ const tips=detail('Návrhy pracovních skupin',x.suggestions.length,'Podle původní oblasti úkolu. Vyber jen přesuny, které chceš zkontrolovat.')
+ const canMove=['draft','open'].includes(data.tournament.phase)
+ const checks=[]
+ for(const [d,msg,target] of x.suggestions){
+  if(canMove){
+   const label=node(tips,'label');label.className='pick146'
+   const input=node(label,'input');input.type='checkbox'
+   node(label,'span','Vybrat · '+d.label)
+   checks.push({input,d,msg,target})
+  }
+  row(tips,d,msg)
+ }
+ if(checks.length){
+  const preview=node(tips,'div')
+  const show=button(tips,'',()=>{
+   const selected=checks.filter(c=>c.input.checked)
+   if(!selected.length)return
+   for(const c of checks)c.input.disabled=true
+   show.hidden=true
+   const title=node(preview,'h4','Náhled přesunů · '+selected.length)
+   title.tabIndex=-1
+   for(const {d,msg} of selected){
+    node(preview,'strong',d.label)
+    node(preview,'p',msg)
+   }
+   node(preview,'p','Změní se pouze pracovní skupina. Řešitel, stav i termín zůstanou stejné.').className='hint145'
+   const cancel=button(preview,'Zpět k výběru',()=>{
+    preview.replaceChildren()
+    for(const c of checks)c.input.disabled=false
+    show.hidden=false
+    show.focus()
+   })
+   const confirm=button(preview,'Potvrdit přesuny ('+selected.length+')',async()=>{
+    cancel.disabled=confirm.disabled=true
+    const items=selected.map(({d,target})=>[d.id,d.version,target,d.workgroup??null])
+    if(!await assistant.save(data,items)&&preview.isConnected){
+     node(preview,'p','Uložení není potvrzené. Obnov přehled a zkontroluj historii.').role='alert'
+     cancel.disabled=false
+    }
+   })
+   confirm.className='approve146'
+   title.focus()
+  })
+  const update=()=>{
+   const count=checks.filter(c=>c.input.checked).length
+   show.disabled=!count
+   show.textContent='Náhled změn ('+count+')'
+  }
+  for(const c of checks)c.input.onchange=update
+  update()
+ }
+ const history=node(host,'details')
+ node(history,'summary','Historie přesunů')
+ const events=node(history,'div')
+ history.ontoggle=async()=>{
+  if(!history.open)return
+  events.textContent='Načítám…'
+  try{
+   const result=await assistant.history(data)
+   events.textContent=result.events.length?'Posledních až 50 přesunů pomocníkem · původní názvy skupin':'Zatím žádné potvrzené přesuny pomocníkem.'
+   const byId=new Map(data.items.map(d=>[d.id,d]))
+   for(const e of result.events){
+    const d=byId.get(e.duty)
+    if(d)row(events,d,journalTime(e.created)+' · '+e.author+' · '+e.body)
+   }
+  }catch{events.textContent='Historii nelze načíst. Zavři ji a zkus znovu.'}
+ }
 }

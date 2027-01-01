@@ -779,3 +779,8 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .smart145 button{display:block;text-align:left;width:100%;height:auto;white-space:normal;padding:10px;margin-bottom:6px;border:1px solid #294961;border-radius:8px;background:#102b42;color:#f3faff;font-size:14px;line-height:1.45}
 #dash07 .smart145 button small{display:block;color:#bad7eb;font-size:13px;font-weight:400;margin-top:3px}
 #dash07 .smart145 :is(button,summary):is(:hover,:focus-visible){outline:2px solid #82d7fa;outline-offset:-2px;border-radius:8px}
+#dash07 .smart145 .pick146{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;color:#d9efff}
+#dash07 .pick146 input{width:21px;height:21px;flex:none;margin:0;accent-color:#59dfc2}
+#dash07 .smart145 button[hidden]{display:none}
+#dash07 .smart145 .approve146{background:#80edd6;color:#062535;text-align:center;font-weight:bold}
+#dash07 .smart145 button:disabled{opacity:.55;cursor:default}

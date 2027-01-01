@@ -1893,7 +1893,10 @@ function editLeader08(t,model){
  dialog.showModal();document.documentElement.classList.add('hz5locked')
 }
 const matches10=matchPlanner10({node,button,call,refresh:()=>sync()})
-const dashboard=dashboard07({matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
+const dashboard=dashboard07({assistant:{
+ history:source=>call({action:'moves146',account:source.account}),
+ save:(source,items)=>source===data&&bulk.hidden&&sync({action:'moveGroups146',account:source.account,items})
+},matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,roles,openTasks(time,id){
  if(!data||panel.hidden)return false
  if(editing||!bulk.hidden){
   dashboard.select(timeline06d?2:1)
@@ -2418,7 +2421,7 @@ async function call(body,path='/api/velin/2027'){
  try{
   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
     ...(!body?{headers:{'X-Velin-Workspace':'05d'}}:{}),
-    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(['assignMany','fillGroups','groupAssign'].includes(body.action)?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
+    ...(body?{method:'POST',headers:{'Content-Type':'application/json',...(['assignMany','fillGroups','moveGroups146','groupAssign'].includes(body.action)?{'X-Velin-Bulk':'1'}:{})},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw res.status
   return await res.json()
  }finally{clearTimeout(timer)}
@@ -2435,11 +2438,12 @@ async function sync(body,entering=false){
    try{
     const result=await call(body)
     if(seq!==sequence)return
-    notice=['assignMany','fillGroups'].includes(body.action)?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
+    notice=['assignMany','fillGroups','moveGroups146'].includes(body.action)?'Uloženo úkolů '+result.saved:result.added!=null?'Přidáno úkolů '+result.added:'Uloženo'
     HokejDialog.notify(notice)
    }catch(e){
     if(seq!==sequence)return
     if(e!==409)throw e
+    if(body.action==='moveGroups146')HokejDialog.notify('Nic se nepřesunulo. Zkontroluj nové údaje a zopakuj výběr.')
     notice='Změna se neuložila. Verze nebo oprávnění se změnily. Zkontroluj aktuální stav.'
    }
   }

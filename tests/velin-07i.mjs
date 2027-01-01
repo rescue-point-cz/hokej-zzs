@@ -56,7 +56,7 @@ sql.prepare("INSERT INTO duties(id,year,template) VALUES(?,2027,?)").run(String(
 let n=0
 const cookies={},code='d'.repeat(64)
 async function send(a,b,status=200,login=false){
-const req=new Request(host+'/api/velin/'+(login?'auth':'2027'),{method:b?'POST':'GET',headers:{"X-Velin-Bulk":["fillGroups","groupAssign","assignMany"].includes(b?.action)?"1":"0",origin:host,cookie:cookies[a]||'','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
+const req=new Request(host+'/api/velin/'+(login?'auth':'2027'),{method:b?'POST':'GET',headers:{"X-Velin-Bulk":["moveGroups146","fillGroups","groupAssign","assignMany"].includes(b?.action)?"1":"0",origin:host,cookie:cookies[a]||'','Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})
 const r=await (login?auth:api)({request:req,env:{VELIN_SYNC:'enabled',HOKEJ_TEST:db}})
 assert.equal(r.status,status,a+' '+b?.action+' #'+n+' actual '+r.status);n++
 if(login&&b.action==='login'&&status===200)cookies[a]=r.headers.get('set-cookie').split(';')[0]
@@ -83,6 +83,47 @@ const group='Hlavní pořadatel'
 sql.prepare("UPDATE duties SET workgroup=? WHERE template<=5").run(group)
 const before=()=>JSON.stringify(sql.prepare('SELECT * FROM duties ORDER BY id').all())
 const snapshot=before()
+import {readFileSync} from 'node:fs'
+// Test the real journal trigger and the API on a throwaway fixture.
+{
+ sql.exec(`SAVEPOINT assistant;
+ DROP TABLE audit_log; DROP TABLE duty_journal;
+ CREATE UNIQUE INDEX duty146 ON duties(year,id);
+ CREATE TABLE audit_log(id INTEGER PRIMARY KEY,year,actor,action,object_id,created_at DEFAULT CURRENT_TIMESTAMP);
+ UPDATE duties SET workgroup='Jiná',responsible='crew',state='returned',return_reason='Oprava',due='2027-01-03' WHERE template=1;
+ UPDATE duties SET workgroup=NULL WHERE template=2;
+ UPDATE duty_templates SET area='Ekonom' WHERE id IN (1,2);`)
+ sql.exec(readFileSync(new URL('../db/session-13i.sql',import.meta.url),'utf8'))
+ const [a,b]=sql.prepare('SELECT * FROM duties ORDER BY id LIMIT 2').all()
+ const items=[[a.id,1,'Ekonomika','Jiná'],[b.id,1,'Ekonomika',null]]
+ const body={action:'moveGroups146',account:'admin',items}
+ const history={action:'moves146',account:'admin'}
+ await crew({...body,account:'crew'},403)
+ await crew({...history,account:'crew'},403)
+ await admin({...body,account:'crew'},403)
+ await admin({...body,items:[items[0],items[0]]},400)
+ for(const change of ["version=2","workgroup='X'","state='verified'","state='submitted'","state='skipped'","team='A'","year=2026",null]){
+  sql.exec('SAVEPOINT stale')
+  sql.exec(change?'UPDATE duties SET '+change+' WHERE template=2':"UPDATE tournaments SET phase='closed'")
+  const original=before()
+  await admin(body,409)
+  assert.equal(before(),original)
+  assert.deepEqual((await admin(history)).events,[])
+  sql.exec('ROLLBACK TO stale; RELEASE stale')
+ }
+ await admin({...body,items:[items[0],[b.id,1,'Sportovní úsek',null]]},409)
+ assert.equal((await admin(body)).saved,2)
+ await admin(body,409)
+ const events=(await admin(history)).events
+ assert.equal(events.length,2)
+ for(const d of [a,b]){
+  assert.deepEqual({...sql.prepare('SELECT * FROM duties WHERE id=?').get(d.id)},{...d,version:2,workgroup:'Ekonomika'})
+  const e=events.find(e=>e.duty===d.id)
+  assert.equal(e.author,'admin')
+  assert.equal(e.body,'Pomocník · '+(d.workgroup||'Bez skupiny')+' → Ekonomika')
+ }
+ sql.exec('ROLLBACK TO assistant; RELEASE assistant')
+}
 const profile={action:'saveStaff',account:'admin',target:'crew',job:'Vedoucí příprav',phone:'+420 111 111 111',email:'private@example.test',rev:0}
 await admin(profile)
 await admin(profile,409)
