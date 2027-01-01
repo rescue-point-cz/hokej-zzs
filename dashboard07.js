@@ -1,6 +1,9 @@
 // Organizer overview. Navigation uses the existing controls and permission-scoped data.
 function dashboard07({assistant,matches10,leaderPanel08,staffDirectory07,controlCenter07,el,node,button,isMine,deadline,days,labels,openTasks,roles}){
  const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18H5z M8 8l2 2 5-5 M9 15h6','M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M8 14h1 M14 14h1 M8 17h1','M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7','M2 5v15 M2 16h20v4 M2 13h20v3 M12 13V8h7q3 0 3 5 M9 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 5h17v15H3z M3 5l14-3v3 M15 10h7v5h-7z','M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M3 6h18 M3 12h18 M3 18h18','M5 12h14 M14 6l6 6-6 6','M9 5l7 7-7 7','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 3 4 0','M5 5l14 14M5 19L19 5','M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0','M4 12l5 5L20 5']
+paths[15]=paths[1]
+paths[16]='M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1c0 3 2 5 5 5M18 5h4v1c0 3-2 5-5 5M12 14v6m-5 1h10'
+paths[17]='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0z M15 15l6 6 M7 10l2 2 4-4'
 const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
 
  const root=el('shared'),box=document.createElement('div')
@@ -785,11 +788,10 @@ function front15({box,data,day,node,button,go,game,icon,div,links,dt}){
  }
  drawHome()
  const tiles=div(box,'tiles15')
- for(const [i,name,k] of [[15,'Příprava',1],[3,'Týmy',3],[5,'Ekonomika',5],[16,'Turnaj',13]]){
+ for(const [i,name] of [[15,'Příprava'],[3,'Týmy'],[5,'Ekonomika'],[16,'Turnaj']]){
   if(!links.includes(i))continue
   const b=link(tiles,'',i);b.dataset.tile=i
-  if(i===16)b.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v1c0 3 2 5 5 5M18 5h4v1c0 3-2 5-5 5M12 14v6m-5 1h10"/></svg>')
-  else icon(b,k)
+  icon(b,i)
   node(b,'span',name)
  }
  const tools=div(guide,'tools15')
