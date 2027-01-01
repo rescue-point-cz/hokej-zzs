@@ -231,7 +231,7 @@ const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
    card(writable?4:3,'Obsazená lůžka',used,capacity,'Požadováno · '+demand+(beds.some(r=>r.beds==null)?' + ?':''),used,capacity,'#ffca73')
    if(m)card(5,'Startovné',cash(m.received),null,'Plán · '+cash(m.expected)+(m.unknown?' + ?':''),m.received,m.expected,'#b898ff')
   }
-  if(p)panel233(box,data,go,node,button,matches10.stop23)
+  if(p){const pane=panel233(box,data,go,node,button,matches10.stop23);smart145(pane,data,day,go,node,button)}
   if(data.manager)controlCenter07(box,go)
   if(data.manager)staffDirectory07(box,go)
   if(p)matches10.show(box,data)
@@ -292,7 +292,7 @@ function readiness233(data){
  const reason=!active?'Ročník je uzavřený.':plans.length?'V plánu bez potvrzené přihlášky: '+plans.map(x=>x.label).join(', ')+'. Zkontroluj účast v sekci Týmy.':!size?'Pro los je potřeba 6, 8, 9, 10, 12, 15 nebo 18 potvrzených přihlášek.':lock&&!same?'Zkontroluj týmy a datum uzamčeného rozpisu.':approved.length<n?'Zkontroluj chybějící nebo neschválené soupisky.':!lock?'Dokonči losování a uzamkni rozpis.':'Přihlášky, soupisky a rozpis souhlasí.'
  const on=!!data.live11
  const center=!data.web22Test?'Nedostupné':!on||!web?.phase||web.phase==='hidden'?'Skryté':!same||!active||lock.starts!=='2027-04-19'?'Ověř stav':('Zveřejněné · soupisky '+released+'/'+n)
- return {n,plans,ready,reason,on,rows:[
+ return {n,plans,ready,reason,on,same,rows:[
   ['Přihlášky do losu',String(n)+(size?' · počet vyhovuje':' · ověř počet'),3],
   ['Schválené soupisky',n?approved.length+' / '+n:'Čeká na přihlášky',3],
   ['Los a rozpis',lock?same?'Uzamčeno':'Neshoda':data.schedule10?'Návrh':'Čeká na los',13],
@@ -315,4 +315,78 @@ function panel233(box,data,go,node,button,stop){
   const b=button(pane,'Vypnout všechny přenosy ročníku',()=>stop(data,b))
   b.className='stop233'
  }
+ return pane
+}
+
+// VELÍN 14a.5. Pure projection of the manager's current TEST snapshot.
+function review145(data,day,catalog){
+ const tasks=data.items.filter(d=>d.state!=='skipped')
+ const open=tasks.filter(d=>d.state!=='verified')
+ const groups=new Map(catalog),staff=new Set((data.people||[]).filter(p=>['admin','organizer','crew','sport','finance'].includes(p.role)).map(p=>p.id))
+ const profiles=new Map((data.profiles||[]).map(p=>[p.original,p]))
+ const name=g=>profiles.get(g)?.name||g
+ const vacant=d=>d.team==null&&!d.responsible
+ const delta=d=>d.due?(Date.parse(d.due)-Date.parse(day))/86400000:Infinity
+ const risk=d=>/bezpečnost|zdravotnick|rozhodčí|úpravy ledu|termín a místo|pravidla a bodování|schválit všechny soupisky|záložní režim|převzít halu|ověřit přenos|zapisovatele/i.test(d.label)
+ const weight=d=>d.state==='returned'||risk(d)&&delta(d)<=14?0:delta(d)<0?1:delta(d)<=14?2:3
+ const sort=(a,b)=>weight(a)-weight(b)||delta(a)-delta(b)||a.label.localeCompare(b.label,'cs')
+ const priority=open.filter(d=>delta(d)<=14||risk(d)||d.state==='returned').sort(sort)
+ const missing=open.filter(vacant).sort(sort)
+ const suggestions=[],leads=new Map(),alerts=[]
+ const lock=data.schedule10?.lock,n=data.teams.filter(t=>t.status==='confirmed').length
+ const approved=data.teams.filter(t=>t.status==='confirmed'&&data.sheets?.some(s=>s.id==='reg:'+t.team&&s.state==='approved'&&s.players?.length)).length
+ const tour=data.tournament
+ for(const d of open){
+  if(d.team!=null)continue
+  const proposed=groups.get(d.area)
+  if(proposed&&proposed!==d.workgroup)suggestions.push([d,(name(d.workgroup)||'Bez skupiny')+' → '+name(proposed)])
+  if(d.workgroup&&!staff.has(profiles.get(d.workgroup)?.lead))leads.set(d.workgroup,(leads.get(d.workgroup)||0)+1)
+ }
+ for(const d of tasks){
+  if(d.team!=null)continue
+  const flag=msg=>alerts.push([d,msg])
+  if(d.state==='verified'){
+   if(d.label==='Uzavřít přihlášky a zkontrolovat platby'&&!n)flag('Přihlášky jsou označené za uzavřené, ale do losu není potvrzen žádný tým. Prověř přihlášky a párování plateb.')
+   if(d.label==='Schválit všechny soupisky'&&(!n||approved!==n))flag('Úkol je ověřený. Schválené soupisky potvrzených týmů: '+approved+' z '+n+'.')
+   if(['Připravit rozpis utkání','Poslat týmům rozlosování a časy','Do šaten připravit rozpis utkání'].includes(d.label)&&!lock)flag('Úkol je ověřený, ale Velín nemá uzamčený rozpis. Ověř používanou verzi.')
+  }else if(d.label==='Založit nový ročník'&&tour.year)flag('Ročník už ve Velínu existuje. Ověř také převzetí podkladů a rozdělení rolí.')
+  else if(d.label==='Potvrdit termín a místo konání'&&tour.starts&&tour.ends&&tour.arena)flag('Termín a hala jsou vyplněné. Ověř, zda rezervaci potvrdila i hala.')
+ }
+ alerts.sort((a,b)=>Number(b[0].state==='verified')-Number(a[0].state==='verified'))
+ const tech=!data.web22Test?'Centrum není dostupné':!lock?'Čeká na uzamčení rozpisu':!readiness233(data).same?'Neshoda rozpisu':!data.live11?'Přenos vypnutý':!lock.web22?.phase||lock.web22.phase==='hidden'?'Přenos zapnutý, centrum skryté':'Přenos i centrum zapnuté'
+ return {alerts,priority,missing,suggestions,leads:[...leads].map(([g,count])=>[name(g),count]).sort((a,b)=>b[1]-a[1]),tech,
+  total:tasks.length,done:tasks.length-open.length,late:open.filter(d=>delta(d)<0).length}
+}
+function smart145(pane,data,day,go,node,button){
+ if(!data.manager)return
+ const x=review145(data,day,workgroups07)
+ const host=node(pane,'div');host.className='smart145'
+ node(host,'h3','Chytrá kontrola příprav')
+ const stats=node(host,'div');stats.className='stats145'
+ for(const [title,desc] of [['Organizace',x.done+' z '+x.total+' ověřeno · '+x.late+' po termínu'],['Technika · nastavení',x.tech]]){
+  const item=node(stats,'div');node(item,'small',title);node(item,'strong',desc)
+ }
+ const detail=(label,count,help)=>{
+  const box=node(host,'details'),sum=node(box,'summary',label)
+  node(sum,'b',String(count))
+  node(box,'p',count?help:'Bez položek.')
+  return box
+ }
+ const row=(box,d,note)=>{
+  const b=button(box,'',()=>go(1,d.id))
+  node(b,'strong',d.label+' ›')
+  node(b,'small',note)
+ }
+ if(x.alerts.length)node(host,'p',x.alerts[0][0].label+' · '+x.alerts[0][1]).className='hint145'
+ const check=detail('K prověření',x.alerts.length,'Porovnej evidenci se skutečností. Otevřením úkolu se jeho stav nezmění.')
+ for(const [d,note] of x.alerts)row(check,d,note)
+ const when=d=>[d.due?d.due.split('-').reverse().join('. '):'Bez termínu',d.due&&d.due<day?'Po termínu':'',d.state==='returned'?'Vráceno':'',d.teamLabel||(d.responsible?data.people?.find(p=>p.id===d.responsible)?.name||d.responsible:'Bez řešitele')].filter(Boolean).join(' · ')
+ const urgent=detail('Priority a kritické úkoly',x.priority.length,'Po termínu, do 14 dnů, vrácené a klíčové provozní úkoly i s pozdějším termínem.')
+ for(const d of x.priority)row(urgent,d,when(d))
+ const gaps=detail('Chybí řešitel',x.missing.length,'Neuzavřené úkoly pořadatelů bez konkrétního řešitele.')
+ for(const d of x.missing)row(gaps,d,when(d))
+ const leaders=detail('Skupiny bez vedoucího',x.leads.length,'Jen skupiny s neuzavřenými úkoly. Číslo udává jejich počet.')
+ for(const [g,count] of x.leads)node(leaders,'p',g+' · '+count)
+ const tips=detail('Návrhy pracovních skupin',x.suggestions.length,'Podle původní oblasti úkolu. Vlastní rozdělení může být záměrné. Nic se nepřesouvá automaticky.')
+ for(const [d,msg] of x.suggestions)row(tips,d,msg)
 }

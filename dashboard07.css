@@ -767,3 +767,15 @@ dialog.groupDialog07[open]{width:calc(100vw - 20px);max-height:95vh;max-height:9
 #dash07 .list233 button:is(:hover,:focus-visible){border-color:#93daff}
 #dash07 button.stop233{margin-top:12px;min-height:44px;white-space:normal;color:#ffbdc9;border:1px solid #ab5165;background:#381c2a;border-radius:8px;padding:8px 13px}
 @media(max-width:520px){#dash07 .list233{grid-template-columns:repeat(2,minmax(0,1fr))}#dash07 .list233 button:last-child{grid-column:1/-1}}
+
+#dash07 .smart145{border-top:1px solid #34516a;margin-top:16px;padding-top:15px;overflow-wrap:anywhere;min-width:0}
+#dash07 .stats145{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:8px;margin:12px 0}
+#dash07 .stats145>div{background:#091e30;border-radius:8px;padding:10px;font-size:14px}
+#dash07 .stats145 small{display:block;color:#81e4ce;font-size:13px;margin-bottom:4px}
+#dash07 .smart145 .hint145{color:#ffe09a;border-left:3px solid #ffcd72;padding:4px 10px;line-height:1.5}
+#dash07 .smart145 details{padding:0;margin:0;border:0;border-top:1px solid #35516b;background:transparent;border-radius:0}
+#dash07 .smart145 summary{display:list-item;padding:13px 4px;cursor:pointer;color:#d9efff;font-size:15px;font-weight:700;line-height:22px}
+#dash07 .smart145 summary b{float:right;background:#193b55;color:#a9e3ff;padding:0 8px;border-radius:11px;font-size:13px}
+#dash07 .smart145 button{display:block;text-align:left;width:100%;height:auto;white-space:normal;padding:10px;margin-bottom:6px;border:1px solid #294961;border-radius:8px;background:#102b42;color:#f3faff;font-size:14px;line-height:1.45}
+#dash07 .smart145 button small{display:block;color:#bad7eb;font-size:13px;font-weight:400;margin-top:3px}
+#dash07 .smart145 :is(button,summary):is(:hover,:focus-visible){outline:2px solid #82d7fa;outline-offset:-2px;border-radius:8px}
