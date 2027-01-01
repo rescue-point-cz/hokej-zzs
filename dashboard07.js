@@ -500,6 +500,7 @@ function plan147(data,ordered,day){
 
 function workload147({host,data,day,ordered,detail,node,button,row,assistant,canMove}){
  const {staff,plans,gaps}=plan147(data,ordered,day)
+ const tasks=n=>n+(n===1?' úkol':n>=2&&n<=4?' úkoly':' úkolů')
  const high=(count,late)=>count>=8||late>=3
  const name=p=>p.name===p.id?p.name:p.name+' ('+p.id+')'
  node(host,'h3','Chytré rozdělení práce')
@@ -507,13 +508,20 @@ function workload147({host,data,day,ordered,detail,node,button,row,assistant,can
  const loads=detail('Vytížení pořadatelů',staff.length,'Počítají se neodevzdané úkoly pořadatelů. Možné přetížení znamená alespoň 8 úkolů nebo 3 po termínu. Časovou náročnost neznáme.')
  if(staff.length)node(loads,'strong','Možné přetížení · '+risk.length)
  for(const p of staff){
-  const line=node(loads,'p',name(p)+' · '+p.count+' úkolů · '+p.late+' po termínu'+(risk.includes(p)?' · Prověř vytížení':''))
+  const line=node(loads,'p',name(p)+' · '+tasks(p.count)+' · '+p.late+' po termínu'+(risk.includes(p)?' · Prověř vytížení':''))
   if(risk.includes(p))line.className='hint145'
  }
  const box=detail('Návrhy řešitelů',plans.length,'Podle doporučeného pořadí vybíráme ze skupiny člověka s nejmenší zátěží. Počítáme i předchozí návrhy, prošlé úkoly dvakrát. Při shodě má přednost vedoucí.')
  const missing=detail('Bez vhodného řešitele',gaps.length,'Otevři úkol a zkontroluj skupinu nebo doplň její členy v organizačním týmu.')
  for(const [d,why] of gaps)row(missing,d,why)
- if(!plans.length)return
+ if(!plans.length){
+  if(gaps.length)button(box,'Proč chybějí návrhy? Zobrazit úkoly ('+gaps.length+')',()=>{
+   missing.open=true
+   missing.querySelector('summary').focus()
+   missing.scrollIntoView({block:'center'})
+  })
+  return
+ }
  const form=node(box,'div')
  for(const item of plans){
   const {d,g,p}=item
@@ -522,7 +530,7 @@ function workload147({host,data,day,ordered,detail,node,button,row,assistant,can
   item.input=input
   const text=node(label,'span',d.label)
   node(text,'small',(g.name||g.original)+' → '+name(p)+(p.id===g.lead?' · vedoucí':' · člen'))
-  node(text,'small',(d.due?d.due.split('-').reverse().join('. '):'Bez termínu')+' · nyní '+p.count+' úkolů, po termínu '+p.late)
+  node(text,'small',(d.due?d.due.split('-').reverse().join('. '):'Bez termínu')+' · nyní '+tasks(p.count)+', po termínu '+p.late)
  }
  if(!canMove){node(box,'p','Ročník je uzavřený.');return}
  const preview=node(box,'div')
@@ -537,7 +545,7 @@ function workload147({host,data,day,ordered,detail,node,button,row,assistant,can
    const list=selected.filter(x=>x.p===p)
    if(!list.length)continue
    const total=p.count+list.length,late=p.late+list.reduce((n,x)=>n+x.late,0)
-   node(preview,'strong',name(p)+' · '+p.count+' → '+total+' úkolů · po termínu '+late)
+   node(preview,'strong',name(p)+' · '+p.count+' → '+tasks(total)+' · po termínu '+late)
    if(high(total,late))node(preview,'p','Možné přetížení po přiřazení').className='hint145'
    for(const {d,g} of list){
     node(preview,'p',d.label+' · '+g.name+' · '+({open:'Čeká',accepted:'Převzato → Čeká',returned:'Vráceno → Čeká'}[d.state]))
