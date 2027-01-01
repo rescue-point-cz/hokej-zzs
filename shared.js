@@ -170,7 +170,73 @@ async function loadWebContact(rows,restore=null){
  void checkpoint()
 }
 
+// Password opt-in is available only in the signed-in administrator's own profile.
+let passwordDialog143=null
+function close143(){
+ if(!passwordDialog143)return
+ const dialog=passwordDialog143
+ passwordDialog143=null
+ dialog.querySelector('form')?.reset()
+ if(dialog.open)dialog.close()
+ dialog.remove()
+}
+function password143(){
+ if(!data?.roles.includes('admin')||passwordDialog143)return
+ const account=data.account
+ const d=passwordDialog143=node(document.body,'dialog')
+ d.id='password143'
+ d.style.cssText='box-sizing:border-box;width:min(420px,94vw);max-height:90vh;overflow:auto;background:#0d2136;color:#edf7ff;border:1px solid #5685a4;border-top:4px solid #80e6ce;border-radius:16px;padding:20px;margin:auto;font:16px/1.45 Arial'
+ node(d,'h2','Moje heslo').id='title143'
+ d.setAttribute('aria-labelledby','title143')
+ node(d,'p','Původní klíč zůstane platný. Ulož si ho zvlášť. Nové heslo nahradí předchozí heslo a odhlásí ostatní zařízení.')
+ const form=node(d,'form');form.method='dialog'
+ function field(label,type,autocomplete){
+  const l=node(form,'label',label),v=node(l,'input')
+  v.style.cssText='display:block;width:100%;min-width:0;box-sizing:border-box;margin:5px 0 14px;padding:11px;background:#061626;color:white;border:1px solid #63859e;border-radius:8px;font-size:16px'
+  v.type=type;v.autocomplete=autocomplete;v.required=true
+  return v
+ }
+ const user=field('Jméno účtu','text','username');user.value=account;user.readOnly=true;user.name='username'
+ const keyInput=field('Původní klíč správce (64 znaků)','password','off')
+ const pass=field('Nové heslo (alespoň 15 znaků)','password','new-password')
+ const again=field('Zopakuj nové heslo','password','new-password')
+ pass.name='newPassword';again.name='confirmPassword'
+ for(const i of [pass,again]){i.minLength=15;i.maxLength=128}
+ const msg=node(d,'p','Použij jedinečnou větu. Heslo můžeš uložit do správce hesel.')
+ msg.setAttribute('role','status');msg.style.color='#ffdf86'
+ const save=node(form,'button','Uložit heslo');save.type='submit'
+ const cancel=button(d,'Zavřít',close143)
+ for(const b of [save,cancel])b.style.cssText='min-height:44px;width:100%;margin-top:8px;color:#071b30;background:#95dfef;border-radius:8px;font:bold 16px Arial'
+ d.oncancel=e=>{e.preventDefault();close143()}
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(save.disabled||data?.account!==account)return
+  const original=keyInput.value.trim()
+  const value=pass.value.normalize('NFC')
+  if(!/^[a-f0-9]{64}$/.test(original)){msg.textContent='Zkontroluj původní klíč správce.';return}
+  if([...value.trim()].length<15||value.trim()===original){msg.textContent='Zvol jiné heslo s alespoň 15 znaky.';return}
+  if(value!==again.value.normalize('NFC')){msg.textContent='Hesla se neshodují.';return}
+  save.disabled=true;keyInput.value='';msg.textContent='Ověřuji a ukládám…'
+  try{
+   const proofValue=await proof(account,value)
+   if(!d.isConnected||data?.account!==account||document.hidden)return
+   const response=await call({action:'password143',account,original,proof:proofValue},'/api/velin/auth')
+   if(!response.saved)throw Error()
+   form.reset();form.remove()
+   msg.textContent='Heslo uloženo. Příště použij jméno účtu a heslo přes Přihlásit. Původní klíč dál funguje přes Přihlásit klíčem.'
+   cancel.focus()
+  }catch(err){
+   msg.textContent=({401:'Přihlas se znovu.',403:'Zkontroluj původní klíč a oprávnění správce.',429:'Příliš mnoho pokusů. Počkej chvíli.'})[err]||'Uložení nelze potvrdit. Původní klíč zůstává platný.'
+  }finally{save.disabled=false}
+ }
+ d.showModal();keyInput.focus()
+}
+const myPassword143=button(signed.querySelector('.syncBar'),'Moje heslo',password143)
+myPassword143.hidden=true
+accounts.before(myPassword143)
+
 function hideAccounts(){
+ close143();myPassword143.hidden=true
  resetWebContact()
  signed.open=false
  rowsCache=[]
@@ -188,6 +254,7 @@ function identify(){
  signed.hidden=false
  login.hidden=true
  accounts.hidden=!data.roles.includes('admin')
+ myPassword143.hidden=accounts.hidden
  if(accounts.hidden)manage.hidden=true;else drawAccounts()
  el('identity').textContent=(data.name||data.account)+' · '+data.roles.map(r=>roles[r]).join(', ')+' · do '+new Date(data.expires*1000).toLocaleTimeString('cs-CZ')
  clearTimeout(expiresTimer)
@@ -334,6 +401,7 @@ function showAccounts(rows,restore=null){
 function setupLogin(){
  refreshTop.hidden=true
  login.hidden=false
+ el('keyLogin').hidden=!!invitation
  el('authName').readOnly=!!invitation
  if(invitation)el('authName').value=invitation.account
  el('authCode').autocomplete=invitation?'new-password':'current-password'
@@ -448,6 +516,7 @@ function enter(action){
  return auth(action,{account:el('authName').value.trim(),code})
 }
 el('keyLogin').onclick=()=>enter('login')
+el('entryHelp').before(el('keyLogin'))
 login.onsubmit=async e=>{
  e.preventDefault()
  const account=el('authName').value.trim().toLowerCase(),password=el('authCode').value

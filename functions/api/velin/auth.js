@@ -80,14 +80,21 @@ export async function onRequest({request:r,env}){
      WHERE invite=? AND review=0 AND until_at>unixepoch() AND ${allowed}`,await digest('login:'+secret),code,b.account).run()
     return result.meta.changes===1?reply(200,{key:secret}):reply(401)
    }
+   // The primary login also works before the first opt-in, without a migration.
+   const configured=await sql("SELECT 1 FROM sqlite_master WHERE type='table' AND name='velin_password143'").first()
+   const matches=configured?`(login=? OR EXISTS(
+     SELECT 1 FROM velin_password143 p JOIN role_assignments a ON a.account=p.account
+     WHERE p.account=velin_keys.account AND p.original=velin_keys.login AND p.revision=velin_keys.revision
+       AND p.verifier=? AND a.year=2027 AND a.role='admin'))`:'login=?'
+   const values=configured?[code,code]:[code]
    const [created,,,waiting]=await db.batch([
     sql(`INSERT INTO velin_sessions(digest,account,expires_at) SELECT ?,account,unixepoch()+?
-      FROM velin_keys WHERE review=0 AND login=? AND retry_after<=unixepoch() AND ${allowed}`,hash,lifetime,code,b.account),
+      FROM velin_keys WHERE review=0 AND ${matches} AND retry_after<=unixepoch() AND ${allowed}`,hash,lifetime,...values,b.account),
     sql('DELETE FROM velin_sessions WHERE (digest=? OR expires_at<=unixepoch()) AND changes()=1',old),
     sql(`UPDATE velin_keys SET
-      failures=CASE WHEN login=? OR failures>=7 THEN 0 ELSE failures+1 END,
-      retry_after=CASE WHEN login<>? AND failures>=7 THEN unixepoch()+300 ELSE 0 END
-      WHERE account=? AND login IS NOT NULL AND retry_after<=unixepoch() AND (login<>? OR failures>0)`,code,code,b.account,code),
+      failures=CASE WHEN ${matches} OR failures>=7 THEN 0 ELSE failures+1 END,
+      retry_after=CASE WHEN NOT (${matches}) AND failures>=7 THEN unixepoch()+300 ELSE 0 END
+      WHERE account=? AND login IS NOT NULL AND retry_after<=unixepoch() AND (NOT (${matches}) OR failures>0)`,...values,...values,b.account,...values),
     sql('SELECT substr(revision,1,6) AS check_id FROM velin_keys WHERE account=? AND login=? AND review=1 AND retry_after<=unixepoch()',b.account,code)
    ])
    if(waiting.results.length)return reply(202,{waiting:true,check:waiting.results[0].check_id})
@@ -103,6 +110,26 @@ export async function onRequest({request:r,env}){
    JOIN velin_sessions s ON s.account=u.id WHERE s.digest=? AND s.expires_at>unixepoch()
    AND u.active=1 AND a.role='admin' AND a.year=2027)`
   if(!await sql('SELECT 1 WHERE '+admin,old).first())return reply(403)
+  if(b.action==='password143'){
+   if(!exact('account','original','proof')||b.account!==actor.id||
+     ![b.original,b.proof].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))||b.original===b.proof)return reply(400)
+   if(limited(r.headers.get('CF-Connecting-IP')))return reply(429)
+   const original=await digest('login:'+b.original),verifier=await digest('login:'+b.proof)
+   const valid=`account=? AND login=? AND review=0 AND retry_after<=unixepoch() AND ${admin}
+    AND EXISTS(SELECT 1 FROM velin_sessions WHERE digest=? AND account=velin_keys.account)`
+   const args=[actor.id,original,old,old]
+   if(!await sql('SELECT 1 FROM velin_keys WHERE '+valid,...args).first())return reply(403)
+   await db.prepare(`CREATE TABLE IF NOT EXISTS velin_password143(
+    account TEXT PRIMARY KEY REFERENCES users(id),original TEXT NOT NULL,revision TEXT NOT NULL,verifier TEXT NOT NULL)`).run()
+   const [saved]=await db.batch([
+    sql(`INSERT INTO velin_password143(account,original,revision,verifier)
+     SELECT account,login,revision,? FROM velin_keys WHERE ${valid}
+     ON CONFLICT(account) DO UPDATE SET original=excluded.original,revision=excluded.revision,verifier=excluded.verifier`,verifier,...args),
+    sql("INSERT INTO audit_log(year,actor,action,object_id) SELECT 2027,?,'auth.password143',? WHERE changes()=1",actor.id,actor.id),
+    sql("DELETE FROM velin_sessions WHERE account=? AND digest<>? AND changes()=1",actor.id,old)
+   ])
+   return saved.meta.changes===1?reply(200,{saved:true}):reply(409)
+  }
   extended=await ready(db)
   if(b.action==='accounts'&&exact()){
    const accounts=(await sql(`SELECT a.account,a.role,a.team,u.active,n.name,
