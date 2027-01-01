@@ -1,3 +1,4 @@
+import {save22} from '../../../db/center22.mjs'
 import {publish11,visible11} from '../../../db/broadcast11.mjs'
 import {read11,record11} from '../../../db/reports11.mjs'
 import {transition10,readSchedule10,saveSchedule10} from '../../../db/schedule10.mjs'
@@ -36,6 +37,13 @@ export async function onRequest({request:r,env}){
    if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule','lockSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='web22'){
+    if((env.WEB22_TEST??'enabled')!=='enabled')return reply(404)
+    if(!roles.some(x=>x.role==='admin')||b.account!==actor.id)return reply(403)
+    if(!exact('account','rev','version','phase','release','no','minute'))return reply(400)
+    const result=await save22(db,actor,await cookieHash(r),b)
+    return result===200?reply(200,{saved:true}):reply(result)
+   }
    if(b.action==='broadcast11'){
     if(!roles.some(x=>x.role==='admin')||b.account!==actor.id)return reply(403)
     if(!exact('account','rev','enabled'))return reply(400)
@@ -207,7 +215,7 @@ export async function onRequest({request:r,env}){
   const items=roles[0].role==='consultant'?[]:await list(...args)
   const groupData=await groupView(db,items,manager)
   const schedule10=scorer?await readSchedule10(db):null
-  return reply(200,{...workspace,...(scorer?{desk11:await read11(db,schedule10),live11:!!schedule10?.lock&&await visible11(db,schedule10.rev)}:{}),...(manager||leader?{sheets:await sheets09(db,actor,manager)}:{}),...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{schedule10,staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
+  return reply(200,{...workspace,web22Test:(env.WEB22_TEST??'enabled')==='enabled',...(scorer?{desk11:await read11(db,schedule10),live11:!!schedule10?.lock&&await visible11(db,schedule10.rev)}:{}),...(manager||leader?{sheets:await sheets09(db,actor,manager)}:{}),...groupData,...(leader?{myTeams:await leaderView08(db,actor.id)}:{}),...(manager?{schedule10,staff07:await roster07(db),teamPlan:await register06(db,teams)}:{}),account:actor.id,name,expires:actor.expires_at,roles:roles.map(r=>r.role),manager,tournament,people,teams,items})
  }catch{return reply(503)}
 }
 async function roster07(db){

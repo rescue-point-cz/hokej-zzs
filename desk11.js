@@ -277,6 +277,47 @@ function desk11({box,data,invalidate,node,button,call,model}){
   if(!stream)return
   stream.postMessage({view:null});stream.close();stream=null
  }
+ function centerControls22(parent){
+  const lock=data.schedule10?.lock
+  if(!lock)return
+  const w=lock.web22||{phase:'hidden',version:0,release:[]}
+  const pane=node(parent,'details');pane.id='settings22'
+  node(pane,'summary','WEB 22 · Turnajové centrum · TEST')
+  if(!data.live11){node(pane,'p','Nejdřív zapni přenos v TESTU. Po vypnutí se zruší i zveřejnění soupisek.');return}
+  const phase=node(pane,'select');phase.setAttribute('aria-label','Stav centra')
+  for(const [key,title] of Object.entries({hidden:'Skrýt centrum',scheduled:'Zveřejnit rozpis',delayed:'Odložit start',running:'Turnaj probíhá',paused:'Přerušení po zastavení hry',finished:'Konečné výsledky'}))node(phase,'option',title).value=key
+  phase.value=w.phase
+  node(pane,'p','Zveřejnění schválených soupisek je dobrovolné. Zaškrtni pouze týmy s povolením zveřejnit jméno, číslo a pozici. Změna verze vyžaduje nový souhlas.')
+  const boxes=actual.teams.map((team,i)=>{
+   const sheet=(data.sheets||[]).find(x=>x.id==='reg:'+team.id&&x.state==='approved')
+   if(!sheet)return null
+   const label=node(pane,'label');label.style.display='block'
+   const c=node(label,'input');c.type='checkbox';c.checked=sheet.rev===w.release[i]
+   label.append(' '+team.label+' · verze '+sheet.rev)
+   return {c,rev:sheet.rev}
+  })
+  node(pane,'p','Změna posune vybrané utkání i všechna následující téhož dne. Při odkladu zvol zápas č. 1. Před přerušením pozastav zápas u stolku.')
+  const sel=node(pane,'select');sel.setAttribute('aria-label','Od zápasu')
+  node(sel,'option','Časy beze změny').value='0'
+  for(const g of actual.games)if(!actual.records[g.no])node(sel,'option','#'+g.no+' · '+(g.day+19)+'. 4. · '+clock(g.start)).value=g.no
+  const time=node(pane,'input');time.type='time';time.setAttribute('aria-label','Nový začátek')
+  const feedback=node(pane,'p');feedback.role='status'
+  const save=button(pane,'Uložit pro WEB 22',async()=>{
+   if(busy||!pane.isConnected)return
+   const no=phase.value==='hidden'?0:+sel.value,minute=no?time.valueAsNumber/60000:0
+   if(!Number.isInteger(minute)){feedback.textContent='Vyber čas.';return}
+   const release=phase.value==='hidden'?[]:boxes.map(x=>x?.c.checked?x.rev:0)
+   const body={action:'web22',account:data.account,rev:actual.rev,version:w.version,phase:phase.value,release,no,minute}
+   const text=phase.selectedOptions[0].textContent+' · Soupisky ke zveřejnění '+release.filter(Boolean).length+(no?' · Od #'+no+' posun do konce dne, nový začátek '+time.value:'')
+   save.disabled=true
+   try{
+    if(!await HokejDialog.ask({title:'Potvrdit nastavení webu?',scope:'HOKEJ ZZS · TEST',text,ok:'Uložit',cancel:'Zrušit'})||!pane.isConnected||busy){save.disabled=false;return}
+    await call(body)
+    location.reload()
+   }catch{feedback.textContent='Změna nebyla potvrzena. Obnov stránku, zkontroluj stav utkání, odpočinek, posun a verze soupisek.'}
+  })
+ }
+
  function screens(top){
   const row=part(top,'row11 relay11')
   function link(text,url){
@@ -313,6 +354,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
     try{
      const reply=await call({action:'broadcast11',rev:actual.rev,enabled,account:data.account})
      data.live11=reply.enabled
+     if(data.web22Test&&!reply.enabled){location.reload();return}
      if(row.isConnected)render()
     }catch{invalidate();node(row,'small','Změnu nelze ověřit. Obnov přehled.')}
    })
@@ -353,6 +395,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
    }
   }
   screens(top)
+  if(admin&&data.web22Test&&actual&&!sim)centerControls22(top)
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
   const chart=standings11(s.games,s.records,s.extras,s.rules)

@@ -534,7 +534,7 @@ function matchPlanner10({node,button,call,refresh}){
     if(locking&&guide&&!guide.checked)return
     if(locking&&(!schedule||!p.draw||edits()||state.stage))return
     const rows=[['Pravidla',summary12(p.rules)],['Metoda',title],...schedule.groups.map((ids,i)=>['Skupina '+'ABC'[i],ids.map(label).join(' · ')]),
-     ...p.days.map((d,i)=>[date(i),d.count+' utkání · '+clock(d.start)+' až '+clock(schedule.games.filter(m=>m.day===i).at(-1).end+p.ice)+' včetně rolby'])]
+     ...p.days.map((d,i)=>[date(i),d.count+' utkání · '+clock(schedule.games.find(m=>m.day===i).start)+' až '+clock(schedule.games.filter(m=>m.day===i).at(-1).end+p.ice)+' včetně rolby'])]
     if(extra.length)rows.push(['Doplňkové týmy',extra.map(t=>t.label).join(', ')+' · ověř postup'])
     const ok=await HokejDialog.ask({article:true,scope:demo?'GENERÁLKA · BEZ ULOŽENÍ':'VELÍN · TEST · '+code,
      title:locking?'Potvrdit a uzamknout los?':'Odemknout pro opravu?',

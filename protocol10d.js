@@ -23,7 +23,7 @@ async function export10d({node,bar,active,plan,lock,code,modes,clock,archive=fal
   if(plan.rules)report.note(summary12(plan.rules))
   report.table('Výsledné skupiny',['Pozice','Nasazení','Tým'],groups.flatMap((ids,j)=>ids.map((id,k)=>['ABC'[j]+(k+1),draw.mode==='free'?'—':draw.order.indexOf(id)+1,label(id)])))
   report.page()
-  report.table('Harmonogram · místní čas',['Den','Zápasy','Od začátku do konce úpravy ledu'],plan.days.map((d,i)=>[date10d(starts,i),d.count,clock(d.start)+' – '+clock(games.filter(m=>m.day===i).at(-1).end+plan.ice)+(d.pause?' · pauza '+d.pause+' min po '+d.after+'. utkání':'')]))
+  report.table('Harmonogram · místní čas',['Den','Zápasy','Od začátku do konce úpravy ledu'],plan.days.map((d,i)=>[date10d(starts,i),d.count,clock(games.find(m=>m.day===i).start)+' – '+clock(games.filter(m=>m.day===i).at(-1).end+plan.ice)+(d.pause?' · pauza '+d.pause+' min po '+d.after+'. utkání':'')]))
   if(['free','live','pots'].includes(draw.mode)){
    report.table('Pořadí odhalení',['Tah','Koš','Tým a pozice'],plan.seeds.map((_,k)=>{
     const id=plan.seeds[slot10(k,plan.groups)]
