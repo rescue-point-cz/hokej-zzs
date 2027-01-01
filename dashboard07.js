@@ -447,6 +447,7 @@ function smart145(pane,data,day,go,node,button,assistant){
   update()
  }
  workload147({host,data,day,ordered:x.ordered,detail,node,button,row,assistant,canMove})
+ rehearsal148(host,node,button)
  const history=node(host,'details')
  node(history,'summary','Historie přesunů')
  const events=node(history,'div')
@@ -573,4 +574,85 @@ function workload147({host,data,day,ordered,detail,node,button,row,assistant,can
  }
  for(const x of plans)x.input.onchange=update
  update()
+}
+
+// Fixed, synthetic fixture. No workspace objects, account identifiers or write callbacks.
+function scenario148(mode){
+ const people=['Alex','Bára','Cyril','Dana','Ema','Filip','Gabriela','Hynek','Iva','Jonáš']
+  .map((name,i)=>({name,id:'demo148-'+i,role:i===0?'organizer':'crew'}))
+ const groups=[
+  ['Organizace',12,[2,3,4,0]],['Sekretariát',7,[5,6,1]],['Sportovní úsek',4,[7,8]],
+  ['Časomíra a stolek',4,[8,9]],['Správa výsledků',4,[9,7]],['Moderování',3,[4,6]],
+  ['Média',1,[3,5]],['Ubytování',1,[1,2]],['Správa webu',1,[6,9]],['Provoz haly',1,[7,3]]
+ ]
+ const profiles=[],items=[]
+ const task=(workgroup,label,responsible,late)=>items.push({id:'model-'+items.length,label,workgroup,
+  responsible,due:late?'2026-12-30':'2027-01-15',state:'open',audience:'crew'})
+ for(let i=0;i<20;i++)task(i<18?'Organizace':'Sekretariát','Původní úkol '+(i+1),people[i<18?0:1].id,i<13||i>=18)
+ for(const [name,count,ids] of groups){
+  const [lead,...members]=ids.map(i=>people[i].id)
+  const vacant=mode==='gap'&&name==='Organizace'
+  profiles.push({name,original:name,lead:vacant?null:lead,members:vacant||mode==='leads'?[]:members})
+  for(let i=1;i<=count;i++)task(name,name+' · '+i,null,name==='Organizace'&&i===1)
+ }
+ const day='2027-01-01'
+ const data={people,profiles,items,teams:[],tournament:{year:2027}}
+ const {ordered}=review145(data,day,[])
+ const {plans,gaps,staff}=plan147(data,ordered,day)
+ const targets=new Map(plans.map(({d,p})=>[d.id,p.id]))
+ const after=ordered.map(d=>targets.has(d.id)?{...d,responsible:targets.get(d.id)}:d)
+ const comparison=staff.map(p=>{
+  const assigned=after.filter(d=>d.responsible===p.id)
+  return {...p,total:assigned.length,overdue:assigned.filter(d=>d.due<day).length}
+ })
+ return {profiles,plans,gaps,comparison}
+}
+
+function rehearsal148(host,node,button){
+ const panel=node(host,'details')
+ node(panel,'summary','Generálka organizačního týmu · 14a.8')
+ node(panel,'p','SIMULACE · 10 fiktivních lidí, 10 skupin a 58 úkolů. Vše probíhá jen v této kartě. Nic se neukládá.').className='hint145'
+ node(panel,'p','Vyber scénář. Pomocník rozdělí 38 volných úkolů. Původních 20 zůstane u svých řešitelů.')
+ const controls=node(panel,'div')
+ const result=node(panel,'div')
+ const labels=[['full','Celý tým'],['leads','Jen vedoucí'],['gap','Organizace bez obsazení']]
+ function run(mode,title){
+  result.replaceChildren()
+  const {profiles,plans,gaps,comparison}=scenario148(mode)
+  const heading=node(result,'h4','Výsledek simulace · '+title)
+  heading.tabIndex=-1
+  const high=(n,l)=>n>=8||l>=3
+  const summary=node(result,'div');summary.className='stats145'
+  const stat=(label,value)=>{
+   const card=node(summary,'div')
+   node(card,'small',label);node(card,'strong',value)
+  }
+  stat('Přiřazeno celkem','20 → '+(20+plans.length))
+  stat('Bez řešitele','38 → '+gaps.length)
+  stat('Možné přetížení · počet lidí',comparison.filter(p=>high(p.count,p.late)).length+' → '+comparison.filter(p=>high(p.total,p.overdue)).length)
+  if(gaps.length)node(result,'p','Ve skupině Organizace chybí vedoucí i členové. Jejích '+gaps.length+' úkolů zůstalo volných.').className='hint145'
+  node(result,'p','Před → po · upozornění od 8 úkolů nebo 3 po termínu. Přiřazení samo o sobě neřeší zpoždění.')
+  const cards=node(result,'div');cards.className='stats145'
+  for(const p of comparison){
+   const card=node(cards,'div')
+   node(card,'small',p.name+(high(p.total,p.overdue)?' · Prověř vytížení':''))
+   node(card,'strong',p.count+' → '+p.total)
+   node(card,'div','Po termínu '+p.late+' → '+p.overdue)
+  }
+  const roster=node(result,'details')
+  node(roster,'summary','Obsazení a rozdělení podle skupin')
+  const name=id=>comparison.find(p=>p.id===id)?.name
+  for(const g of profiles){
+   const line=node(roster,'p')
+   node(line,'strong',g.name)
+   node(line,'div','Vedoucí · '+(name(g.lead)||'chybí'))
+   if(g.members.length)node(line,'div','Členové · '+g.members.map(name).join(', '))
+   const counts=new Map()
+   for(const {p,g:group} of plans)if(group===g)counts.set(p.name,(counts.get(p.name)||0)+1)
+   node(line,'div','Nově přiděleno · '+([...counts].map(([n,k])=>n+' ('+k+')').join(', ')||'0'))
+  }
+  heading.focus()
+ }
+ for(const [mode,title] of labels)button(controls,title,()=>run(mode,title))
+ button(controls,'Vymazat výsledek simulace',()=>result.replaceChildren())
 }

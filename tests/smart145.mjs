@@ -118,3 +118,33 @@ find147('Zkontrolovat přiřazení (2)').onclick()
 await find147('Potvrdit přiřazení').onclick()
 assert.deepEqual(JSON.parse(JSON.stringify(distribution)),[[['3',4,'Jiná',2,'a'],['0',4,'Jiná',2,'b']]])
 console.log('Workload, permissions, preview, cancellation and distribution passed')
+
+// No DOM, storage, network or application callbacks are available in this context.
+const simulate=vm.runInNewContext(src+'\n;scenario148')
+for(const [mode,count,high] of [['full',38,1],['leads',38,2],['gap',26,1]]){
+ const {plans,gaps,profiles,comparison}=simulate(mode)
+ assert.equal(profiles.length,10)
+ assert.equal(comparison.length,10)
+ assert.equal(plans.length,count)
+ assert.equal(gaps.length,38-count)
+ assert.equal(new Set([...plans.map(x=>x.d.id),...gaps.map(([d])=>d.id)]).size,38)
+ assert.ok(plans.every(({p,g,d})=>d.responsible===null&&d.workgroup===g.original&&
+  (p.id===g.lead||mode!=='leads'&&g.members.includes(p.id))))
+ assert.ok(gaps.every(([d])=>d.workgroup==='Organizace'))
+ assert.equal(comparison.reduce((n,p)=>n+p.total,0),20+count)
+ assert.equal(comparison.reduce((n,p)=>n+p.overdue,0),mode==='gap'?15:16)
+ assert.ok(comparison.every(p=>p.count+p.extra===p.total&&p.late+p.extraLate===p.overdue))
+ assert.equal(comparison.filter(p=>p.total>=8||p.overdue>=3).length,high)
+ assert.equal(comparison[0].total,18)
+}
+const snapshot148=JSON.stringify(data)
+for(const [title,expected] of [['Celý tým',0],['Jen vedoucí',0],['Organizace bez obsazení',12],['Celý tým',0]]){
+ find147(title).onclick()
+ assert.equal(all(testRoot).filter(e=>e.textContent.startsWith('Výsledek simulace')).length,1)
+ assert.ok(find147('38 → '+expected))
+}
+find147('Vymazat výsledek simulace').onclick()
+assert.ok(!find147('Výsledek simulace'))
+assert.equal(JSON.stringify(data),snapshot148)
+assert.equal(distribution.length,1)
+console.log('Three isolated team scenarios, switching, cleanup and task conservation passed')
