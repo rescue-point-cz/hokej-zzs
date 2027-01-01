@@ -62,7 +62,7 @@ export async function save22(db,actor,hash,b){
  ])
  return saved.meta.changes===1?200:409
 }
-export async function public22(db){
+export async function public22(db,live=false){
  if(!await installed(db,'velin_live11')||!await installed(db,'velin_schedule10'))return null
  const check=()=>db.prepare(`SELECT s.rev,json_extract(s.body,'$.lock.web22.version') AS version
  FROM velin_schedule10 s JOIN velin_live11 l ON s.year=l.year AND s.rev=l.rev JOIN tournaments t ON t.year=s.year
@@ -80,8 +80,8 @@ export async function public22(db){
  if((['scheduled','delayed'].includes(phase)&&view.games.some(g=>['live','pause','final'].includes(g.state)))||
    (phase==='paused'&&view.games.some(g=>g.state==='live')))phase='review'
  // This center only needs scores. Keep events and timers on the dedicated live endpoint.
- for(const g of view.games){delete g.ms;delete g.running;delete g.goals}
- const sheets=state.release.some(Boolean)?await sheets09(db,{id:0},true):[]
+ if(!live)for(const g of view.games){delete g.ms;delete g.running;delete g.goals}
+ const sheets=!live&&state.release.some(Boolean)?await sheets09(db,{id:0},true):[]
  const teams=desk.teams.map(({label,id},i)=>{
   const sheet=sheets.find(x=>x.id==='reg:'+id&&x.state==='approved'&&x.rev===state.release[i]&&x.rev>0)
   return {label,players:sheet?sheet.players.map(({name,num,pos})=>({name,number:num,role:({G:'Brankář',D:'Obránce',F:'Útočník'})[pos]})):[]}

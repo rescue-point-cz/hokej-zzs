@@ -3,8 +3,17 @@ const $=id=>document.getElementById(id)
 const node=(parent,tag,text='',cls='')=>{
  const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
 }
-const sample=location.hash==='#ukazka'
-const local=location.hash.startsWith('#model=')
+const params23=new URLSearchParams(location.search),center23=params23.has('centrum')||params23.has('zkouska')
+const stage23=params23.get('zkouska')
+const valid23=params23.get('centrum')==='1'&&params23.getAll('centrum').length===1&&(stage23===null||params23.getAll('zkouska').length===1&&/^(hra|pauza|odklad|konec)$/.test(stage23))
+if(center23&&valid23){
+ const back=node(document.querySelector('nav'),'a','← Centrum')
+ back.href='https://hokej-test.habza.cz/centrum-2027'+(stage23?'?zkouska='+stage23:'')
+ back.style.cssText='color:#9fe2ff;padding:10px;font-weight:bold'
+ $('kind').textContent=stage23?'TEST · FIKTIVNÍ TÝMY · PEVNÝ ČAS':'TEST · CENTRUM 2027'
+}
+const sample=!center23&&location.hash==='#ukazka'
+const local=!center23&&location.hash.startsWith('#model=')
 const board=$('board'),content=$('content'),tabs=$('tabs')
 const status={live:'Hraje se',pause:'Přestávka',final:'Konec',ready:'V plánu',pending:'Čeká na pořadí'}
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
@@ -41,7 +50,7 @@ function badge(parent,name){
 function focus(){
  const current=screen.games.find(g=>['live','pause'].includes(g.state))
  const finished=screen.games.filter(g=>g.state==='final')
- return current||finished.at(-1)||screen.games[0]
+ return current||(center23&&screen.games.find(x=>x.state==="ready"))||finished.at(-1)||screen.games[0]
 }
 function tick(){
  if(!screen||stale)return
@@ -77,8 +86,10 @@ function paint(){
   node(board,'div',screen.games.length+' utkání · '+screen.games.reduce((n,g)=>n+g.score[0]+g.score[1],0)+' gólů · Děkujeme týmům i divákům!','strip')
  }else{
  const g=focus(),next=screen.games.find(x=>x.no!==g.no&&x.state==='ready')
- node(board,'div',g.state==='final'?'Poslední výsledek':g.state==='ready'?'Nejbližší utkání':status[g.state],'tag')
- node(board,'div','#'+g.no+' · '+g.phase+' · '+day(g.day)+' · '+clock(g.start)+(g.period&&g.state!=='final'?' · '+g.period+'. část':''),'phase')
+ const desc=({delayed:'Zahájení odloženo',paused:'Turnaj přerušen',review:'Čekáme na potvrzení pořadatele',finished:'Turnaj skončil'})[screen.phase22]
+ const shift=screen.changes22?.find(x=>x.no===g.no)
+ node(board,'div',desc?desc:g.state==='final'?'Poslední výsledek':g.state==='ready'?'Nejbližší utkání':status[g.state],'tag')
+ node(board,'div','#'+g.no+' · '+g.phase+' · '+day(g.day)+' · '+(shift?clock(shift.from)+' → ':'')+clock(g.start)+(g.period&&g.state!=='final'?' · '+g.period+'. část':''),'phase')
  const row=node(board,'div','','score')
  badge(row,g.pair[0])
  const digits=node(row,'div','','digitsWrap')
@@ -164,9 +175,12 @@ async function load(){
  pending=true
  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),6500)
  try{
-  const res=await fetch('/api/zive-2027',{signal:ctrl.signal,credentials:'omit',cache:'no-store'})
+  if(center23&&!valid23)throw Error()
+  const res=await fetch('/api/zive-2027'+(center23?'?centrum=1'+(stage23?'&zkouska='+stage23:''):''),{signal:ctrl.signal,credentials:'omit',cache:'no-store'})
   if(!res.ok)throw Error()
-  receive((await res.json()).view)
+  const view=(await res.json()).view
+  if(center23&&((stage23&&!view)||(view&&view.trial!==!!stage23)))throw Error()
+  receive(view)
  }catch{lost()}finally{clearTimeout(timeout);pending=false}
 }
 $('refresh').onclick=load
