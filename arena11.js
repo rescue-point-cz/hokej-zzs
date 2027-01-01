@@ -5,12 +5,12 @@ const node=(parent,tag,text='',cls='')=>{
 }
 const params23=new URLSearchParams(location.search),center23=params23.has('centrum')||params23.has('zkouska')
 const stage23=params23.get('zkouska')
-const valid23=params23.get('centrum')==='1'&&params23.getAll('centrum').length===1&&(stage23===null||params23.getAll('zkouska').length===1&&/^(hra|pauza|odklad|konec)$/.test(stage23))
+const valid23=params23.get('centrum')==='1'&&params23.getAll('centrum').length===1&&(stage23===null||params23.getAll('zkouska').length===1&&/^(hra|pauza|odklad|konec|d1)$/.test(stage23))
 if(center23&&valid23){
  const back=node(document.querySelector('nav'),'a','← Centrum')
  back.href='https://hokej-test.habza.cz/centrum-2027'+(stage23?'?zkouska='+stage23:'')
  back.style.cssText='color:#9fe2ff;padding:10px;font-weight:bold'
- $('kind').textContent=stage23?'TEST · FIKTIVNÍ TÝMY · PEVNÝ ČAS':'TEST · CENTRUM 2027'
+ $('kind').textContent=stage23==='d1'?'GENERÁLKA D1 · FIKTIVNÍ TÝMY':stage23?'TEST · FIKTIVNÍ TÝMY · PEVNÝ ČAS':'TEST · CENTRUM 2027'
 }
 const sample=!center23&&location.hash==='#ukazka'
 const local=!center23&&location.hash.startsWith('#model=')

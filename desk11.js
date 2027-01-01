@@ -1,6 +1,29 @@
 function desk11({box,data,invalidate,node,button,call,model}){
  const host=node(box,'section');host.className='desk11'
- const actual=data.desk11,admin=data.roles.includes('admin')
+ let actual=data.desk11,cloud=false
+ const admin=data.roles.includes('admin')
+ const saveGame=async b=>{
+  if(!cloud)return call(b)
+  const out=await call({...b,action:'practice23',seq:actual.seq})
+  actual.seq=out.seq
+  return out
+ }
+ async function enter23(){
+  if(busy)return
+  busy=true
+  try{
+   const out=await call({action:'practice23',op:'read',account:data.account})
+   actual=out.desk;cloud=true;stale=false;reset()
+  }catch{node(host,'p','Generálku nelze načíst. Obnov stránku.')}
+  finally{busy=false;if(cloud)render()}
+ }
+ async function finish23(){
+  if(busy||!await HokejDialog.ask({title:'Dohrát 29 modelových utkání?',scope:'Generálka D1',text:'První výsledek zůstane uložený. Ostatní zápasy doplní model v oddělené tabulce TESTU.',ok:'Dohrát',cancel:'Zpět'}))return
+  busy=true
+  try{await saveGame({op:'finishDemo',rev:actual.rev,account:data.account})}
+  catch{node(host,'p','Dohrání se nepodařilo. Ověř uložená data.');busy=false;return}
+  busy=false;await enter23()
+ }
  let tickId,filter11='',live11=false,tables=false,sim=null,shown=null,selected=1,day=0,busy=false,error='',stale=false
  const part=(parent,style,text='')=>{const el=node(parent,'div',text);el.className=style;return el}
  const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')
@@ -367,6 +390,16 @@ function desk11({box,data,invalidate,node,button,call,model}){
   host.replaceChildren()
   const top=part(host,'panel07')
   const head=part(top,'row11')
+  if(cloud){
+   node(head,'strong','GENERÁLKA D1 · 12 FIKTIVNÍCH TÝMŮ')
+   button(head,'Načíst z D1',enter23)
+   button(head,'Odejít z generálky',()=>location.reload())
+   if(s.records[1]?.state==='final'&&Object.keys(s.records).length===1)button(head,'Dohrát 29 utkání modelem',finish23)
+   node(top,'small','Oddělený zápis v TESTU. Vkládej jen fiktivní údaje. Přenos je dostupný na odkazu generálky.')
+   const a=node(top,'a','Turnajové centrum · generálka D1 ↗')
+   a.href='https://hokej-test.habza.cz/centrum-2027?zkouska=d1';a.target='_blank';a.rel='noopener';a.style.color='#95deff'
+  }else{
+  if(!sim&&admin&&data.web22Test&&!actual)button(head,'Cloudová generálka · D1',enter23).classList.add('go11')
   node(head,'strong',sim?'GENERÁLKA · '+(s.linked?'MODEL Z LOSOVÁNÍ':'FIKTIVNÍ TÝMY'):s?'TEST · UZAMČENÝ ROZPIS V'+s.rev:'TEST · ČEKÁ SE NA LOS')
   button(head,sim?'Ukončit generálku':'Vyzkoušet zápis',async()=>{
    if(!sim)return trial()
@@ -376,7 +409,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   })
   if(!sim)button(head,'Generálka celého turnaje',startTour).classList.add('go11')
   node(top,'small',sim?'Zkouška zůstane jen tady. Ukončením nebo obnovením stránky se smaže.':!s?'Pro zápis přihlášených týmů nejprve potvrď a uzamkni rozpis v Losovacím centru. Zatím můžeš vyzkoušet modelový zápis.':'Každou změnu ukládáme do TESTU. První zahájené utkání trvale zablokuje odemčení tohoto rozpisu.')
-  if(!tour&&typeof pad13==='function'){
+  if(!cloud&&!tour&&typeof pad13==='function'){
    if(!sim){
     let saved=false
     try{saved=!!localStorage.getItem('hokej13.demo')}catch{}
@@ -396,6 +429,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   }
   screens(top)
   if(admin&&data.web22Test&&actual&&!sim)centerControls22(top)
+  }
   if(!s)return
   const label=id=>s.teams.find(t=>t.id===id)?.label||id
   const chart=standings11(s.games,s.records,s.extras,s.rules)
@@ -521,7 +555,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
       if(sim){s.records[t.anchor]=next;render();return}
       busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
       try{
-       const reply=await call({action:'record11',account:data.account,game:t.anchor,rev:s.rev,v:record.v,op:'order',event})
+       const reply=await saveGame({action:'record11',account:data.account,game:t.anchor,rev:s.rev,v:record.v,op:'order',event})
        s.records[t.anchor]=reply.record
       }catch{invalidate();stale=true;error='Rozhodnutí nelze ověřit. Obnov přehled.'}
       finally{busy=false;if(host.isConnected)render()}
@@ -619,7 +653,7 @@ function desk11({box,data,invalidate,node,button,call,model}){
   }
   else if(!r.v){
    action('Zahájit utkání','start')
-   if(!tour&&typeof pad13==='function')button(controls,'Zahájit u stolku · iPad',()=>act('start',undefined,true)).className='go11'
+   if(!cloud&&!tour&&typeof pad13==='function')button(controls,'Zahájit u stolku · iPad',()=>act('start',undefined,true)).className='go11'
   }
   else if(active){
    if(r.state==='live')action('Přestávka','pause')
@@ -633,11 +667,11 @@ function desk11({box,data,invalidate,node,button,call,model}){
    }else action('Ukončit utkání','end').className='finish11'
   }else if(chart.frozen&&!m.rank)node(controls,'small','Skupiny jsou po zahájení bojů o umístění uzamčené.')
   else if(admin||sim)action('Otevřít pro opravu','reopen')
-  if(!sim&&!m.blocked&&!r.v)node(board,'small','Při zahájení se zafixují schválené soupisky. Bez nich nepůjde později doplnit jména hráčů.').className='issue11'
+  if(!cloud&&!sim&&!m.blocked&&!r.v)node(board,'small','Při zahájení se zafixují schválené soupisky. Bez nich nepůjde později doplnit jména hráčů.').className='issue11'
   const note=node(board,'small',error||(!sim&&stale?'Zkontroluj uložený stav tlačítkem Obnovit.':m.blocked?'':r.v?(sim?'V modelu':'Uloženo v TESTU')+' · změna '+r.v:'Zkontroluj oba týmy před zahájením.'))
   note.setAttribute('role','status')
   if(error)note.className='issue11'
-  if(!tour&&typeof pad13==='function'&&!m.blocked&&r.v){
+  if(!cloud&&!tour&&typeof pad13==='function'&&!m.blocked&&r.v){
    let pending=false
    try{pending=!sim&&!!localStorage.getItem(padKey13(data,s,m.no))}catch{}
    if(active||pending||r.state==='final'){
@@ -790,16 +824,16 @@ function desk11({box,data,invalidate,node,button,call,model}){
    if(op==='end'){next.finished=next.v;if(event)next.sn=event}
    if(m.rank&&op==='start')next.eligibility=[]
    const ask=event?.kind==='delete'?'Odebrat událost ze zápisu?':{start:'Zahájit utkání?',end:event?'Vítěz nájezdů · '+pair[event==='home'?0:1]+'?':'Potvrdit konečný výsledek?',reopen:'Otevřít zápis pro opravu?','home-':'Odečíst gól domácím?','away-':'Odečíst gól hostům?',next:'Zahájit další část?'}[op]
-   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:(op==='end'&&r.events?.some(e=>e.kind==='goal'&&!e.confirmed)?'Některé časy gólů nejsou potvrzené. ':'')+pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&m.rank?' · Základní skupiny se uzamknou.':'')+(op==='start'&&!sim?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
+   if(ask&&!await HokejDialog.ask({scope:sim?'Generálka · bez uložení':'Zápis utkání · TEST',title:ask,text:(op==='end'&&r.events?.some(e=>e.kind==='goal'&&!e.confirmed)?'Některé časy gólů nejsou potvrzené. ':'')+pair[0]+'  '+next.home+' : '+next.away+'  '+pair[1]+(op==='start'&&m.rank?' · Základní skupiny se uzamknou.':'')+(op==='start'&&!sim&&!cloud?' · Před zahájením zkontroluj schválení soupisek. Potom už nelze změnit soupisky tohoto zápasu ani odemknout rozpis.':''),ok:'Potvrdit',cancel:'Zrušit'}))return
    if(!board.isConnected||busy||document.hidden||data.expires*1000<=Date.now())return
    error=''
    if(sim){if(op==='start'||op==='next')next.timer.since=Date.now();if(op==='end')next.timer={ms:elapsed11(r),since:null};s.records[m.no]=next;render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();if(openPad)host.querySelector('.open13')?.click();return}
    busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true)
    note.textContent='Ukládám…'
    try{
-    const reply=await call({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,...(m.rank&&op==='start'?{op:'advance',event:m.pair}:{op,event})})
+    const reply=await saveGame({action:'record11',account:data.account,game:m.no,rev:s.rev,v:r.v,...(m.rank&&op==='start'?{op:'advance',event:m.pair}:{op,event})})
     s.records[m.no]=reply.record
-    if(!model()&&host.isConnected)box.querySelector('.matches10 .unlock11')?.remove()
+    if(!cloud&&!model()&&host.isConnected)box.querySelector('.matches10 .unlock11')?.remove()
    }catch(e){
     invalidate();stale=true;error=(e===409?'Zápis nebo rozpis se změnil.':'Uložení se nepodařilo ověřit.')+' Klikni na Obnovit a zkontroluj skóre.'
    }finally{busy=false;if(host.isConnected){render();if(op==='start'||op.endsWith('+')||(event&&event.kind!=='delete'))boardScroll();if(openPad&&!stale)host.querySelector('.open13')?.click()}}

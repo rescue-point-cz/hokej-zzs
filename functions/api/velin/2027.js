@@ -1,3 +1,4 @@
+import {practice23} from '../../../db/practice23.mjs'
 import {save22} from '../../../db/center22.mjs'
 import {publish11,visible11} from '../../../db/broadcast11.mjs'
 import {read11,record11} from '../../../db/reports11.mjs'
@@ -37,6 +38,10 @@ export async function onRequest({request:r,env}){
    if(!bulk&&!['saveGroup','saveLodging','saveTeam','saveSheet','saveSchedule','lockSchedule'].includes(b?.action)&&new TextEncoder().encode(JSON.stringify(b)).length>2048)return reply(400)
    if(!b||typeof b.action!=='string'||bulk!==['assignMany','fillGroups','groupAssign'].includes(b.action))return reply(400)
    const exact=(...keys)=>Object.keys(b).sort().join('|')===['action',...keys].sort().join('|')&&keys.every(k=>Object.hasOwn(b,k))
+   if(b.action==='practice23'){
+    if((env.WEB22_TEST??'enabled')!=='enabled'||!roles.some(x=>x.role==='admin')||b.account!==actor.id)return reply(403)
+    return await practice23(db,b,await cookieHash(r),reply)
+   }
    if(b.action==='web22'){
     if((env.WEB22_TEST??'enabled')!=='enabled')return reply(404)
     if(!roles.some(x=>x.role==='admin')||b.account!==actor.id)return reply(403)
